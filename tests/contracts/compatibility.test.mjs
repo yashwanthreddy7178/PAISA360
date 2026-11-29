@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const base = fileURLToPath(new URL("../../packages/contracts/openapi.json", import.meta.url));
+const base = fileURLToPath(
+  new URL("../../packages/contracts/openapi.json", import.meta.url),
+);
 const checkComponents = fileURLToPath(
   new URL("../../packages/contracts/check-components.mjs", import.meta.url),
 );
@@ -22,7 +24,10 @@ function withRevision(context, mutate) {
 }
 
 test("an endpoint removal fails the compatibility check", (context) => {
-  const revision = withRevision(context, (spec) => delete spec.paths["/health/live"]);
+  const revision = withRevision(
+    context,
+    (spec) => delete spec.paths["/health/live"],
+  );
   const result = spawnSync(
     process.env.OASDIFF ?? "oasdiff",
     ["breaking", "--fail-on", "WARN", base, revision],
@@ -37,10 +42,17 @@ test("changing an exported decimal string to a number fails the component check"
   const revision = withRevision(context, (spec) => {
     spec.components.schemas.DecimalString = { type: "number" };
   });
-  const result = spawnSync(process.execPath, [checkComponents, base, revision], {
-    encoding: "utf8",
-  });
+  const result = spawnSync(
+    process.execPath,
+    [checkComponents, base, revision],
+    {
+      encoding: "utf8",
+    },
+  );
   assert.ifError(result.error);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /Published component changed: schemas\/DecimalString/);
+  assert.match(
+    result.stderr,
+    /Published component changed: schemas\/DecimalString/,
+  );
 });

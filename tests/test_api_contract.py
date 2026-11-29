@@ -24,6 +24,10 @@ class ApiContractTest(unittest.TestCase):
         self.assertEqual(actual_schema["required"], expected_schema["required"])
         self.assertEqual(actual_schema["properties"].keys(), expected_schema["properties"].keys())
         self.assertEqual(
-            {key: value for key, value in actual_schema["properties"]["status"].items() if key != "title"},
+            {
+                key: value
+                for key, value in actual_schema["properties"]["status"].items()
+                if key != "title"
+            },
             expected_schema["properties"]["status"],
         )

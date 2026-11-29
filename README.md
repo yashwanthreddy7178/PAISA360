@@ -36,8 +36,26 @@ The [monorepo smoke workflow](.github/workflows/monorepo-smoke.yml) runs TC-ENV-
 ## Dependency updates
 
 - For web dependencies, use `npm install --save-exact --workspace @paisa360/web <package>@<version>` and review the manifest and root lockfile together. Verify with `npm ci` and `npm audit`.
-- For Python, update direct runtime dependencies in `apps/api/pyproject.toml` as needed and update the exact pins in `apps/api/requirements.lock.txt`, including any changed transitive dependencies. Keep platform markers and the setuptools pin aligned with the build configuration. Check in a fresh virtual environment using the build commands above. With pipx installed, run `pipx run --spec pip-audit==2.10.1 pip-audit --no-deps --disable-pip -r apps/api/requirements.lock.txt`.
+- For Python, update direct runtime dependencies in `apps/api/pyproject.toml` and update the exact pins in `apps/api/requirements.lock.txt` and `tests/requirements-dev.lock.txt` as needed. Include any changed transitive dependencies. Keep platform markers and the setuptools pin aligned with the build configuration. Check in a fresh virtual environment. With pipx installed, run `pipx run --spec pip-audit==2.10.1 pip-audit --no-deps --disable-pip -r apps/api/requirements.lock.txt -r tests/requirements-dev.lock.txt`.
 - Update runtime pins, matching manifest constraints, and this README together. Record why a dependency is needed, review its license and advisory results, and get owner approval before adding paid packages or services.
+
+## Engineering checks
+
+After completing the build setup, activate the project virtual environment so `python` refers to it. Install the pinned engineering tools and run the same checks as CI from the repository root.
+
+```powershell
+. .venv/Scripts/Activate.ps1
+python -m pip install --no-deps -r tests/requirements-dev.lock.txt
+python -m pip check
+python -m ruff check apps/api/src tests
+python -m ruff format --check apps/api/src tests
+python -m mypy apps/api/src tests
+npm.cmd run check:web
+python -m pre_commit install
+python -m pre_commit run --all-files
+```
+
+On macOS or Linux, activate with `source .venv/bin/activate` and use `npm`. Keep the environment active when committing so pre-commit can run the pinned Python tools. The hook checks source and tooling changes before each commit. CI also runs the checks after a clean install. Use the [PR checklist](.github/pull_request_template.md) for financial integrity, owner isolation, and release review.
 
 ## Documentation
 
