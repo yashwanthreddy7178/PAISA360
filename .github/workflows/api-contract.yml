@@ -1,0 +1,49 @@
+name: API contract (TC-BE-006)
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache: false
+      - name: Install contract tooling
+        run: |
+          npm ci --no-audit
+          go install github.com/oasdiff/oasdiff@v1.41.0
+      - name: Validate schema and generated client types
+        run: |
+          oasdiff validate packages/contracts/openapi.json
+          npm run contracts:check
+          node --test tests/contracts/compatibility.test.mjs
+      - name: Check compatibility against the previous contract
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          spec=packages/contracts/openapi.json
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then
+            exit 0
+          fi
+          if ! git cat-file -e "$BASE^{commit}"; then
+            git fetch --no-tags origin "$BASE"
+          fi
+          if git cat-file -e "$BASE:$spec" 2>/dev/null; then
+            git show "$BASE:$spec" > "$RUNNER_TEMP/base-openapi.json"
+            oasdiff breaking --fail-on WARN "$RUNNER_TEMP/base-openapi.json" "$spec"
+            node packages/contracts/check-components.mjs "$RUNNER_TEMP/base-openapi.json" "$spec"
+          fi

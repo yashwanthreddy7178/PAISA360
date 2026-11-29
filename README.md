@@ -44,3 +44,4 @@ The [monorepo smoke workflow](.github/workflows/monorepo-smoke.yml) runs TC-ENV-
 - [Project glossary](docs/glossary.md)
 - [Product requirements](docs/requirements.md)
 - [Architecture review](docs/architecture/architecture-review.md)
+- [Shared API contract](packages/contracts/README.md)

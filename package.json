@@ -5,8 +5,16 @@
     "node": "24.22.3",
     "npm": "11.19.1"
   },
-  "workspaces": ["apps/web", "packages/*"],
+  "workspaces": [
+    "apps/web",
+    "packages/*"
+  ],
   "scripts": {
-    "build": "npm run build --workspace @paisa360/web"
+    "build": "npm run build --workspace @paisa360/web",
+    "contracts:generate": "openapi-typescript packages/contracts/openapi.json -o packages/api-client/src/schema.d.ts",
+    "contracts:check": "npm run contracts:generate -- --check"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0"
   }
 }

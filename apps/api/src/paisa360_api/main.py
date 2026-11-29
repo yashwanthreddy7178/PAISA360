@@ -1,8 +1,15 @@
+from typing import Literal
+
 from fastapi import FastAPI
+from pydantic import BaseModel
 
-app = FastAPI(title="Paisa360 API")
+app = FastAPI(title="Paisa360 API", version="1.0.0")
 
 
-@app.get("/health/live")
-def liveness() -> dict[str, str]:
-    return {"status": "ok"}
+class Liveness(BaseModel):
+    status: Literal["ok"]
+
+
+@app.get("/health/live", operation_id="getLiveness")
+def liveness() -> Liveness:
+    return Liveness(status="ok")
