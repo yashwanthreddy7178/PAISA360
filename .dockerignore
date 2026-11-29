@@ -4,6 +4,8 @@
 !.npmrc
 !apps/web/package.json
 !apps/web/tsconfig.json
+!apps/web/next.config.mjs
+!apps/web/postcss.config.mjs
 !packages/api-client/package.json
 !apps/api/requirements.lock.txt
 !infrastructure/docker/dev.Dockerfile
