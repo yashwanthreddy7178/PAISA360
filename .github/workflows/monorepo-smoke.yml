@@ -1,0 +1,41 @@
+name: Monorepo smoke (TC-ENV-005)
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Build the web app
+        run: |
+          npm ci
+          npm run build
+      - name: Build and test the API wheel
+        run: |
+          python -m pip install build httpx
+          python -m build --wheel apps/api
+          python -m pip install apps/api/dist/*.whl
+          python -m unittest discover -s tests -v
+      - name: Verify secret ignore rules
+        run: |
+          for path in .env apps/web/.env.local apps/api/private.pem config/secrets/fixture.json; do
+            git check-ignore -q "$path" || { echo "$path must be ignored"; exit 1; }
+          done
+          if git check-ignore -q .env.example; then
+            echo ".env.example must be trackable"
+            exit 1
+          fi

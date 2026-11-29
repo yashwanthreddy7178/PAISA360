@@ -1,0 +1,8 @@
+{
+  "name": "paisa360",
+  "private": true,
+  "workspaces": ["apps/web", "packages/*"],
+  "scripts": {
+    "build": "npm run build --workspace @paisa360/web"
+  }
+}
