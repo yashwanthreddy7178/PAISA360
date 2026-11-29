@@ -1,0 +1,21 @@
+{
+  "ownerId": "10000000-0000-4000-8000-000000000001",
+  "accounts": [
+    {"id": "20000000-0000-4000-8000-000000000001", "name": "Synthetic US checking", "currency": "USD", "openingBalance": "1000.00"},
+    {"id": "20000000-0000-4000-8000-000000000002", "name": "Synthetic US credit card", "currency": "USD", "openingBalance": "0.00"},
+    {"id": "20000000-0000-4000-8000-000000000003", "name": "Synthetic India savings", "currency": "INR", "openingBalance": "25000.00"}
+  ],
+  "transactions": [
+    {"id": "30000000-0000-4000-8000-000000000001", "date": "2026-01-05", "kind": "expense", "category": "groceries", "accountId": "20000000-0000-4000-8000-000000000002", "currency": "USD", "amount": "40.00"},
+    {"id": "30000000-0000-4000-8000-000000000002", "date": "2026-01-20", "kind": "transfer", "accountId": "20000000-0000-4000-8000-000000000001", "destinationAccountId": "20000000-0000-4000-8000-000000000002", "currency": "USD", "amount": "40.00"},
+    {"id": "30000000-0000-4000-8000-000000000003", "date": "2026-01-07", "kind": "expense", "category": "groceries", "accountId": "20000000-0000-4000-8000-000000000003", "currency": "INR", "amount": "850.00"}
+  ],
+  "loans": [
+    {"id": "40000000-0000-4000-8000-000000000001", "name": "Synthetic US fixed loan", "currency": "USD", "principal": "1200.00", "annualRate": "0.0000", "termMonths": 12, "minimumPayment": "100.00"},
+    {"id": "40000000-0000-4000-8000-000000000002", "name": "Synthetic India education loan", "currency": "INR", "principal": "120000.00", "annualRate": "0.0950", "termMonths": 60, "minimumPayment": "2600.00"}
+  ],
+  "budgets": [
+    {"id": "50000000-0000-4000-8000-000000000001", "month": "2026-01", "category": "groceries", "currency": "USD", "planned": "200.00", "expectedActual": "40.00"},
+    {"id": "50000000-0000-4000-8000-000000000002", "month": "2026-01", "category": "groceries", "currency": "INR", "planned": "5000.00", "expectedActual": "850.00"}
+  ]
+}

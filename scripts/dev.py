@@ -85,8 +85,11 @@ def migrate() -> None:
 
 
 def seed() -> None:
+    environment = os.environ.get("APP_ENV", "e0").strip().lower()
+    if environment != "e0":
+        raise ValueError("The local seed command is available only in E0.")
     if not (ROOT / "apps/api/src/paisa360_api/seed.py").is_file():
-        raise ValueError("Seeding requires the synthetic seed module from PFA1-23.")
+        raise ValueError("Database seeding requires the schema and the synthetic seed module.")
     run(*COMPOSE, "run", "--rm", "api", "python", "-m", "paisa360_api.seed")
 
 
