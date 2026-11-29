@@ -1,0 +1,9 @@
+**
+!package.json
+!package-lock.json
+!.npmrc
+!apps/web/package.json
+!apps/web/tsconfig.json
+!packages/api-client/package.json
+!apps/api/requirements.lock.txt
+!infrastructure/docker/dev.Dockerfile

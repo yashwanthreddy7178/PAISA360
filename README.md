@@ -15,6 +15,8 @@ Personal Finance Application
 
 ## Build and verify
 
+See the [local development guide](docs/local-development.md) for the Makefile targets, native Windows commands, and E0 Docker Compose setup.
+
 Use Node.js **24.22.3**, npm **11.19.1**, and Python **3.14.10**. CI reads the runtime pins from `.nvmrc` and `.python-version`. On Windows with NVM, use `nvm install 24.22.3` and `nvm use 24.22.3`. From the repository root:
 
 ```powershell
@@ -31,7 +33,7 @@ $apiPython = ".venv/Scripts/python.exe"
 
 On macOS or Linux, use `.venv/bin/python` in place of the Windows virtual environment executable. Start the web app with `npm run dev --workspace @paisa360/web`. After installing the API wheel, start it with the virtual environment's Python and `-m uvicorn paisa360_api.main:app`, then request `http://127.0.0.1:8000/health/live`.
 
-The [monorepo smoke workflow](.github/workflows/monorepo-smoke.yml) runs TC-ENV-005 on GitHub Actions. It builds both apps, checks the installed API's liveness route, and checks secret ignore rules using synthetic paths.
+The [monorepo smoke workflow](.github/workflows/monorepo-smoke.yml) runs TC-ENV-005 on GitHub Actions. It builds both apps, checks their HTTP responses in E0, verifies container teardown, and checks secret ignore rules using synthetic paths.
 
 ## Dependency updates
 
@@ -47,9 +49,9 @@ After completing the build setup, activate the project virtual environment so `p
 . .venv/Scripts/Activate.ps1
 python -m pip install --no-deps -r tests/requirements-dev.lock.txt
 python -m pip check
-python -m ruff check apps/api/src tests
-python -m ruff format --check apps/api/src tests
-python -m mypy apps/api/src tests
+python -m ruff check apps/api/src tests scripts
+python -m ruff format --check apps/api/src tests scripts
+python -m mypy apps/api/src tests scripts
 npm.cmd run check:web
 python -m pre_commit install
 python -m pre_commit run --all-files

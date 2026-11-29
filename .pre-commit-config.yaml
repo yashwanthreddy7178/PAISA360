@@ -3,19 +3,19 @@ repos:
     hooks:
       - id: ruff
         name: Ruff lint
-        entry: python -m ruff check apps/api/src tests
+        entry: python -m ruff check apps/api/src tests scripts
         language: system
         types: [python]
         pass_filenames: false
       - id: ruff-format
         name: Ruff format
-        entry: python -m ruff format --check apps/api/src tests
+        entry: python -m ruff format --check apps/api/src tests scripts
         language: system
         types: [python]
         pass_filenames: false
       - id: mypy
         name: mypy
-        entry: python -m mypy apps/api/src tests
+        entry: python -m mypy apps/api/src tests scripts
         language: system
         types: [python]
         pass_filenames: false

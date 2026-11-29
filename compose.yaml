@@ -1,0 +1,42 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/dev.Dockerfile
+      target: api
+    environment:
+      APP_ENV: e0
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./apps/api:/workspace/apps/api:ro
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/live', timeout=3).close()"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/dev.Dockerfile
+      target: web
+    environment:
+      NEXT_TELEMETRY_DISABLED: "1"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./apps/web/src:/workspace/apps/web/src:ro
+      - ./packages:/workspace/packages:ro
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/').then(r => { if (!r.ok) process.exitCode = 1; }).catch(() => { process.exitCode = 1; });"
+      interval: 5s
+      timeout: 10s
+      retries: 20
