@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NEXT_TELEMETRY_DISABLED: "1"
+      PAISA360_SERVER_CANARY: paisa360-synthetic-server-only-pfa1-24
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,6 +23,16 @@ jobs:
           python-version-file: .python-version
       - name: Set up, check, and build both apps
         run: make setup lint typecheck build
+      - name: Verify frontend foundation (PFA1-24)
+        run: node --test tests/web/frontend-foundation.test.mjs | tee frontend-foundation.tap
+        shell: bash
+      - name: Upload frontend foundation results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-foundation-${{ github.sha }}
+          path: frontend-foundation.tap
+          if-no-files-found: ignore
       - name: Test the installed API wheel
         run: |
           .venv/bin/python -m pip install --no-deps --force-reinstall apps/api/dist/*.whl

@@ -2,6 +2,7 @@ FROM node:24.22.3-bookworm-slim AS web
 WORKDIR /workspace
 COPY package.json package-lock.json .npmrc ./
 COPY apps/web/package.json apps/web/tsconfig.json apps/web/
+COPY apps/web/next.config.mjs apps/web/postcss.config.mjs apps/web/
 COPY packages/api-client/package.json packages/api-client/
 RUN npm ci --no-audit
 CMD ["npm", "run", "dev", "--workspace", "@paisa360/web", "--", "--hostname", "0.0.0.0"]

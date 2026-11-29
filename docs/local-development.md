@@ -48,6 +48,24 @@ Open the web app at `http://127.0.0.1:3000/`. The API listens on `http://127.0.0
 
 Commands return a nonzero status on failure. For a failed startup, inspect `docker compose logs`, confirm ports 3000 and 8000 are free, and run `make stop` or its PowerShell equivalent before retrying.
 
+## Frontend foundation
+
+The web app uses the Next.js App Router with strict TypeScript. Tailwind CSS is loaded by the root layout through PostCSS, and the layout wraps browser components in TanStack Query's `QueryClientProvider`. Server rendering creates a fresh query client each time. The browser reuses one for the lifetime of the page.
+
+For frontend-only development, run `npm run dev --workspace @paisa360/web`. The placeholder home page starts without API configuration. When configuring a browser API origin, set `NEXT_PUBLIC_API_ORIGIN` in `apps/web/.env.local` for native development or in the build environment for deployment. Use a canonical HTTP(S) origin such as `http://127.0.0.1:8000`. Next.js validates it at startup and build. `NEXT_PUBLIC_*` values are public and can be embedded at build time. Keep credentials and other secrets in the API's server environment.
+
+To reproduce the PFA1-24 foundation checks from PowerShell:
+
+```powershell
+$env:PAISA360_SERVER_CANARY = 'paisa360-synthetic-server-only-pfa1-24'
+npm run check:web
+npm run build
+node --test tests/web/frontend-foundation.test.mjs
+Remove-Item Env:PAISA360_SERVER_CANARY
+```
+
+The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads the foundation test results and records the E0 dev startup and HTTP checks in its logs. The foundation test verifies environment validation, generated Tailwind CSS, and the absence of the synthetic canary from browser assets and prerendered output. The QA catalog defines TC-FE-004 as session expiry, which needs a session implementation before it can be exercised. [PFA1-24](https://yashwanth91007178.atlassian.net/browse/PFA1-24) · [QA catalog](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=557094)
+
 ## Synthetic finance fixture
 
 The fixture uses one fictional owner, stable UUIDs, fixed effective dates, and decimal strings. The January grocery totals are USD 40.00 and INR 850.00. The USD 40.00 checking-to-card payment is a transfer and leaves those totals unchanged. Annual loan rates are decimal fractions, so `0.0950` represents 9.5%.

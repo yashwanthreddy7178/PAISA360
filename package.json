@@ -13,9 +13,9 @@
     "build": "npm run build --workspace @paisa360/web",
     "contracts:generate": "openapi-typescript packages/contracts/openapi.json -o packages/api-client/src/schema.d.ts",
     "contracts:check": "npm run contracts:generate -- --check",
-    "lint": "eslint apps/web/src packages/contracts tests/contracts eslint.config.mjs",
+    "lint": "eslint apps/web/src apps/web/*.config.mjs packages/contracts tests/contracts tests/web eslint.config.mjs",
     "typecheck": "npm run typecheck --workspace @paisa360/web",
-    "format:check": "prettier --check package.json eslint.config.mjs \"apps/web/{package,tsconfig}.json\" \"apps/web/src/**/*.{ts,tsx}\" \"packages/**/*.{json,mjs,ts}\" \"tests/contracts/**/*.mjs\"",
+    "format:check": "prettier --check package.json eslint.config.mjs \"apps/web/{package,tsconfig}.json\" \"apps/web/*.config.mjs\" \"apps/web/src/**/*.{css,ts,tsx}\" \"packages/**/*.{json,mjs,ts}\" \"tests/{contracts,web}/**/*.mjs\"",
     "check:web": "npm run lint && npm run typecheck && npm run format:check"
   },
   "devDependencies": {
