@@ -66,6 +66,12 @@ Remove-Item Env:PAISA360_SERVER_CANARY
 
 The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads the foundation test results and records the E0 dev startup and HTTP checks in its logs. The foundation test verifies environment validation, generated Tailwind CSS, and the absence of the synthetic canary from browser assets and prerendered output. The QA catalog defines TC-FE-004 as session expiry, which needs a session implementation before it can be exercised. [PFA1-24](https://yashwanth91007178.atlassian.net/browse/PFA1-24) · [QA catalog](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=557094)
 
+## Workspace shell
+
+The [Paisa360 design](https://www.figma.com/design/GubUPr4gzB1TNqU6RFzFZ8/Paisa360-%7C-Product-Design-%E2%80%94-Web---Mobile?node-id=1-26) provides the desktop sidebar, green light theme, and mobile Home, Accounts, Activity, and More navigation. Open `/` or `/overview` to start. The Documents link opens `/imports`. Pages contain demo headings while their feature implementations are pending. Route protection and session-expiry verification depend on the identity and session work in [PFA1-47](https://yashwanth91007178.atlassian.net/browse/PFA1-47) and [PFA1-48](https://yashwanth91007178.atlassian.net/browse/PFA1-48).
+
+After `npm run build`, run `node --test tests/web/workspace-shell.test.mjs` to verify navigation destinations, current-page semantics, the skip link, and the mobile disclosure markup. The smoke workflow uploads these results for [PFA1-25](https://yashwanth91007178.atlassian.net/browse/PFA1-25). For TC-FE-001, also check keyboard navigation at desktop and mobile widths. Tab to the skip link and activate it to focus the main content. On mobile, open More with Enter, use Tab to reach its links, and use Escape to close it and return focus to More.
+
 ## Synthetic finance fixture
 
 The fixture uses one fictional owner, stable UUIDs, fixed effective dates, and decimal strings. The January grocery totals are USD 40.00 and INR 850.00. The USD 40.00 checking-to-card payment is a transfer and leaves those totals unchanged. Annual loan rates are decimal fractions, so `0.0950` represents 9.5%.

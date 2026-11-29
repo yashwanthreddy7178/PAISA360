@@ -33,6 +33,16 @@ jobs:
           name: frontend-foundation-${{ github.sha }}
           path: frontend-foundation.tap
           if-no-files-found: ignore
+      - name: Verify workspace shell (PFA1-25)
+        run: node --test tests/web/workspace-shell.test.mjs | tee workspace-shell.tap
+        shell: bash
+      - name: Upload workspace shell results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: workspace-shell-${{ github.sha }}
+          path: workspace-shell.tap
+          if-no-files-found: ignore
       - name: Test the installed API wheel
         run: |
           .venv/bin/python -m pip install --no-deps --force-reinstall apps/api/dist/*.whl
