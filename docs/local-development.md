@@ -106,6 +106,14 @@ Each screen has a route folder with its own `page.tsx` and stylesheet. Keep scre
 
 After `npm run build`, run `node --test tests/web/feature-screens.test.mjs` to verify that each of the eleven routes renders. The smoke workflow uploads the results.
 
+## Install and accessibility checks
+
+Paisa360 provides a web app manifest, standalone display settings, and install icons. Serve it on HTTPS or localhost and use the browser’s install menu where available.
+
+The workspace is online-only. It registers no service worker and writes no app data to Cache Storage. Apply `Cache-Control: private, no-store` to owner-scoped API responses and authenticated views when they are introduced. Keep financial responses, page HTML, and session data out of future offline caches.
+
+After `npm run build`, run `node --test tests/web/pwa.test.mjs` to check the built manifest, icons, document titles, language, and skip links. The smoke workflow uploads the results for [PFA1-31](https://yashwanth91007178.atlassian.net/browse/PFA1-31). Check keyboard navigation and visible focus at desktop and mobile widths, including opening and closing More, opening the cash-flow values table, and using filters and dialogs. Use axe for automated WCAG A and AA checks. Screen reader testing and the session-expiry journey need separate verification.
+
 ## Synthetic finance fixture
 
 The fixture uses one fictional owner, stable UUIDs, fixed effective dates, and decimal strings. The January grocery totals are USD 40.00 and INR 850.00. The USD 40.00 checking-to-card payment is a transfer and leaves those totals unchanged. Annual loan rates are decimal fractions, so `0.0950` represents 9.5%.

@@ -95,6 +95,16 @@ jobs:
           name: feature-screens-${{ github.sha }}
           path: feature-screens.tap
           if-no-files-found: ignore
+      - name: Verify PWA metadata and navigation landmarks (PFA1-31)
+        run: node --test tests/web/pwa.test.mjs | tee pwa.tap
+        shell: bash
+      - name: Upload PWA test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pwa-${{ github.sha }}
+          path: pwa.tap
+          if-no-files-found: ignore
       - name: Test the installed API wheel
         run: |
           .venv/bin/python -m pip install --no-deps --force-reinstall apps/api/dist/*.whl
