@@ -92,6 +92,12 @@ Open `/accounts` to add, edit, and archive synthetic manual accounts. Changes st
 
 After `npm run build`, run `node --test tests/web/accounts.test.mjs` to verify the rendered account information and actions. For interaction verification, create a manual account with a blank balance, edit it, and cancel and confirm archiving. The smoke workflow uploads the render test results for [PFA1-28](https://yashwanth91007178.atlassian.net/browse/PFA1-28).
 
+## Transactions
+
+Open `/transactions` for monthly totals and transaction activity. Use the account, month, category, and search controls to narrow the list. Filter values are kept in the URL so a reload preserves them. The monthly cards show the full month across all accounts. Entries and totals currently come from fixed synthetic records. The transaction API is needed for cursor pagination, saved edits, categories, split validation, and API error handling.
+
+After `npm run build`, run `node --test tests/web/transactions.test.mjs` for the filter and render checks. The smoke workflow uploads results for [PFA1-29](https://yashwanth91007178.atlassian.net/browse/PFA1-29).
+
 ## Synthetic finance fixture
 
 The fixture uses one fictional owner, stable UUIDs, fixed effective dates, and decimal strings. The January grocery totals are USD 40.00 and INR 850.00. The USD 40.00 checking-to-card payment is a transfer and leaves those totals unchanged. Annual loan rates are decimal fractions, so `0.0950` represents 9.5%.

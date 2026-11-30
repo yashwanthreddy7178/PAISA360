@@ -75,6 +75,16 @@ jobs:
           name: accounts-${{ github.sha }}
           path: accounts.tap
           if-no-files-found: ignore
+      - name: Verify transactions UI (PFA1-29)
+        run: node --test tests/web/transactions.test.mjs | tee transactions.tap
+        shell: bash
+      - name: Upload transactions UI results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: transactions-${{ github.sha }}
+          path: transactions.tap
+          if-no-files-found: ignore
       - name: Test the installed API wheel
         run: |
           .venv/bin/python -m pip install --no-deps --force-reinstall apps/api/dist/*.whl
