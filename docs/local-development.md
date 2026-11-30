@@ -66,6 +66,14 @@ Use `problem_responses(401, 404, 422)` or the statuses applicable to the operati
 
 PFA1-35 checks validated writes and cross-owner denial with synthetic routes and sessions. Full TC-BE-001 and TC-BE-002 coverage depends on the identity and business endpoints. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads the installed-wheel test results. [PFA1-35](https://yashwanth91007178.atlassian.net/browse/PFA1-35)
 
+### Account pagination
+
+Use `AccountPageQuery` for account list query parameters. It accepts a page size from 1 to 100 (default 25), sort `id` or `-id`, and an optional USD or INR filter. Pass the authenticated owner separately to `list_accounts`. The repository filters by owner and currency before sorting by ID and fetching up to one extra row to determine whether another page exists. The next page starts strictly after the last returned ID in the requested order.
+
+Treat `next_cursor` as opaque. The server signs the cursor with a deployment-supplied key of at least 32 bytes, shared by API replicas. Reuse a cursor with the same owner, sort, and filter. Restart pagination after changing sort or filter or rotating the key. Map `InvalidAccountCursor` to a sanitized 400. Query parameter validation errors return 422.
+
+TC-BE-004 and the pagination portion of TC-BE-002 run against a synthetic SQLite query through the repository port. The production account route and persistence adapter can use this contract when introduced. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads the installed-wheel test results. [PFA1-36](https://yashwanth91007178.atlassian.net/browse/PFA1-36)
+
 ## Frontend foundation
 
 The web app uses the Next.js App Router with strict TypeScript. Tailwind CSS is loaded by the root layout through PostCSS, and the layout wraps browser components in TanStack Query's `QueryClientProvider`. Server rendering creates a fresh query client each time. The browser reuses one for the lifetime of the page.
