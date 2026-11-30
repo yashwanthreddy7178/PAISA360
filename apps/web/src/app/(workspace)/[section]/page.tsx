@@ -6,7 +6,7 @@ export const dynamicParams = false;
 
 export function generateStaticParams() {
   return sectionIds
-    .filter((section) => section !== "overview")
+    .filter((section) => section !== "overview" && section !== "accounts")
     .map((section) => ({ section }));
 }
 

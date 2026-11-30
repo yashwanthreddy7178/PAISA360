@@ -6,7 +6,7 @@ const metrics = [
   { label: "Net worth", amount: "12350.00", detail: "Across US + India" },
   { label: "Total assets", amount: "24850.00", detail: "USD equivalent" },
   { label: "Total liabilities", amount: "12500.00", detail: "USD equivalent" },
-  { label: "Monthly savings", amount: "840.00", detail: "November · sample" },
+  { label: "Monthly savings", amount: "840.00", detail: "November" },
 ];
 
 const cashFlow = [
@@ -84,7 +84,7 @@ export function Dashboard() {
             </span>
             <span className="workspace-mobile-title">Overview</span>
           </h1>
-          <p>November 2026 · Illustrative data</p>
+          <p>November 2026</p>
         </div>
         <Link href="/accounts" className="ui-button dashboard-accounts-link">
           View accounts
@@ -164,7 +164,7 @@ export function Dashboard() {
           </dl>
           <p>Balances shown in original currency.</p>
           <p>
-            Sample snapshot from <time dateTime="2026-11-28">Nov 28, 2026</time>
+            As of <time dateTime="2026-11-28">Nov 28, 2026</time>
           </p>
         </section>
       </div>

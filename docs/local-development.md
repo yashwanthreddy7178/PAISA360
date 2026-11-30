@@ -68,7 +68,7 @@ The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads t
 
 ## Workspace shell
 
-The [Paisa360 design](https://www.figma.com/design/GubUPr4gzB1TNqU6RFzFZ8/Paisa360-%7C-Product-Design-%E2%80%94-Web---Mobile?node-id=1-26) provides the desktop sidebar, green light theme, and mobile Home, Accounts, Activity, and More navigation. Open `/` or `/overview` to start. The Documents link opens `/imports`. Pages contain demo headings while their feature implementations are pending. Route protection and session-expiry verification depend on the identity and session work in [PFA1-47](https://yashwanth91007178.atlassian.net/browse/PFA1-47) and [PFA1-48](https://yashwanth91007178.atlassian.net/browse/PFA1-48).
+The [Paisa360 design](https://www.figma.com/design/GubUPr4gzB1TNqU6RFzFZ8/Paisa360-%7C-Product-Design-%E2%80%94-Web---Mobile?node-id=1-26) provides the desktop sidebar, green light theme, and mobile Home, Accounts, Activity, and More navigation. Open `/` or `/overview` to start. The Documents link opens `/imports`. Routes awaiting feature implementation show their page headings. Route protection and session-expiry verification depend on the identity and session work in [PFA1-47](https://yashwanth91007178.atlassian.net/browse/PFA1-47) and [PFA1-48](https://yashwanth91007178.atlassian.net/browse/PFA1-48).
 
 After `npm run build`, run `node --test tests/web/workspace-shell.test.mjs` to verify navigation destinations, current-page semantics, the skip link, and the mobile disclosure markup. The smoke workflow uploads these results for [PFA1-25](https://yashwanth91007178.atlassian.net/browse/PFA1-25). For TC-FE-001, also check keyboard navigation at desktop and mobile widths. Tab to the skip link and activate it to focus the main content. On mobile, open More with Enter, use Tab to reach its links, and use Escape to close it and return focus to More.
 
@@ -85,6 +85,12 @@ Run `node --test tests/web/ui-primitives.test.mjs` for the component checks. The
 Open `/` or `/overview` to see the responsive dashboard. It uses a fixed synthetic snapshot with USD and INR amounts and an unavailable account balance. Use **View monthly cash flow values** for the chart's accessible data table. The dashboard uses the workspace routes for account and payment navigation. Live data integration depends on [PFA1-68](https://yashwanth91007178.atlassian.net/browse/PFA1-68).
 
 After `npm run build`, run `node --test tests/web/dashboard.test.mjs` to check both dashboard URLs, currency and unavailable-balance display, and the chart's text equivalent. The smoke workflow uploads the results for [PFA1-27](https://yashwanth91007178.atlassian.net/browse/PFA1-27).
+
+## Accounts preview
+
+Open `/accounts` to add, edit, and archive synthetic manual accounts. Changes stay in memory for the current visit. Use fictional names and balances. Manual persistence depends on [PFA1-62](https://yashwanth91007178.atlassian.net/browse/PFA1-62). The Connect account button is disabled until [PFA1-54](https://yashwanth91007178.atlassian.net/browse/PFA1-54) integrates Plaid Link. Plaid Sandbox supplies test accounts through that connection flow.
+
+After `npm run build`, run `node --test tests/web/accounts.test.mjs` to verify the rendered account information and actions. For interaction verification, create a manual account with a blank balance, edit it, and cancel and confirm archiving. The smoke workflow uploads the render test results for [PFA1-28](https://yashwanth91007178.atlassian.net/browse/PFA1-28).
 
 ## Synthetic finance fixture
 

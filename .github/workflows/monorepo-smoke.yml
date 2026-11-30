@@ -65,6 +65,16 @@ jobs:
           name: dashboard-${{ github.sha }}
           path: dashboard.tap
           if-no-files-found: ignore
+      - name: Verify accounts UI (PFA1-28)
+        run: node --test tests/web/accounts.test.mjs | tee accounts.tap
+        shell: bash
+      - name: Upload accounts UI results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: accounts-${{ github.sha }}
+          path: accounts.tap
+          if-no-files-found: ignore
       - name: Test the installed API wheel
         run: |
           .venv/bin/python -m pip install --no-deps --force-reinstall apps/api/dist/*.whl

@@ -7,7 +7,10 @@ const build = new URL("../../apps/web/.next/server/app/", import.meta.url);
 test("TC-FE-002 overview shows original currency, freshness, and unavailable balances", async () => {
   for (const page of ["index.html", "overview.html"]) {
     const html = await readFile(new URL(page, build), "utf8");
-    assert.match(html, /Illustrative data/);
+    assert.doesNotMatch(
+      html,
+      /illustrative data|demo workspace|sample snapshot/i,
+    );
     assert.match(
       html,
       /<dt>Additional account balance<\/dt><dd><span class="ui-money">Unavailable<\/span><\/dd>/,
