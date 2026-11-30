@@ -109,7 +109,15 @@ jobs:
         run: |
           .venv/bin/python -m pip install --no-deps --force-reinstall apps/api/dist/*.whl
           .venv/bin/python -m pip check
-          make test
+          make test 2>&1 | tee api-foundation.log
+        shell: bash
+      - name: Upload API foundation results (PFA1-32)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-foundation-${{ github.sha }}
+          path: api-foundation.log
+          if-no-files-found: ignore
       - name: Start and stop the E0 stack
         run: |
           trap 'docker compose logs --no-color; make stop' EXIT

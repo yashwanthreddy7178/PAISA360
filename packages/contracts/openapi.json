@@ -26,6 +26,15 @@
           }
         }
       }
+    },
+    "/api/v1/health/live": {
+      "get": {
+        "operationId": "getV1Liveness",
+        "summary": "Check whether the versioned API is live",
+        "responses": {
+          "200": { "$ref": "#/paths/~1health~1live/get/responses/200" }
+        }
+      }
     }
   },
   "components": {

@@ -1,6 +1,6 @@
 # Shared API contract
 
-[openapi.json](openapi.json) defines the OpenAPI 3.1 contract. It covers the current liveness endpoint and publishes reusable schemas for financial and error payloads. Business endpoints will add operations under `/api/v1` as they are implemented. Use stable operation IDs, UTC timestamps for instants, date-only fields for financial effective dates, and opaque cursors for pagination. Derive ownership from the authenticated session.
+[openapi.json](openapi.json) defines the OpenAPI 3.1 contract. It covers the process probe at `/health/live` and the versioned liveness endpoint at `/api/v1/health/live`. It also publishes reusable schemas for financial and error payloads. Add business operations under `/api/v1` as they are implemented. Use stable operation IDs, UTC timestamps for instants, date-only fields for financial effective dates, and opaque cursors for pagination. Derive ownership from the authenticated session.
 
 Represent money as a decimal string and a USD or INR currency code, for example `{"amount":"120.50","currency":"USD"}`. Preserve fractional precision in transit. Use `application/problem+json` for documented API errors. The Problem schema follows RFC 9457 and adds the stable machine-readable `code` and request `correlationId`. Keep sensitive data out of error details. [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html)
 

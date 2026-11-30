@@ -3,6 +3,7 @@
 import json
 import unittest
 from pathlib import Path
+from typing import Any
 
 from paisa360_api.main import app
 
@@ -15,7 +16,21 @@ class ApiContractTest(unittest.TestCase):
         self.assertEqual(runtime["info"]["version"], contract["info"]["version"])
 
         expected = contract["paths"]["/health/live"]["get"]
-        actual = runtime["paths"]["/health/live"]["get"]
+        self.assert_liveness_operation(expected, runtime["paths"]["/health/live"]["get"], runtime)
+
+        versioned = contract["paths"]["/api/v1/health/live"]["get"]
+        self.assertEqual(
+            versioned["responses"]["200"]["$ref"], "#/paths/~1health~1live/get/responses/200"
+        )
+        self.assert_liveness_operation(
+            {**versioned, "responses": expected["responses"]},
+            runtime["paths"]["/api/v1/health/live"]["get"],
+            runtime,
+        )
+
+    def assert_liveness_operation(
+        self, expected: dict[str, Any], actual: dict[str, Any], runtime: dict[str, Any]
+    ) -> None:
         self.assertEqual(actual["operationId"], expected["operationId"])
         expected_schema = expected["responses"]["200"]["content"]["application/json"]["schema"]
         actual_ref = actual["responses"]["200"]["content"]["application/json"]["schema"]["$ref"]

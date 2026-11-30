@@ -48,6 +48,14 @@ Open the web app at `http://127.0.0.1:3000/`. The API listens on `http://127.0.0
 
 Commands return a nonzero status on failure. For a failed startup, inspect `docker compose logs`, confirm ports 3000 and 8000 are free, and run `make stop` or its PowerShell equivalent before retrying.
 
+## API foundation
+
+The API validates configuration when the FastAPI app factory runs. Native development and Compose use `APP_ENV=e0`, `PLAID_ENV=sandbox`, and `ENABLE_PLAID_LIVE=false` by default. Invalid values stop startup. In E0–E2, either `PLAID_ENV=production` or `ENABLE_PLAID_LIVE=true` stops startup. E3 requires those two live settings to be enabled together when using the production provider.
+
+Start the installed API with `python -m uvicorn paisa360_api.main:app`. Use `/health/live` for process probes, `/api/v1/health/live` to verify the versioned router, `/openapi.json` for the schema, and `/docs` for interactive documentation. API errors use `application/problem+json` with a stable `code` and a generated `correlationId` that matches the `X-Correlation-ID` response header.
+
+Run `python -m unittest discover -s tests -v` with the API wheel installed. TC-ENV-001 exercises rejected live configuration in E0–E2. TC-BE-006 compares the liveness operations with the shared contract and verifies that E0 serves OpenAPI. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads the installed-wheel test log as `api-foundation-<sha>`. [PFA1-32](https://yashwanth91007178.atlassian.net/browse/PFA1-32)
+
 ## Frontend foundation
 
 The web app uses the Next.js App Router with strict TypeScript. Tailwind CSS is loaded by the root layout through PostCSS, and the layout wraps browser components in TanStack Query's `QueryClientProvider`. Server rendering creates a fresh query client each time. The browser reuses one for the lifetime of the page.
