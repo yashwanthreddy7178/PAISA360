@@ -1,8 +1,10 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal, Protocol
 from uuid import UUID
 
+from paisa360_api.modules.accounts.domain.balances import BalanceReport, BalanceSnapshot
 from paisa360_api.modules.accounts.domain.entities import Account, Currency
 
 type AccountSort = Literal["id", "-id"]
@@ -28,6 +30,18 @@ class AccountRepository(Protocol):
     async def save(self, account: Account) -> None:
         """Persist an account scoped to its owner without changing an existing account's owner."""
         ...
+
+
+class BalanceRepository(Protocol):
+    async def append(self, report: BalanceReport) -> BalanceSnapshot: ...
+
+    async def latest(
+        self, *, owner_id: UUID, account_id: UUID, as_of: datetime
+    ) -> BalanceSnapshot | None: ...
+
+    async def history(
+        self, *, owner_id: UUID, account_id: UUID, limit: int
+    ) -> tuple[BalanceSnapshot, ...]: ...
 
 
 @dataclass(frozen=True)
