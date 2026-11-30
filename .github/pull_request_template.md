@@ -1,12 +1,26 @@
-## Change
+## Description
 
-Link the Jira issue and describe the behavior or documentation that changed.
+<!--- Describe the behavior or documentation that changed. -->
 
-## Verification
+## Motivation and context
 
-List test IDs, the synthetic fixtures used, and the CI run or local results.
+<!--- Link the Jira issue and explain why the change is needed. -->
 
-## Review checklist
+## How has this been tested?
+
+<!--- List test IDs, the synthetic fixtures used, and the CI run or local results. -->
+
+## Type of changes
+
+Select all that apply.
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Breaking change
+- [ ] Refactor or maintenance
+- [ ] Documentation
+
+## Checklist
 
 Mark each applicable check and explain any items that do not apply.
 
