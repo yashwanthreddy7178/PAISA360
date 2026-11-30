@@ -74,6 +74,14 @@ Treat `next_cursor` as opaque. The server signs the cursor with a deployment-sup
 
 TC-BE-004 and the pagination portion of TC-BE-002 run against a synthetic SQLite query through the repository port. The production account route and persistence adapter can use this contract when introduced. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads the installed-wheel test results. [PFA1-36](https://yashwanth91007178.atlassian.net/browse/PFA1-36)
 
+### Background jobs
+
+Stage an outbox job through `UnitOfWork.outbox.enqueue()` in the same transaction as the business change. Give repeat submissions the same job ID. A relay leases due rows before publishing only their IDs. If publishing fails or a delivery disappears, the five-minute lease expires and the row can be published again.
+
+The worker locks the job row and runs the handler inside a savepoint. Successful writes and the succeeded status commit together. A failed handler rolls back its writes and records a sanitized failure code. Failed executions retry after 30, 60, and 120 seconds. The fourth failure moves the job to `dead_letter`. An operator can inspect the durable row and call `JobProcessor.recover()` after resolving the failure. Recovery keeps the original ID and resets the retry count.
+
+The Celery adapter registers the worker task and serializes job IDs as JSON. Configure JSON-only broker acceptance when the Redis-backed Celery app is provisioned. Deployment also needs the PostgreSQL outbox migration, the transaction adapter, and a scheduled relay. The SQLite and mock-Celery tests verify the processing contract in E0. The smoke workflow uploads their log for TC-BE-003 and TC-BE-005. [PFA1-38](https://yashwanth91007178.atlassian.net/browse/PFA1-38)
+
 ## Frontend foundation
 
 The web app uses the Next.js App Router with strict TypeScript. Tailwind CSS is loaded by the root layout through PostCSS, and the layout wraps browser components in TanStack Query's `QueryClientProvider`. Server rendering creates a fresh query client each time. The browser reuses one for the lifetime of the page.

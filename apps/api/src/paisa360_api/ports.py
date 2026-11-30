@@ -3,6 +3,7 @@ from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 
 from paisa360_api.modules.accounts.application.ports import AccountRepository
+from paisa360_api.modules.jobs.application.ports import OutboxWriter
 from paisa360_api.modules.ledger.application.ports import JournalRepository
 
 
@@ -12,6 +13,9 @@ class UnitOfWork(Protocol):
 
     @property
     def journals(self) -> JournalRepository: ...
+
+    @property
+    def outbox(self) -> OutboxWriter: ...
 
     async def commit(self) -> None: ...
 
