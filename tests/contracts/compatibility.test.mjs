@@ -26,7 +26,7 @@ function withRevision(context, mutate) {
 test("an endpoint removal fails the compatibility check", (context) => {
   const revision = withRevision(
     context,
-    (spec) => delete spec.paths["/health/live"],
+    (spec) => delete spec.paths["/api/v1/health/live"],
   );
   const result = spawnSync(
     process.env.OASDIFF ?? "oasdiff",
@@ -35,7 +35,7 @@ test("an endpoint removal fails the compatibility check", (context) => {
   );
   assert.ifError(result.error);
   assert.equal(result.status, 1, result.stderr);
-  assert.match(result.stdout, /\/health\/live/);
+  assert.match(result.stdout, /\/api\/v1\/health\/live/);
 });
 
 test("changing an exported decimal string to a number fails the component check", (context) => {
