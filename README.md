@@ -35,6 +35,8 @@ On macOS or Linux, use `.venv/bin/python` in place of the Windows virtual enviro
 
 The [monorepo smoke workflow](.github/workflows/monorepo-smoke.yml) runs TC-ENV-005 on GitHub Actions. It builds both apps, checks their HTTP responses in E0, verifies container teardown, and checks secret ignore rules using synthetic paths.
 
+The [secret scan workflow](.github/workflows/secret-scan.yml) runs EarlyBird on GitHub Actions for pushes and pull requests. It scans tracked files in the checked-out snapshot, suppresses detected secret values in logs, and fails on findings with both high or critical severity and high or critical confidence. The check runs after GitHub accepts a push and covers the snapshot at that event. Local setup requires no EarlyBird install or hook.
+
 ## Dependency updates
 
 - For web dependencies, use `npm install --save-exact --workspace @paisa360/web <package>@<version>` and review the manifest and root lockfile together. Verify with `npm ci` and `npm audit`.
