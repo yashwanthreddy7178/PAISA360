@@ -1,0 +1,35 @@
+name: Database validation (TC-DB-001 through TC-DB-003)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main, release, 'release/**']
+
+permissions:
+  contents: read
+
+jobs:
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - name: Install the API and test dependencies
+        run: |
+          python -m pip install --no-deps -r apps/api/requirements.lock.txt -r tests/requirements-dev.lock.txt
+          python -m pip install --no-deps --no-build-isolation apps/api
+          python -m pip check
+      - name: Verify migrations, constraints and financial repositories with Testcontainers
+        run: python scripts/check_database.py 2>&1 | tee database-migrations.log
+        shell: bash
+      - name: Upload migration evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-migrations-${{ github.sha }}
+          path: database-migrations.log
+          if-no-files-found: ignore
