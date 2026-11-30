@@ -111,7 +111,7 @@ jobs:
           .venv/bin/python -m pip check
           make test 2>&1 | tee api-foundation.log
         shell: bash
-      - name: Upload API foundation and background job results
+      - name: Upload API foundation, background job, and health results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
@@ -123,6 +123,8 @@ jobs:
           trap 'docker compose logs --no-color; make stop' EXIT
           make dev
           curl --fail --silent --show-error http://127.0.0.1:8000/health/live
+          test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8000/health/ready)" = 503
+          test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8000/metrics)" = 401
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:3000/
           make stop
           containers=$(docker compose ps --all --quiet)

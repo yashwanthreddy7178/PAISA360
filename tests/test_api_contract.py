@@ -9,26 +9,34 @@ from paisa360_api.main import app
 
 
 class ApiContractTest(unittest.TestCase):
-    def test_liveness_schema_matches_backend(self) -> None:
+    def test_health_schemas_match_backend(self) -> None:
         path = Path(__file__).resolve().parents[1] / "packages/contracts/openapi.json"
         contract = json.loads(path.read_text(encoding="utf-8"))
         runtime = app.openapi()
         self.assertEqual(runtime["info"]["version"], contract["info"]["version"])
 
         expected = contract["paths"]["/health/live"]["get"]
-        self.assert_liveness_operation(expected, runtime["paths"]["/health/live"]["get"], runtime)
+        self.assert_health_operation(expected, runtime["paths"]["/health/live"]["get"], runtime)
 
         versioned = contract["paths"]["/api/v1/health/live"]["get"]
         self.assertEqual(
             versioned["responses"]["200"]["$ref"], "#/paths/~1health~1live/get/responses/200"
         )
-        self.assert_liveness_operation(
+        self.assert_health_operation(
             {**versioned, "responses": expected["responses"]},
             runtime["paths"]["/api/v1/health/live"]["get"],
             runtime,
         )
+        ready = contract["paths"]["/health/ready"]["get"]
+        runtime_ready = runtime["paths"]["/health/ready"]["get"]
+        self.assert_health_operation(ready, runtime_ready, runtime)
+        self.assertEqual(ready["responses"]["503"]["$ref"], "#/components/responses/Problem")
+        self.assertEqual(
+            runtime_ready["responses"]["503"]["content"].keys(),
+            contract["components"]["responses"]["Problem"]["content"].keys(),
+        )
 
-    def assert_liveness_operation(
+    def assert_health_operation(
         self, expected: dict[str, Any], actual: dict[str, Any], runtime: dict[str, Any]
     ) -> None:
         self.assertEqual(actual["operationId"], expected["operationId"])

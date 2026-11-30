@@ -56,6 +56,14 @@ Start the installed API with `python -m uvicorn paisa360_api.main:app`. Use `/he
 
 Run `python -m unittest discover -s tests -v` with the API wheel installed. TC-ENV-001 exercises rejected live configuration in E0–E2. TC-BE-006 compares the liveness operations with the shared contract and verifies that E0 serves OpenAPI. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads the installed-wheel test log as `api-foundation-<sha>`. [PFA1-32](https://yashwanth91007178.atlassian.net/browse/PFA1-32)
 
+### Health and metrics
+
+`/health/live` and `/api/v1/health/live` probe the API process independently of downstream services. Compose uses liveness while E0 has no database adapter. Use `/health/ready` for traffic routing after wiring `ApiDependencies.check_database` to a nonblocking database probe such as a pooled `SELECT 1`. Readiness returns 503 when the check is absent, fails, or exceeds one second. The response omits dependency details.
+
+`/metrics` requires `Authorization: Bearer <token>`. Configure `METRICS_TOKEN` in the API's secret environment with a randomly generated 32–128 character URL-safe token. Requests receive 401 when the token is unset or invalid. An authorized scrape returns a process gauge and uses `Cache-Control: no-store`.
+
+TC-ENV-005 covers readiness with a synthetic SQLite probe and verifies metrics access. The smoke workflow also checks the default E0 responses. [PFA1-39](https://yashwanth91007178.atlassian.net/browse/PFA1-39)
+
 ### Request validation and access errors
 
 Use `paisa360_api.schemas.Money` for money payloads. The amount must be a plain decimal string, and the currency must be USD or INR. The request model rejects extra fields and preserves trailing zeros. Convert to `Decimal` in the application when calculating with the amount.

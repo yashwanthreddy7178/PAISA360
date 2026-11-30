@@ -17,6 +17,7 @@ class ApiDependencies:
     unit_of_work_factory: UnitOfWorkFactory | None = None
     bank_provider: BankProvider | None = None
     resolve_owner: OwnerResolver | None = None
+    check_database: Callable[[], Awaitable[bool]] | None = None
 
 
 async def require_owner(request: Request) -> UUID:

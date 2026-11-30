@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -9,6 +10,7 @@ class Settings:
     app_env: str
     plaid_env: str
     enable_plaid_live: bool
+    metrics_token: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -31,4 +33,7 @@ class Settings:
             raise ValueError(
                 "PLAID_ENV=production and ENABLE_PLAID_LIVE=true must be set together."
             )
-        return cls(app_env, plaid_env, live_enabled)
+        metrics_token = os.getenv("METRICS_TOKEN")
+        if metrics_token is not None and not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", metrics_token):
+            raise ValueError("METRICS_TOKEN must be 32 to 128 URL-safe characters.")
+        return cls(app_env, plaid_env, live_enabled, metrics_token)

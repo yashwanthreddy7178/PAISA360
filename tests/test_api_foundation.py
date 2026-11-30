@@ -27,7 +27,7 @@ class ApiConfigurationTest(unittest.TestCase):
                     create_app()
 
     def test_rejects_invalid_config_without_echoing_values(self) -> None:
-        for key in ("APP_ENV", "PLAID_ENV", "ENABLE_PLAID_LIVE"):
+        for key in ("APP_ENV", "PLAID_ENV", "ENABLE_PLAID_LIVE", "METRICS_TOKEN"):
             with (
                 self.subTest(key=key),
                 patch.dict(os.environ, {key: "synthetic-invalid-value"}, clear=True),

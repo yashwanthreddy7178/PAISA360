@@ -27,6 +27,29 @@
         }
       }
     },
+    "/health/ready": {
+      "get": {
+        "operationId": "getReadiness",
+        "summary": "Check whether the API is ready to serve traffic",
+        "responses": {
+          "200": {
+            "description": "The required database is available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status"],
+                  "properties": {
+                    "status": { "type": "string", "const": "ready" }
+                  }
+                }
+              }
+            }
+          },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "operationId": "getV1Liveness",
