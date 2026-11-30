@@ -33,9 +33,9 @@ $apiPython = ".venv/Scripts/python.exe"
 
 On macOS or Linux, use `.venv/bin/python` in place of the Windows virtual environment executable. Start the web app with `npm run dev --workspace @paisa360/web`. After installing the API wheel, start it with the virtual environment's Python and `-m uvicorn paisa360_api.main:app`, then request `http://127.0.0.1:8000/health/live`.
 
-The [monorepo smoke workflow](.github/workflows/monorepo-smoke.yml) runs TC-ENV-005 on GitHub Actions. It builds both apps, checks their HTTP responses in E0, verifies container teardown, and checks secret ignore rules using synthetic paths.
+The [monorepo smoke workflow](.github/workflows/monorepo-smoke.yml) runs TC-ENV-005 on pull requests targeting `release` or `release/**`, such as `release/12.15`. It builds both apps, checks their HTTP responses in E0, verifies container teardown, and checks secret ignore rules using synthetic paths.
 
-The [secret scan workflow](.github/workflows/secret-scan.yml) runs EarlyBird on GitHub Actions for pushes and pull requests. It scans tracked files in the checked-out snapshot and sets the minimum severity and confidence to high for both reporting and failure. Detected secret values are masked in logs. The check runs after GitHub accepts a push and covers the snapshot at that event. Local setup requires no EarlyBird install or hook.
+The [API contract workflow](.github/workflows/api-contract.yml) and [secret scan workflow](.github/workflows/secret-scan.yml) run on pushes to `main` and on pull requests targeting those same release branches. EarlyBird scans tracked files in the checked-out snapshot and sets the minimum severity and confidence to high for both reporting and failure. Detected secret values are masked in logs. Push scans run after GitHub accepts the push and cover the snapshot at that event. Local setup requires no EarlyBird install or hook.
 
 ## Dependency updates
 
