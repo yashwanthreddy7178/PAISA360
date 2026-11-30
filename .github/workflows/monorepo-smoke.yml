@@ -55,6 +55,56 @@ jobs:
           name: ui-primitives-${{ github.sha }}
           path: ui-primitives.tap
           if-no-files-found: ignore
+      - name: Verify dashboard UI (PFA1-27)
+        run: node --test tests/web/dashboard.test.mjs | tee dashboard.tap
+        shell: bash
+      - name: Upload dashboard UI results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-${{ github.sha }}
+          path: dashboard.tap
+          if-no-files-found: ignore
+      - name: Verify accounts UI (PFA1-28)
+        run: node --test tests/web/accounts.test.mjs | tee accounts.tap
+        shell: bash
+      - name: Upload accounts UI results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: accounts-${{ github.sha }}
+          path: accounts.tap
+          if-no-files-found: ignore
+      - name: Verify transactions UI (PFA1-29)
+        run: node --test tests/web/transactions.test.mjs | tee transactions.tap
+        shell: bash
+      - name: Upload transactions UI results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: transactions-${{ github.sha }}
+          path: transactions.tap
+          if-no-files-found: ignore
+      - name: Verify workspace feature screens
+        run: node --test tests/web/feature-screens.test.mjs | tee feature-screens.tap
+        shell: bash
+      - name: Upload workspace feature screen results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: feature-screens-${{ github.sha }}
+          path: feature-screens.tap
+          if-no-files-found: ignore
+      - name: Verify PWA metadata and navigation landmarks (PFA1-31)
+        run: node --test tests/web/pwa.test.mjs | tee pwa.tap
+        shell: bash
+      - name: Upload PWA test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pwa-${{ github.sha }}
+          path: pwa.tap
+          if-no-files-found: ignore
       - name: Test the installed API wheel
         run: |
           .venv/bin/python -m pip install --no-deps --force-reinstall apps/api/dist/*.whl

@@ -43,7 +43,6 @@ export function WorkspaceNavigation() {
             <div key={id}>{sectionLink(id, sections[id])}</div>
           ))}
         </nav>
-        <p className="workspace-caption">Demo workspace</p>
       </aside>
       <nav aria-label="Primary" className="workspace-mobile-nav">
         {mobileLinks.map(([id, label]) => (

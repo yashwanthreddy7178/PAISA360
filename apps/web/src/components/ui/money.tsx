@@ -10,9 +10,11 @@ const currencyFormat = {
 export function Money({
   amount,
   currency,
+  showCurrencyCode = true,
 }: {
   amount: string | null | undefined;
   currency: Currency;
+  showCurrencyCode?: boolean;
 }) {
   if (
     amount == null ||
@@ -34,7 +36,12 @@ export function Money({
 
   return (
     <span className="ui-money">
-      {formatted} {currency}
+      {formatted}{" "}
+      {showCurrencyCode ? (
+        currency
+      ) : (
+        <span className="sr-only">{currency}</span>
+      )}
     </span>
   );
 }

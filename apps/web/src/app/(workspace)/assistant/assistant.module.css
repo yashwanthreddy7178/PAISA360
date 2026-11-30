@@ -1,0 +1,15 @@
+.screen {
+  --feature-panel-gap: 10px;
+}
+.conversation {
+  min-height: 120px;
+}
+.composer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.composer :global(.ui-input) {
+  min-width: 0;
+}
