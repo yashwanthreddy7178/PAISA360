@@ -55,6 +55,16 @@ jobs:
           name: ui-primitives-${{ github.sha }}
           path: ui-primitives.tap
           if-no-files-found: ignore
+      - name: Verify dashboard UI (PFA1-27)
+        run: node --test tests/web/dashboard.test.mjs | tee dashboard.tap
+        shell: bash
+      - name: Upload dashboard UI results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-${{ github.sha }}
+          path: dashboard.tap
+          if-no-files-found: ignore
       - name: Test the installed API wheel
         run: |
           .venv/bin/python -m pip install --no-deps --force-reinstall apps/api/dist/*.whl

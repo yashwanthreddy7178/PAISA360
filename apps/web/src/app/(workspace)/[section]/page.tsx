@@ -5,7 +5,9 @@ import { WorkspacePage } from "../workspace-page";
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return sectionIds.map((section) => ({ section }));
+  return sectionIds
+    .filter((section) => section !== "overview")
+    .map((section) => ({ section }));
 }
 
 type SectionPageProps = { params: Promise<{ section: string }> };

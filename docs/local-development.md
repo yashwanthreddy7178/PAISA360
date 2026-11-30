@@ -80,6 +80,12 @@ Browser components in `apps/web/src/components/ui` use the workspace palette. Us
 
 Run `node --test tests/web/ui-primitives.test.mjs` for the component checks. The smoke workflow uploads their results for [PFA1-26](https://yashwanth91007178.atlassian.net/browse/PFA1-26). For keyboard verification, tab through the field, action, and table scroll region and confirm each focus outline is visible.
 
+## Dashboard preview
+
+Open `/` or `/overview` to see the responsive dashboard. It uses a fixed synthetic snapshot with USD and INR amounts and an unavailable account balance. Use **View monthly cash flow values** for the chart's accessible data table. The dashboard uses the workspace routes for account and payment navigation. Live data integration depends on [PFA1-68](https://yashwanth91007178.atlassian.net/browse/PFA1-68).
+
+After `npm run build`, run `node --test tests/web/dashboard.test.mjs` to check both dashboard URLs, currency and unavailable-balance display, and the chart's text equivalent. The smoke workflow uploads the results for [PFA1-27](https://yashwanth91007178.atlassian.net/browse/PFA1-27).
+
 ## Synthetic finance fixture
 
 The fixture uses one fictional owner, stable UUIDs, fixed effective dates, and decimal strings. The January grocery totals are USD 40.00 and INR 850.00. The USD 40.00 checking-to-card payment is a transfer and leaves those totals unchanged. Annual loan rates are decimal fractions, so `0.0950` represents 9.5%.
