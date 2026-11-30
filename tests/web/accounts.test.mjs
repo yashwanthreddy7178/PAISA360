@@ -8,7 +8,10 @@ test("TC-FE-002 accounts show the snapshot, country groups, and original currenc
     "utf8",
   );
   assert.doesNotMatch(html, /demo account|illustrative data|simulate failure/i);
-  assert.match(html, /<button[^>]*disabled=""[^>]*>Connect account<\/button>/);
+  assert.match(
+    html,
+    /<a[^>]*href="\/accounts\/connect"[^>]*>Connect account<\/a>/,
+  );
   assert.match(html, /aria-label="Account summary"/);
   assert.match(html, /<h2>United States<\/h2>/);
   assert.match(html, /<h2>India<\/h2>/);

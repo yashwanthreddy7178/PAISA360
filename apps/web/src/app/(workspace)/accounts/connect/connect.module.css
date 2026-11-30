@@ -1,0 +1,7 @@
+.screen {
+  --feature-panel-gap: 10px;
+}
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+}

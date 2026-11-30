@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { EmptyState } from "../../../components/ui/feedback";
 import { Button, TextField } from "../../../components/ui/form";
@@ -69,7 +70,12 @@ export function Accounts() {
           <p>Track linked and manual accounts</p>
         </div>
         <div className="accounts-actions">
-          <Button disabled>Connect account</Button>
+          <Link
+            href="/accounts/connect"
+            className="ui-button accounts-connect-link"
+          >
+            Connect account
+          </Link>
         </div>
       </header>
 
@@ -197,6 +203,7 @@ export function Accounts() {
       <div className="accounts-footer">
         <Button
           className="accounts-secondary"
+          id="add-manual-account"
           ref={addButton}
           onClick={() => open({ kind: "add" })}
         >

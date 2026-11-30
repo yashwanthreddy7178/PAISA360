@@ -85,6 +85,16 @@ jobs:
           name: transactions-${{ github.sha }}
           path: transactions.tap
           if-no-files-found: ignore
+      - name: Verify workspace feature screens
+        run: node --test tests/web/feature-screens.test.mjs | tee feature-screens.tap
+        shell: bash
+      - name: Upload workspace feature screen results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: feature-screens-${{ github.sha }}
+          path: feature-screens.tap
+          if-no-files-found: ignore
       - name: Test the installed API wheel
         run: |
           .venv/bin/python -m pip install --no-deps --force-reinstall apps/api/dist/*.whl

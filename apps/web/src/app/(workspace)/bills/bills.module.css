@@ -1,0 +1,11 @@
+.screen {
+  --feature-summary-max: 780px;
+}
+.filters button[aria-pressed="true"] {
+  color: var(--workspace-brand);
+  background: var(--workspace-selected);
+}
+.filters button:enabled,
+.filters select {
+  cursor: pointer;
+}

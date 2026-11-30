@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Money } from "../../../components/ui/money";
+import { Money } from "../../../../components/ui/money";
 import "./dashboard.css";
 
 const metrics = [

@@ -20,6 +20,11 @@
   font-size: 14px;
 }
 
+.accounts-connect-link {
+  display: inline-flex;
+  align-items: center;
+}
+
 .accounts-screen .accounts-secondary {
   border-color: var(--workspace-line);
   background: var(--workspace-surface);

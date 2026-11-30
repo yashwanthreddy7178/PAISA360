@@ -88,7 +88,7 @@ After `npm run build`, run `node --test tests/web/dashboard.test.mjs` to check b
 
 ## Accounts preview
 
-Open `/accounts` to add, edit, and archive synthetic manual accounts. Changes stay in memory for the current visit. Use fictional names and balances. Manual persistence depends on [PFA1-62](https://yashwanth91007178.atlassian.net/browse/PFA1-62). The Connect account button is disabled until [PFA1-54](https://yashwanth91007178.atlassian.net/browse/PFA1-54) integrates Plaid Link. Plaid Sandbox supplies test accounts through that connection flow.
+Open `/accounts` to add, edit, and archive synthetic manual accounts. Changes stay in memory for the current visit. Use fictional names and balances. Manual persistence depends on [PFA1-62](https://yashwanth91007178.atlassian.net/browse/PFA1-62). **Connect account** opens `/accounts/connect`. **Continue with Plaid** is disabled until [PFA1-54](https://yashwanth91007178.atlassian.net/browse/PFA1-54) integrates Plaid Link. Plaid Sandbox supplies test accounts through that connection flow.
 
 After `npm run build`, run `node --test tests/web/accounts.test.mjs` to verify the rendered account information and actions. For interaction verification, create a manual account with a blank balance, edit it, and cancel and confirm archiving. The smoke workflow uploads the render test results for [PFA1-28](https://yashwanth91007178.atlassian.net/browse/PFA1-28).
 
@@ -97,6 +97,14 @@ After `npm run build`, run `node --test tests/web/accounts.test.mjs` to verify t
 Open `/transactions` for monthly totals and transaction activity. Use the account, month, category, and search controls to narrow the list. Filter values are kept in the URL so a reload preserves them. The monthly cards show the full month across all accounts. Entries and totals currently come from fixed synthetic records. The transaction API is needed for cursor pagination, saved edits, categories, split validation, and API error handling.
 
 After `npm run build`, run `node --test tests/web/transactions.test.mjs` for the filter and render checks. The smoke workflow uploads results for [PFA1-29](https://yashwanth91007178.atlassian.net/browse/PFA1-29).
+
+## Workspace feature screens
+
+The workspace includes Budgets, Debts, Income, Investments, Goals, Bills, Reports, Documents, AI Assistant, Settings, and Connect account. Development values are fixed, and backend-dependent actions are unavailable until their integrations are in place. The repayment panel leaves forecasts unavailable when APR is missing. The bill calendar supports filtering by status and account.
+
+Each screen has a route folder with its own `page.tsx` and stylesheet. Keep screen data and feature-specific components alongside their route. The shared feature screen components provide the common header, summary cards, and panels.
+
+After `npm run build`, run `node --test tests/web/feature-screens.test.mjs` to verify that each of the eleven routes renders. The smoke workflow uploads the results.
 
 ## Synthetic finance fixture
 
