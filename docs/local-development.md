@@ -48,6 +48,48 @@ Open the web app at `http://127.0.0.1:3000/`. The API listens on `http://127.0.0
 
 Commands return a nonzero status on failure. For a failed startup, inspect `docker compose logs`, confirm ports 3000 and 8000 are free, and run `make stop` or its PowerShell equivalent before retrying.
 
+## API foundation
+
+The API validates configuration when the FastAPI app factory runs. Native development and Compose use `APP_ENV=e0`, `PLAID_ENV=sandbox`, and `ENABLE_PLAID_LIVE=false` by default. Invalid values stop startup. In E0–E2, either `PLAID_ENV=production` or `ENABLE_PLAID_LIVE=true` stops startup. E3 requires those two live settings to be enabled together when using the production provider.
+
+Start the installed API with `python -m uvicorn paisa360_api.main:app`. Use `/health/live` for process probes, `/api/v1/health/live` to verify the versioned router, `/openapi.json` for the schema, and `/docs` for interactive documentation. API errors use `application/problem+json` with a stable `code` and a generated `correlationId` that matches the `X-Correlation-ID` response header.
+
+Run `python -m unittest discover -s tests -v` with the API wheel installed. TC-ENV-001 exercises rejected live configuration in E0–E2. TC-BE-006 compares the liveness operations with the shared contract and verifies that E0 serves OpenAPI. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads the installed-wheel test log as `api-foundation-<sha>`. [PFA1-32](https://yashwanth91007178.atlassian.net/browse/PFA1-32)
+
+### Health and metrics
+
+`/health/live` and `/api/v1/health/live` probe the API process independently of downstream services. Compose uses liveness while E0 has no database adapter. Use `/health/ready` for traffic routing after wiring `ApiDependencies.check_database` to a nonblocking database probe such as a pooled `SELECT 1`. Readiness returns 503 when the check is absent, fails, or exceeds one second. The response omits dependency details.
+
+`/metrics` requires `Authorization: Bearer <token>`. Configure `METRICS_TOKEN` in the API's secret environment with a randomly generated 32–128 character URL-safe token. Requests receive 401 when the token is unset or invalid. An authorized scrape returns a process gauge and uses `Cache-Control: no-store`.
+
+TC-ENV-005 covers readiness with a synthetic SQLite probe and verifies metrics access. The smoke workflow also checks the default E0 responses. [PFA1-39](https://yashwanth91007178.atlassian.net/browse/PFA1-39)
+
+### Request validation and access errors
+
+Use `paisa360_api.schemas.Money` for money payloads. The amount must be a plain decimal string, and the currency must be USD or INR. The request model rejects extra fields and preserves trailing zeros. Convert to `Decimal` in the application when calculating with the amount.
+
+Declare `AuthenticatedOwner` on protected handlers and pass its owner ID to repository lookups. The app factory accepts a verified session resolver via `ApiDependencies.resolve_owner`. Missing or unverified sessions receive 401. Return 404 for a resource absent from the authenticated owner's scope. A client-provided owner ID cannot establish identity. Session verification and CSRF protection are tracked in the identity work.
+
+Use `problem_responses(401, 404, 422)` or the statuses applicable to the operation to document the same problem media type FastAPI returns. Validation failures use 422 and `REQUEST_VALIDATION_FAILED`. Error bodies omit raw input and exception details. The correlation ID in the body matches `X-Correlation-ID`.
+
+PFA1-35 checks validated writes and cross-owner denial with synthetic routes and sessions. Full TC-BE-001 and TC-BE-002 coverage depends on the identity and business endpoints. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads the installed-wheel test results. [PFA1-35](https://yashwanth91007178.atlassian.net/browse/PFA1-35)
+
+### Account pagination
+
+Use `AccountPageQuery` for account list query parameters. It accepts a page size from 1 to 100 (default 25), sort `id` or `-id`, and an optional USD or INR filter. Pass the authenticated owner separately to `list_accounts`. The repository filters by owner and currency before sorting by ID and fetching up to one extra row to determine whether another page exists. The next page starts strictly after the last returned ID in the requested order.
+
+Treat `next_cursor` as opaque. The server signs the cursor with a deployment-supplied key of at least 32 bytes, shared by API replicas. Reuse a cursor with the same owner, sort, and filter. Restart pagination after changing sort or filter or rotating the key. Map `InvalidAccountCursor` to a sanitized 400. Query parameter validation errors return 422.
+
+TC-BE-004 and the pagination portion of TC-BE-002 run against a synthetic SQLite query through the repository port. The production account route and persistence adapter can use this contract when introduced. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads the installed-wheel test results. [PFA1-36](https://yashwanth91007178.atlassian.net/browse/PFA1-36)
+
+### Background jobs
+
+Stage an outbox job through `UnitOfWork.outbox.enqueue()` in the same transaction as the business change. Give repeat submissions the same job ID. A relay leases due rows before publishing only their IDs. If publishing fails or a delivery disappears, the five-minute lease expires and the row can be published again.
+
+The worker locks the job row and runs the handler inside a savepoint. Successful writes and the succeeded status commit together. A failed handler rolls back its writes and records a sanitized failure code. Failed executions retry after 30, 60, and 120 seconds. The fourth failure moves the job to `dead_letter`. An operator can inspect the durable row and call `JobProcessor.recover()` after resolving the failure. Recovery keeps the original ID and resets the retry count.
+
+The Celery adapter registers the worker task and serializes job IDs as JSON. Configure JSON-only broker acceptance when the Redis-backed Celery app is provisioned. Deployment also needs the PostgreSQL outbox migration, the transaction adapter, and a scheduled relay. The SQLite and mock-Celery tests verify the processing contract in E0. The smoke workflow uploads their log for TC-BE-003 and TC-BE-005. [PFA1-38](https://yashwanth91007178.atlassian.net/browse/PFA1-38)
+
 ## Frontend foundation
 
 The web app uses the Next.js App Router with strict TypeScript. Tailwind CSS is loaded by the root layout through PostCSS, and the layout wraps browser components in TanStack Query's `QueryClientProvider`. Server rendering creates a fresh query client each time. The browser reuses one for the lifetime of the page.

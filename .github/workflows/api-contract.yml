@@ -30,12 +30,16 @@ jobs:
         run: |
           npm ci --no-audit
           go install github.com/oasdiff/oasdiff@v1.41.0
-      - name: Validate schema and generated client types
+      - name: Verify the schema and typed client (PFA1-37)
+        shell: bash
         run: |
-          oasdiff validate packages/contracts/openapi.json
-          npm run contracts:check
-          node --test tests/contracts/compatibility.test.mjs
+          {
+            oasdiff validate packages/contracts/openapi.json &&
+            npm run contracts:check &&
+            node --test tests/contracts/client.test.mjs tests/contracts/compatibility.test.mjs
+          } 2>&1 | tee api-contract.log
       - name: Check compatibility against the previous contract
+        shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -49,6 +53,13 @@ jobs:
           fi
           if git cat-file -e "$BASE:$spec" 2>/dev/null; then
             git show "$BASE:$spec" > "$RUNNER_TEMP/base-openapi.json"
-            oasdiff breaking --fail-on WARN "$RUNNER_TEMP/base-openapi.json" "$spec"
-            node packages/contracts/check-components.mjs "$RUNNER_TEMP/base-openapi.json" "$spec"
+            oasdiff breaking --fail-on WARN "$RUNNER_TEMP/base-openapi.json" "$spec" 2>&1 | tee -a api-contract.log
+            node packages/contracts/check-components.mjs "$RUNNER_TEMP/base-openapi.json" "$spec" 2>&1 | tee -a api-contract.log
           fi
+      - name: Upload API contract results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-contract-${{ github.sha }}
+          path: api-contract.log
+          if-no-files-found: ignore
