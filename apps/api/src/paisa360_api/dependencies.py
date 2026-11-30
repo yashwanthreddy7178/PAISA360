@@ -1,6 +1,7 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request
 
@@ -8,11 +9,27 @@ from paisa360_api.modules.accounts.application.ports import AccountRepository, B
 from paisa360_api.modules.ledger.application.ports import JournalRepository
 from paisa360_api.ports import UnitOfWork, UnitOfWorkFactory
 
+type OwnerResolver = Callable[[Request], Awaitable[UUID | None]]
+
 
 @dataclass(frozen=True)
 class ApiDependencies:
     unit_of_work_factory: UnitOfWorkFactory | None = None
     bank_provider: BankProvider | None = None
+    resolve_owner: OwnerResolver | None = None
+
+
+async def require_owner(request: Request) -> UUID:
+    """Get the owner from a verified server-side session."""
+    dependencies: ApiDependencies = request.app.state.dependencies
+    if dependencies.resolve_owner is not None:
+        owner = await dependencies.resolve_owner(request)
+        if owner is not None:
+            return owner
+    raise HTTPException(status_code=401)
+
+
+AuthenticatedOwner = Annotated[UUID, Depends(require_owner)]
 
 
 async def get_unit_of_work(request: Request) -> AsyncIterator[UnitOfWork]:

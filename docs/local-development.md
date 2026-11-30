@@ -56,6 +56,16 @@ Start the installed API with `python -m uvicorn paisa360_api.main:app`. Use `/he
 
 Run `python -m unittest discover -s tests -v` with the API wheel installed. TC-ENV-001 exercises rejected live configuration in E0–E2. TC-BE-006 compares the liveness operations with the shared contract and verifies that E0 serves OpenAPI. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads the installed-wheel test log as `api-foundation-<sha>`. [PFA1-32](https://yashwanth91007178.atlassian.net/browse/PFA1-32)
 
+### Request validation and access errors
+
+Use `paisa360_api.schemas.Money` for money payloads. The amount must be a plain decimal string, and the currency must be USD or INR. The request model rejects extra fields and preserves trailing zeros. Convert to `Decimal` in the application when calculating with the amount.
+
+Declare `AuthenticatedOwner` on protected handlers and pass its owner ID to repository lookups. The app factory accepts a verified session resolver via `ApiDependencies.resolve_owner`. Missing or unverified sessions receive 401. Return 404 for a resource absent from the authenticated owner's scope. A client-provided owner ID cannot establish identity. Session verification and CSRF protection are tracked in the identity work.
+
+Use `problem_responses(401, 404, 422)` or the statuses applicable to the operation to document the same problem media type FastAPI returns. Validation failures use 422 and `REQUEST_VALIDATION_FAILED`. Error bodies omit raw input and exception details. The correlation ID in the body matches `X-Correlation-ID`.
+
+PFA1-35 checks validated writes and cross-owner denial with synthetic routes and sessions. Full TC-BE-001 and TC-BE-002 coverage depends on the identity and business endpoints. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads the installed-wheel test results. [PFA1-35](https://yashwanth91007178.atlassian.net/browse/PFA1-35)
+
 ## Frontend foundation
 
 The web app uses the Next.js App Router with strict TypeScript. Tailwind CSS is loaded by the root layout through PostCSS, and the layout wraps browser components in TanStack Query's `QueryClientProvider`. Server rendering creates a fresh query client each time. The browser reuses one for the lifetime of the page.

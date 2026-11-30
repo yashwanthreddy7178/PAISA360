@@ -111,7 +111,7 @@ jobs:
           .venv/bin/python -m pip check
           make test 2>&1 | tee api-foundation.log
         shell: bash
-      - name: Upload API foundation results (PFA1-32 through PFA1-34)
+      - name: Upload API foundation results (PFA1-32 through PFA1-35)
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
