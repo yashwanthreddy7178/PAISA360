@@ -13,9 +13,9 @@ class OutboxWriter(Protocol):
         ...
 
 
-class JobTransaction[Resources](Protocol):
+class JobTransaction[HandlerContext](Protocol):
     @property
-    def resources(self) -> Resources:
+    def resources(self) -> HandlerContext:
         """Handler resources bound to this transaction."""
         ...
 

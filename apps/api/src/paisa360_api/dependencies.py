@@ -47,7 +47,8 @@ async def get_unit_of_work(request: Request) -> AsyncIterator[UnitOfWork]:
             raise
 
 
-UnitOfWorkDependency = Annotated[UnitOfWork, Depends(get_unit_of_work, scope="function")]
+# FastAPI supports function scope and uses it to finish the transaction before sending the response.
+UnitOfWorkDependency = Annotated[UnitOfWork, Depends(get_unit_of_work, scope="function")]  # NOSONAR
 
 
 async def get_account_repository(unit_of_work: UnitOfWorkDependency) -> AccountRepository:
