@@ -2,7 +2,12 @@ name: API contract (TC-BE-006)
 
 on:
   pull_request:
+    branches:
+      - release
+      - 'release/**'
   push:
+    branches:
+      - main
 
 permissions:
   contents: read

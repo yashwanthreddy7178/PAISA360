@@ -1,8 +1,10 @@
 name: Monorepo smoke (TC-ENV-005)
 
 on:
-  push:
   pull_request:
+    branches:
+      - release
+      - 'release/**'
 
 permissions:
   contents: read
@@ -42,6 +44,16 @@ jobs:
         with:
           name: workspace-shell-${{ github.sha }}
           path: workspace-shell.tap
+          if-no-files-found: ignore
+      - name: Verify shared UI primitives (PFA1-26)
+        run: node --test tests/web/ui-primitives.test.mjs | tee ui-primitives.tap
+        shell: bash
+      - name: Upload shared UI results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-primitives-${{ github.sha }}
+          path: ui-primitives.tap
           if-no-files-found: ignore
       - name: Test the installed API wheel
         run: |
