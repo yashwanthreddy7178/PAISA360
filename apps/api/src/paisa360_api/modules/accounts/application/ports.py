@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
@@ -11,4 +13,17 @@ class AccountRepository(Protocol):
 
     async def save(self, account: Account) -> None:
         """Persist an account scoped to its owner without changing an existing account's owner."""
+        ...
+
+
+@dataclass(frozen=True)
+class ProviderAccount:
+    external_id: str
+    name: str
+    currency: str | None
+
+
+class BankProvider(Protocol):
+    async def list_accounts(self, access_token: str) -> Sequence[ProviderAccount]:
+        """Read account summaries using a server-side connection token."""
         ...
