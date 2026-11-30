@@ -1,12 +1,5 @@
 .workspace {
   color-scheme: light;
-  --workspace-background: #f3f6f5;
-  --workspace-surface: #fff;
-  --workspace-ink: #142d2a;
-  --workspace-muted: #526963;
-  --workspace-brand: #126b57;
-  --workspace-selected: #e3f3ec;
-  --workspace-line: #dce5e1;
   display: grid;
   grid-template-columns: 224px minmax(0, 1fr);
   align-items: start;

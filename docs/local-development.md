@@ -72,6 +72,14 @@ The [Paisa360 design](https://www.figma.com/design/GubUPr4gzB1TNqU6RFzFZ8/Paisa3
 
 After `npm run build`, run `node --test tests/web/workspace-shell.test.mjs` to verify navigation destinations, current-page semantics, the skip link, and the mobile disclosure markup. The smoke workflow uploads these results for [PFA1-25](https://yashwanth91007178.atlassian.net/browse/PFA1-25). For TC-FE-001, also check keyboard navigation at desktop and mobile widths. Tab to the skip link and activate it to focus the main content. On mobile, open More with Enter, use Tab to reach its links, and use Escape to close it and return focus to More.
 
+## Shared UI components
+
+Browser components in `apps/web/src/components/ui` use the workspace palette. Use `TextField` for labeled native inputs with optional hints and errors. For money entry, use `inputMode="decimal"` and keep the value as text. Use `Button` with `type="submit"` for a form submission. `DataTable` takes a caption, column definitions, and stable row keys. Keep table actions as native links or buttons. Use the loading, error, and empty states from `feedback.tsx` and supply a recovery action when applicable.
+
+`Money` takes an API decimal string and its original USD or INR currency, preserves the supplied precision, and shows “Unavailable” for missing or invalid values. A real zero is displayed with its currency. Keep validation and financial calculations in the API.
+
+Run `node --test tests/web/ui-primitives.test.mjs` for the component checks. The smoke workflow uploads their results for [PFA1-26](https://yashwanth91007178.atlassian.net/browse/PFA1-26). For keyboard verification, tab through the field, action, and table scroll region and confirm each focus outline is visible.
+
 ## Synthetic finance fixture
 
 The fixture uses one fictional owner, stable UUIDs, fixed effective dates, and decimal strings. The January grocery totals are USD 40.00 and INR 850.00. The USD 40.00 checking-to-card payment is a transfer and leaves those totals unchanged. Annual loan rates are decimal fractions, so `0.0950` represents 9.5%.
