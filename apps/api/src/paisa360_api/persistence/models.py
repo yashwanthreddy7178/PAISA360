@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Date, DateTime, Integer, MetaData, Numeric, Text, Uuid, text
+from sqlalchemy import Boolean, Date, DateTime, Integer, MetaData, Numeric, Text, Uuid, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -52,6 +52,12 @@ class ProviderConnection(OwnedRecord, Base):
     provider_environment: Mapped[str] = mapped_column(Text)
     external_id: Mapped[str] = mapped_column(Text)
     credential_ref: Mapped[str | None] = mapped_column(Text)
+    plaid_token_ciphertext: Mapped[str | None] = mapped_column(Text)
+    plaid_public_token_digest: Mapped[str | None] = mapped_column(Text)
+    plaid_sync_cursor: Mapped[str | None] = mapped_column(Text)
+    plaid_repair_required: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    plaid_consent_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    plaid_repair_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     disconnected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

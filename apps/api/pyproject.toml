@@ -6,7 +6,17 @@ build-backend = "setuptools.build_meta"
 name = "paisa360-api"
 version = "0.1.0"
 requires-python = "==3.14.10"
-dependencies = ["alembic", "fastapi", "psycopg[binary]", "sqlalchemy[asyncio]", "uvicorn"]
+dependencies = [
+    "alembic",
+    "cryptography",
+    "fastapi",
+    "plaid-python",
+    "psycopg[binary]",
+    "PyJWT",
+    "sqlalchemy[asyncio]",
+    "urllib3",
+    "uvicorn",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

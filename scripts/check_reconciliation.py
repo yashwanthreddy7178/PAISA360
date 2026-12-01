@@ -152,7 +152,11 @@ async def verify() -> None:
 
         async with sessions() as session:
             transactions = (
-                await session.scalars(select(Transaction).where(Transaction.owner_id == OWNER))
+                await session.scalars(
+                    select(Transaction).where(
+                        Transaction.owner_id == OWNER, Transaction.account_id.in_((CASH, CARD))
+                    )
+                )
             ).all()
             assert len(transactions) == 4
             assert sum(row.amount for row in transactions if row.kind == "expense") == Decimal(25)

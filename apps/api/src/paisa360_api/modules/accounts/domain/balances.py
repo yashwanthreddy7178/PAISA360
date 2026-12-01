@@ -8,6 +8,7 @@ from paisa360_api.modules.accounts.domain.entities import Currency
 
 type BalanceStatus = Literal["fresh", "stale", "missing"]
 type ValuationStatus = Literal["original", "converted", "missing_quote", "missing_balance"]
+PLAID_CACHED_BALANCE_SOURCE = "plaid_cached"
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,5 @@
 import { Button } from "../../../components/ui/form";
+import { PlaidProductFallback } from "../../../components/plaid-product-fallback";
 import { FeatureScreen, type Feature } from "../feature-screen";
 import styles from "./debts.module.css";
 
@@ -31,6 +32,7 @@ export default function DebtsPage() {
   return (
     <FeatureScreen feature={feature} className={styles.screen}>
       <RepaymentStrategy />
+      <PlaidProductFallback product="liabilities" />
     </FeatureScreen>
   );
 }

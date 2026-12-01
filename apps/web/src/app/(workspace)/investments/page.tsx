@@ -1,4 +1,5 @@
 import { FeatureScreen, type Feature } from "../feature-screen";
+import { PlaidProductFallback } from "../../../components/plaid-product-fallback";
 import styles from "./investments.module.css";
 
 export const metadata = { title: "Investments | Paisa360" };
@@ -33,5 +34,9 @@ const feature = {
 } satisfies Feature;
 
 export default function InvestmentsPage() {
-  return <FeatureScreen feature={feature} className={styles.screen} />;
+  return (
+    <FeatureScreen feature={feature} className={styles.screen}>
+      <PlaidProductFallback product="investments" />
+    </FeatureScreen>
+  );
 }

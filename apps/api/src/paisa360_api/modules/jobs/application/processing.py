@@ -10,6 +10,10 @@ MAX_ATTEMPTS = 4
 DELIVERY_LEASE = timedelta(minutes=5)
 
 
+def retry_delay(attempts: int) -> timedelta:
+    return timedelta(seconds=30 * 2 ** min(attempts - 1, MAX_ATTEMPTS - 1))
+
+
 class HandlerFailed(Exception):
     """A handler raised before its database writes could commit."""
 
@@ -45,7 +49,7 @@ class JobProcessor[Resources]:
                     except Exception:  # noqa: BLE001 - isolate failures at the job boundary
                         raise HandlerFailed() from None
             except HandlerFailed:
-                delay = timedelta(seconds=30 * 2 ** min(attempts - 1, MAX_ATTEMPTS - 1))
+                delay = retry_delay(attempts)
                 transaction.save(
                     replace(
                         job,

@@ -43,6 +43,7 @@ const screens = {
   "accounts/connect": [
     "Connect an account",
     "Connect with Plaid",
+    "Plaid connections",
     "Add an account manually",
   ],
 };
@@ -82,15 +83,30 @@ test("each supplied design has a rendered route with its principal sections", as
   }
 });
 
-test("the account connection screen links back and leaves Plaid unavailable", async () => {
+test("the account connection screen offers Plaid and manual entry", async () => {
   const html = await readFile(new URL("accounts/connect.html", output), "utf8");
   assert.match(html, /href="\/accounts"[^>]*>Back to accounts<\/a>/);
   assert.match(
     html,
     /href="\/accounts#add-manual-account"[^>]*>Add manual account<\/a>/,
   );
-  assert.match(
-    html,
-    /<button[^>]*disabled=""[^>]*>Continue with Plaid<\/button>/,
+  const plaidButton = html.match(
+    /<button([^>]*)>Continue with Plaid<\/button>/,
   );
+  assert.ok(plaidButton);
+  assert.doesNotMatch(plaidButton[1], /\bdisabled\b/);
+});
+
+test("debt and investment screens offer manual tracking while Plaid imports are off", async () => {
+  for (const [route, notice] of [
+    ["debts", "Plaid liability details are unavailable."],
+    ["investments", "Plaid holdings are unavailable."],
+  ]) {
+    const html = await readFile(new URL(`${route}.html`, output), "utf8");
+    assert.ok(html.includes(notice));
+    assert.match(
+      html,
+      /href="\/accounts#add-manual-account"[^>]*>Add a manual account<\/a>/,
+    );
+  }
 });

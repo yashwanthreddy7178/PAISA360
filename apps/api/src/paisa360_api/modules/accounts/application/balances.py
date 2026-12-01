@@ -4,6 +4,7 @@ from uuid import UUID
 
 from paisa360_api.modules.accounts.application.ports import AccountRepository, BalanceRepository
 from paisa360_api.modules.accounts.domain.balances import (
+    PLAID_CACHED_BALANCE_SOURCE,
     BalanceReport,
     BalanceSnapshot,
     BalanceStatus,
@@ -56,7 +57,11 @@ async def read_balance(
         return BalanceView(account.currency, "missing", None, target, None, "missing_balance")
 
     report = snapshot.report
-    status: BalanceStatus = "stale" if as_of - report.effective_at > max_age else "fresh"
+    status: BalanceStatus = (
+        "stale"
+        if report.source == PLAID_CACHED_BALANCE_SOURCE or as_of - report.effective_at > max_age
+        else "fresh"
+    )
     if report.currency == target:
         return BalanceView(report.currency, status, snapshot, target, report.amount, "original")
     quote = snapshot.quote

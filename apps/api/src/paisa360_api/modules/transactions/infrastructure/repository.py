@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import cast
 from uuid import UUID
@@ -116,6 +117,23 @@ class SqlReconciliationRepository:
     async def get(self, owner_id: UUID, key: SourceKey) -> StoredObservation | None:
         row = await self._find(owner_id, key)
         return _to_domain(row) if row is not None else None
+
+    async def amend_provider_observation(self, owner_id: UUID, observation: Observation) -> None:
+        """Accept a verified provider amendment while preserving reconciled finance records."""
+        observation.validate()
+        row = await self._find(owner_id, observation.key)
+        if row is None:
+            await self.record(owner_id, observation)
+            return
+        if _to_domain(row).source == observation:
+            return
+        row.effective_date = observation.effective_date
+        row.original_amount = observation.amount
+        row.observed_at = datetime.now(UTC)
+        row.status = observation.status
+        row.pending_external_id = observation.pending_external_id
+        row.intent = observation.intent
+        row.review_reason = "source_modified" if row.canonical_id is not None else None
 
     async def unresolved(self, owner_id: UUID) -> list[StoredObservation]:
         rows = await self._session.scalars(
