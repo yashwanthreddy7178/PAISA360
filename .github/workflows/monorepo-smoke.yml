@@ -125,7 +125,8 @@ jobs:
           curl --fail --silent --show-error http://127.0.0.1:8000/health/live
           test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8000/health/ready)" = 503
           test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8000/metrics)" = 401
-          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:3000/
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:3000/signin
+          test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3000/overview)" = 303
           make stop
           containers=$(docker compose ps --all --quiet)
           test -z "$containers"

@@ -110,7 +110,58 @@ The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads t
 
 ## Workspace shell
 
-The [Paisa360 design](https://www.figma.com/design/GubUPr4gzB1TNqU6RFzFZ8/Paisa360-%7C-Product-Design-%E2%80%94-Web---Mobile?node-id=1-26) provides the desktop sidebar, green light theme, and mobile Home, Accounts, Activity, and More navigation. Open `/` or `/overview` to start. The Documents link opens `/imports`. Routes awaiting feature implementation show their page headings. Route protection and session-expiry verification depend on the identity and session work in [PFA1-47](https://yashwanth91007178.atlassian.net/browse/PFA1-47) and [PFA1-48](https://yashwanth91007178.atlassian.net/browse/PFA1-48).
+The [Paisa360 design](https://www.figma.com/design/GubUPr4gzB1TNqU6RFzFZ8/Paisa360-%7C-Product-Design-%E2%80%94-Web---Mobile?node-id=1-26) provides the desktop sidebar, green light theme, and mobile Home, Accounts, Activity, and More navigation. Open `/signin` to start. The Documents link opens `/imports`. Routes awaiting feature implementation show their page headings.
+
+## Private owner sign-in
+
+Use a dedicated Supabase Auth project for each environment. Enable the email provider, disable public sign-ups and anonymous sign-in, and keep other identity providers disabled. An authorized Supabase administrator provisions the initial confirmed owner once through Authentication → Users or the Admin API. Set the application's owner ID to that user's Supabase UUID. Use a synthetic account in E0. This workflow uses [Supabase password authentication](https://supabase.com/docs/guides/auth/passwords) and [administrative user creation](https://supabase.com/docs/reference/javascript/auth-admin-createuser).
+
+Fill in these values in the Git-ignored root `.env` file or set them in the FastAPI runtime environment:
+
+| Variable | Value |
+| --- | --- |
+| `SUPABASE_URL` | Project HTTPS origin |
+| `SUPABASE_PUBLISHABLE_KEY` | Project publishable key |
+| `PAISA360_OWNER_ID` | Provisioned owner's Supabase user UUID |
+| `PAISA360_SESSION_DB` | Absolute path in a private, writable directory outside version control |
+
+For native Windows development, run these commands from the repository root after filling in `.env`. Create the parent directory for your session file before starting FastAPI.
+
+```powershell
+Get-Content .env | ForEach-Object {
+    if ($_ -match '^\s*(SUPABASE_URL|SUPABASE_PUBLISHABLE_KEY|PAISA360_OWNER_ID|PAISA360_SESSION_DB)=(.*)$') {
+        [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2].Trim().Trim('"', "'"), 'Process')
+    }
+}
+& .venv/Scripts/python.exe -m uvicorn paisa360_api.main:app --app-dir apps/api/src --reload
+```
+
+Supabase verifies the email and password and returns the account UUID. FastAPI compares that UUID to `PAISA360_OWNER_ID` to grant access to the designated owner. Enter the account password at sign-in and keep it out of the environment file.
+
+Local sign-in accepts `localhost`, `127.0.0.1`, or `[::1]` on the port serving Next.js. Set `PAISA360_WEB_ORIGIN` in the Next.js server environment to the exact public origin for deployments or when using a custom hostname. Set `PAISA360_API_ORIGIN` when FastAPI is reached at a different origin. Use HTTPS for deployed browser traffic and keep the internal authentication endpoint on a trusted network. The default Compose smoke configuration serves the sign-in screen without a configured owner. For authenticated Compose testing, supply the FastAPI environment values and a writable private volume for its session file.
+
+The API exchanges credentials with Supabase and uses its password rate limits. The application discards Supabase tokens and issues a 30-minute session in an HttpOnly cookie. The session store contains token hashes and supports one API host sharing a persistent SQLite file across its workers. Sign out in Settings to revoke that application session. Supabase-side account disablement needs separate application-session revocation because Paisa360 sessions are independent of the provider session. MFA enrollment and challenge are outside the current password-only flow.
+
+Run `python -m unittest discover -s tests -p test_owner_auth.py` for synthetic credential, owner, expiry, and revocation checks. For a configured environment, verify valid and invalid sign-in, direct access to `/overview` in a signed-out browser, rejection of a cross-origin sign-in POST, and loss of access after sign-out. Check the cookie flags over HTTPS.
+
+### Financial database and export
+
+Set `DATABASE_URL` in the FastAPI process for financial records. The existing SQLite file still holds only application sessions. The PostgreSQL schema references Supabase Auth users, so use the database associated with the configured Auth project. Run Alembic during setup using a privileged `MIGRATION_DATABASE_URL` and keep that value out of the running web process. For native Windows, use Uvicorn's reload mode as above so psycopg can use a selector event loop.
+
+```powershell
+$env:PYTHONPATH = "apps/api/src"
+& .venv/Scripts/python.exe -m alembic -c apps/api/alembic.ini upgrade head
+```
+
+After provisioning the Supabase owner, register the same UUID in `paisa360.users` as an authorized database administrator. This links financial ownership to the verified auth identity.
+
+```sql
+INSERT INTO paisa360.users (id) VALUES ('<supabase-owner-uuid>') ON CONFLICT DO NOTHING;
+```
+
+In **Settings → Security and privacy**, choose **Download CSV** or **Download JSON**. The export uses a consistent PostgreSQL snapshot and includes owner-scoped financial records, source references, and timestamps. Monetary amounts preserve decimal precision. CSV groups rows by `record_type`, and JSON groups them into named collections.
+
+Set `PAISA360_TEST_DATABASE_URL` to a migrated, disposable PostgreSQL database to run `python -m unittest discover -s tests -p test_financial_access.py`. The test inserts two synthetic owners and checks read, write, import, and export isolation. The disposable database needs the Supabase Auth stub roles and `auth.users(id uuid)` table if it runs outside Supabase.
 
 After `npm run build`, run `node --test tests/web/workspace-shell.test.mjs` to verify navigation destinations, current-page semantics, the skip link, and the mobile disclosure markup. The smoke workflow uploads these results for [PFA1-25](https://yashwanth91007178.atlassian.net/browse/PFA1-25). For TC-FE-001, also check keyboard navigation at desktop and mobile widths. Tab to the skip link and activate it to focus the main content. On mobile, open More with Enter, use Tab to reach its links, and use Escape to close it and return focus to More.
 
