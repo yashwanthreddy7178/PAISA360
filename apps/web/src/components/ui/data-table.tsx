@@ -27,7 +27,7 @@ export function DataTable<Row>({
       className="ui-table-scroll"
       role="region"
       aria-labelledby={captionId}
-      tabIndex={0}
+      tabIndex={0 /* NOSONAR: Enables keyboard scrolling. */}
     >
       <table className="ui-table">
         <caption id={captionId}>{caption}</caption>

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { access, readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { test } from "node:test";
 
 const output = new URL("../../apps/web/.next/server/app/", import.meta.url);
@@ -59,8 +59,10 @@ test("each workspace screen owns a page and stylesheet in its route folder", asy
   ];
 
   for (const [route, stylesheet] of folders) {
-    await access(new URL(`${route}/page.tsx`, workspace));
-    await access(new URL(`${route}/${stylesheet}`, workspace));
+    const page = await stat(new URL(`${route}/page.tsx`, workspace));
+    const style = await stat(new URL(`${route}/${stylesheet}`, workspace));
+    assert.ok(page.isFile(), `${route}/page.tsx is a file`);
+    assert.ok(style.isFile(), `${route}/${stylesheet} is a file`);
   }
 });
 

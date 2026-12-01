@@ -31,7 +31,9 @@ export function SignInForm() {
       <p role="status" hidden={!error}>
         {error}
       </p>
-      <button disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
+      <button type="submit" disabled={pending}>
+        {pending ? "Signing in…" : "Sign in"}
+      </button>
     </form>
   );
 }

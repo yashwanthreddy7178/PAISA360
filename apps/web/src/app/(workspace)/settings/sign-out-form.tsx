@@ -9,7 +9,7 @@ export function SignOutForm() {
 
   return (
     <form action={submit} className={styles.signOut}>
-      <button disabled={pending}>
+      <button type="submit" disabled={pending}>
         {pending ? "Signing out…" : "Sign out"}
       </button>
       <p role="status" hidden={!error}>
