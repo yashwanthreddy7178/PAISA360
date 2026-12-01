@@ -67,18 +67,12 @@ def build() -> None:
 
 
 def migrate() -> None:
-    if not (ROOT / "apps/api/alembic.ini").is_file():
-        raise ValueError("Migrations require the Alembic configuration from PFA1-41.")
     run(
-        *COMPOSE,
-        "run",
-        "--rm",
-        "api",
-        "python",
+        PYTHON,
         "-m",
         "alembic",
         "-c",
-        "alembic.ini",
+        "apps/api/alembic.ini",
         "upgrade",
         "head",
     )

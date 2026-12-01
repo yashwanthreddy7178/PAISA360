@@ -40,13 +40,48 @@ PowerShell accepts the same target names through `python scripts/dev.py <target>
 | `lint` | Run Ruff and ESLint plus the Ruff and Prettier formatting checks. |
 | `typecheck` | Run mypy and strict TypeScript checks. |
 | `test` | Run Python smoke tests with synthetic inputs and check that generated API types are current. |
-| `migrate` | Apply Alembic migrations in E0. Currently exits with a prerequisite message until [PFA1-41](https://yashwanth91007178.atlassian.net/browse/PFA1-41) adds `apps/api/alembic.ini` and its dependencies. |
+| `migrate` | Apply Alembic migrations from the local virtual environment using `MIGRATION_DATABASE_URL`. |
 | `seed` | Run the synthetic seed command in E0. The [fixture](../tests/fixtures/finance-seed.json) is available for tests. Database seeding requires migrations and the persistence module tracked in [PFA1-23](https://yashwanth91007178.atlassian.net/browse/PFA1-23). |
 | `build` | Produce the Next.js production build and FastAPI wheel locally. |
 
 Open the web app at `http://127.0.0.1:3000/`. The API listens on `http://127.0.0.1:8000/`. Both ports are published to loopback. Application source is mounted read-only and both development servers watch for changes. Keep real financial data and credentials out of E0.
 
 Commands return a nonzero status on failure. For a failed startup, inspect `docker compose logs`, confirm ports 3000 and 8000 are free, and run `make stop` or its PowerShell equivalent before retrying.
+
+## Database migrations
+
+Paisa360 uses Supabase PostgreSQL and Supabase Auth. Ensure the target has Supabase Auth's `auth.users` table and the standard `anon`, `authenticated` and `service_role` roles. Set `MIGRATION_DATABASE_URL` privately for Alembic. For hosted Supabase, use the project's direct connection or its session pooler for IPv4-only hosts and verify TLS using the project's CA. Alembic holds a PostgreSQL advisory lock for the migration transaction and records the revision in the private `paisa360_migrations` schema. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
+
+After the local setup, run `python scripts/dev.py migrate` from the repository root. To check the recorded revision or inspect the SQL for a clean target:
+
+```powershell
+.venv/Scripts/python.exe -m alembic -c apps/api/alembic.ini current
+.venv/Scripts/python.exe -m alembic -c apps/api/alembic.ini upgrade head --sql
+```
+
+Set `DATABASE_URL` to enable the SQLAlchemy unit of work and database readiness probe in the default FastAPI startup. Keep migration credentials and runtime credentials separate. Provision runtime access with the policies required by the authenticated API before using the repositories in a hosted environment. The SQLAlchemy mappings describe columns and types, and the Alembic revisions own DDL, grants and constraints.
+
+Native Windows processes that use async psycopg need an asyncio selector event loop. The migration check selects it explicitly.
+
+Run `python scripts/check_migrations.py` from the activated venv with `MIGRATION_DATABASE_URL` pointing to a disposable, empty PostgreSQL cluster and a database named `paisa360_migration_test`. The check installs a minimal Auth fixture, verifies the ORM projections against the migrated tables, checks an upgrade rerun with a persisted synthetic account, and executes the ownership and provider constraint tests. [Migration CI](../.github/workflows/database-migrations.yml) uploads the log as `database-migrations-<sha>`.
+
+For the complete suite, start Docker and run `python scripts/check_database.py` from the activated venv. Testcontainers creates two disposable PostgreSQL 17 databases with synthetic fixtures. One exercises a direct upgrade from an empty application schema. The other upgrades populated earlier revisions, checks invalid owner references and duplicate provider IDs, and confirms that two overlapping inserts leave exactly one committed row. The repository, ledger, reconciliation and balance checks run on the upgraded database. CI runs this same command and uploads the evidence log. [PFA1-46](https://yashwanth91007178.atlassian.net/browse/PFA1-46)
+
+On the same test database, run `python scripts/check_repositories.py` for TC-BE-002 and TC-BE-005. The check uses synthetic identities through FastAPI and verifies owner-scoped reads, cross-owner update rejection, and shared account, journal and outbox rollback. The migration workflow runs both checks. [PFA1-42](https://yashwanth91007178.atlassian.net/browse/PFA1-42)
+
+Then run `python scripts/check_ledger.py` for TC-LED-001 through TC-LED-004. The migration workflow also runs this check. Ledger operations stage writes in the caller's unit of work. Positive postings are debits and negative postings are credits. Each currency balances independently, and posting amounts must fit `NUMERIC(24,8)` exactly. Card settlement debits the liability and credits the cash asset. FX transfers post against a clearing account in each currency, retain the historical quote, and round the received amount to two decimal places using half-even rounding.
+
+Correction writes append a full offset of the original postings and can append a linked replacement in the same transaction. The repository exposes append and read operations for journals. Corrections retain the original and add audit records for the owner acting on the journal. [PFA1-43](https://yashwanth91007178.atlassian.net/browse/PFA1-43)
+
+Run `python scripts/check_reconciliation.py` after the repository check to verify provider replay, pending-to-posted matching, transfers and refunds. Import adapters normalize provider amounts to signed cash flow, where outflow is negative. A stable provider ID is scoped to the owner's account. Import calls use `reconcile_observations` through the shared unit of work and serialize per owner so retries and concurrent syncs produce one canonical transaction.
+
+Pending and posted observations can share a canonical transaction. Reciprocal, equal-and-opposite same-currency transfer legs become one transfer, which spending queries exclude by kind. Linked refunds reduce the original expense and inherit its category. Missing or inconsistent references are persisted with a review reason. A conflicting replay or removal preserves an existing canonical record for review. The reconciliation service prepares canonical transactions for downstream ledger posting and reporting. [PFA1-44](https://yashwanth91007178.atlassian.net/browse/PFA1-44)
+
+Run `python scripts/check_balances.py` after the repository check. Balance reports preserve original currency, source, effective time, observation time and the optional historical FX quote. An exact replay returns the existing snapshot. A report observed at a different time preserves both versions. Historical reads select the latest effective report that was already observed at the requested time.
+
+Balance freshness uses the effective timestamp and the caller's maximum age. A stale snapshot retains its amount and timestamps. An account with no snapshot returns `missing` and a null amount. A missing quote returns a null converted amount and retains the original currency and amount. Revision `0003_balance_snapshots` labels earlier rows `legacy` to represent unknown provenance. [PFA1-45](https://yashwanth91007178.atlassian.net/browse/PFA1-45)
+
+Revision `0001_core_schema` is the first released migration candidate. For later releases, rehearse upgrades from the previously released revision with representative synthetic data. Prefer a forward-fix revision for production defects. Take a backup before production migration and rehearse restore into an isolated database. The baseline intentionally has no downgrade because reversing it would remove financial records.
 
 ## API foundation
 
