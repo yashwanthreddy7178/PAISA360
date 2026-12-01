@@ -1,4 +1,5 @@
 import { FeatureScreen, type Feature } from "../feature-screen";
+import { SignOutForm } from "./sign-out-form";
 import styles from "./settings.module.css";
 
 export const metadata = { title: "Settings | Paisa360" };
@@ -26,7 +27,20 @@ const feature = {
           "Manage",
           "/accounts",
         ],
-        ["Data export", "Download your records", "Export"],
+        [
+          "Data export",
+          "Download your records as CSV",
+          "Download CSV",
+          "/settings/export?format=csv",
+          true,
+        ],
+        [
+          "Data export",
+          "Download your records as JSON",
+          "Download JSON",
+          "/settings/export?format=json",
+          true,
+        ],
         ["AI processing", "Optional · Off by default", "Disabled"],
       ],
     },
@@ -34,5 +48,10 @@ const feature = {
 } satisfies Feature;
 
 export default function SettingsPage() {
-  return <FeatureScreen feature={feature} className={styles.screen} />;
+  return (
+    <>
+      <FeatureScreen feature={feature} className={styles.screen} />
+      <SignOutForm />
+    </>
+  );
 }

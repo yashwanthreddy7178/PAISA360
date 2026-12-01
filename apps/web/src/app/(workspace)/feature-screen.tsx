@@ -9,6 +9,7 @@ type Row = readonly [
   detail: string,
   value: string,
   href?: string,
+  download?: boolean,
 ];
 type Progress = readonly [label: string, value: string, percent: number];
 
@@ -84,13 +85,17 @@ function FeaturePanel({ panel }: { panel: FeatureSection }) {
       <h2>{panel.title}</h2>
       {"rows" in panel && (
         <ul className="feature-rows">
-          {panel.rows.map(([label, detail, value, href]) => (
+          {panel.rows.map(([label, detail, value, href, download]) => (
             <li key={`${label}-${detail}`}>
               <div>
                 <h3>{label}</h3>
                 <p>{detail}</p>
               </div>
-              {href ? (
+              {href && download ? (
+                <a href={href} download>
+                  {value}
+                </a>
+              ) : href ? (
                 <Link
                   href={href}
                   aria-label={`${value} ${label.toLowerCase()}`}

@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request
@@ -10,6 +10,11 @@ from paisa360_api.modules.ledger.application.ports import JournalRepository
 from paisa360_api.ports import UnitOfWork, UnitOfWorkFactory
 
 type OwnerResolver = Callable[[Request], Awaitable[UUID | None]]
+type ExportReader = Callable[[UUID], Awaitable[dict[str, list[dict[str, object]]]]]
+type FinancialRecord = Literal["imports", "provider_connections"]
+type FinancialRecordReader = Callable[
+    [FinancialRecord, UUID, UUID], Awaitable[dict[str, object] | None]
+]
 
 
 @dataclass(frozen=True)
@@ -18,6 +23,8 @@ class ApiDependencies:
     bank_provider: BankProvider | None = None
     resolve_owner: OwnerResolver | None = None
     check_database: Callable[[], Awaitable[bool]] | None = None
+    read_export: ExportReader | None = None
+    read_financial_record: FinancialRecordReader | None = None
 
 
 async def require_owner(request: Request) -> UUID:

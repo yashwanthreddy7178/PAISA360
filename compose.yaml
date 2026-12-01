@@ -26,6 +26,7 @@ services:
       target: web
     environment:
       NEXT_TELEMETRY_DISABLED: "1"
+      PAISA360_API_ORIGIN: http://api:8000
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
@@ -36,7 +37,7 @@ services:
         - CMD
         - node
         - -e
-        - "fetch('http://127.0.0.1:3000/').then(r => { if (!r.ok) process.exitCode = 1; }).catch(() => { process.exitCode = 1; });"
+        - "fetch('http://127.0.0.1:3000/signin').then(r => { if (!r.ok) process.exitCode = 1; }).catch(() => { process.exitCode = 1; });"
       interval: 5s
       timeout: 10s
       retries: 20
