@@ -279,22 +279,62 @@ class RecurringExpense(OwnedRecord, Base):
     dismissed: Mapped[bool] = mapped_column(Boolean)
 
 
+class BillSchedule(OwnedRecord, Base):
+    __tablename__ = "bill_schedules"
+    name: Mapped[str] = mapped_column(Text)
+    amount: Mapped[Decimal] = mapped_column(Numeric(24, 8))
+    currency: Mapped[str] = mapped_column(Text)
+    first_due_on: Mapped[date] = mapped_column(Date)
+    recurrence: Mapped[str] = mapped_column(Text)
+    time_zone: Mapped[str] = mapped_column(Text)
+    reminder_days: Mapped[int] = mapped_column(Integer)
+    reminders_enabled: Mapped[bool] = mapped_column(Boolean)
+
+
+class BillSettlement(OwnedRecord, Base):
+    __tablename__ = "bill_settlements"
+    bill_id: Mapped[UUID] = mapped_column(Uuid)
+    due_on: Mapped[date] = mapped_column(Date)
+
+
 class Goal(OwnedRecord, Base):
     __tablename__ = "goals"
     name: Mapped[str] = mapped_column(Text)
     target_on: Mapped[date | None] = mapped_column(Date)
     currency: Mapped[str] = mapped_column(Text)
     target_amount: Mapped[Decimal] = mapped_column(Numeric(24, 8))
+    kind: Mapped[str] = mapped_column(Text, server_default=text("'custom'"))
+    monthly_assumption: Mapped[Decimal | None] = mapped_column(Numeric(24, 8))
+
+
+class GoalContribution(OwnedRecord, Base):
+    __tablename__ = "goal_contributions"
+    goal_id: Mapped[UUID] = mapped_column(Uuid)
+    occurred_on: Mapped[date] = mapped_column(Date)
+    amount: Mapped[Decimal] = mapped_column(Numeric(24, 8))
 
 
 class Holding(OwnedRecord, Base):
     __tablename__ = "holdings"
-    account_id: Mapped[UUID] = mapped_column(Uuid)
+    account_id: Mapped[UUID | None] = mapped_column(Uuid)
     instrument_key: Mapped[str] = mapped_column(Text)
     effective_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     currency: Mapped[str] = mapped_column(Text)
     quantity: Mapped[Decimal] = mapped_column(Numeric(28, 12))
     unit_price: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    acquisition_cost: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    asset_class: Mapped[str | None] = mapped_column(Text)
+    country: Mapped[str | None] = mapped_column(Text)
+    price_as_of: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class InvestmentActivity(OwnedRecord, Base):
+    __tablename__ = "investment_activity"
+    kind: Mapped[str] = mapped_column(Text)
+    occurred_on: Mapped[date] = mapped_column(Date)
+    currency: Mapped[str] = mapped_column(Text)
+    amount: Mapped[Decimal] = mapped_column(Numeric(24, 8))
+    disposed_cost: Mapped[Decimal | None] = mapped_column(Numeric(24, 8))
 
 
 class WebhookEvent(OwnedRecord, Base):

@@ -94,7 +94,9 @@ Index prefixes support owner-scoped foreign key lookups, account activity, journ
 | Monetary amounts | `NUMERIC(24,8)` and a USD or INR currency code. Preserve original signed provider values and use signed postings. |
 | FX | Positive `NUMERIC(28,12)` quote units per base unit. Store source, effective time and recording time. A journal can reference the selected historical quote. Missing valuations remain incomplete. |
 | Rates | `NUMERIC(12,8)` as an annual decimal fraction. Select the latest debt rate with `effective_from` on or before the accrual date. |
-| Holdings | `NUMERIC(28,12)` for quantities and unit prices. Missing prices are nullable. |
+| Holdings | `NUMERIC(28,12)` for quantity, total acquisition cost, and unit price. Cost and price use the holding currency. Market value is quantity multiplied by the manual unit price with full decimal precision. A missing price yields an unavailable value. A recorded price includes its timestamp and manual provenance. |
+
+Portfolio allocation uses the latest stored quote at valuation time for each required currency pair. Each grouping uses the same portfolio total. Cumulative rounding to two decimal places keeps percentages at 100% for a complete, positive valuation. Missing prices or quotes leave the allocation unavailable.
 | Business dates | `DATE` for transaction and journal dates, debt changes and reporting periods. Rules and consent use inclusive starts and exclusive ends. |
 | Observations and system events | `TIMESTAMPTZ` for source observation, FX quote and system event times. Balance reports keep separate effective and observation times for historical reads and freshness. |
 
