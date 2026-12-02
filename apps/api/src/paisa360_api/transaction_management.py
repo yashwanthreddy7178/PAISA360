@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from typing import Annotated, Literal, cast
 from uuid import UUID, uuid4
@@ -14,6 +14,7 @@ from paisa360_api.manual_accounts import Amount, Name, manual_accounts
 from paisa360_api.modules.ledger.domain.entities import Currency, JournalEntry, Posting
 from paisa360_api.modules.ledger.infrastructure.repository import SqlJournalRepository
 from paisa360_api.persistence.category_rules import classify, merchant_key
+from paisa360_api.persistence.fx import SqlRateStore
 from paisa360_api.persistence.models import (
     Account,
     Category,
@@ -161,6 +162,8 @@ async def record_activity(
     session: AsyncSession,
     owner: UUID,
     data: ManualTransaction,
+    *,
+    import_id: UUID | None = None,
 ) -> tuple[Transaction, UUID]:
     query = manual_accounts(owner).where(Account.id == data.account_id).with_for_update(of=Account)
     result = (await session.execute(query)).one_or_none()
@@ -185,6 +188,7 @@ async def record_activity(
         id=uuid4(),
         owner_id=owner,
         account_id=account.id,
+        import_id=import_id,
         effective_date=data.effective_date,
         kind=data.kind,
         amount=amount,
@@ -203,6 +207,11 @@ async def record_activity(
     session.add_all([transaction, counterpart])
     await session.flush()
     signed = amount if data.kind == "income" else amount.copy_negate()
+    quote = await SqlRateStore(session).latest_row(
+        currency,
+        "USD" if currency == "INR" else "INR",
+        min(datetime.now(UTC), datetime.combine(data.effective_date, time.max, UTC)),
+    )
     entry_id = uuid4()
     await SqlJournalRepository(session).append(
         JournalEntry(
@@ -214,6 +223,7 @@ async def record_activity(
                 Posting(counterpart.id, currency, signed.copy_negate()),
             ),
             transaction_id=transaction.id,
+            fx_rate_id=quote.id if quote is not None else None,
         )
     )
     return transaction, entry_id

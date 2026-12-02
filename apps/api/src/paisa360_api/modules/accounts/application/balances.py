@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta
-from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from decimal import Decimal, localcontext
 from uuid import UUID
 
 from paisa360_api.modules.accounts.application.ports import AccountRepository, BalanceRepository
@@ -11,6 +11,7 @@ from paisa360_api.modules.accounts.domain.balances import (
     BalanceView,
 )
 from paisa360_api.modules.accounts.domain.entities import Currency
+from paisa360_api.modules.accounts.domain.money import Money
 
 
 def _require_timestamp(value: datetime) -> None:
@@ -68,7 +69,5 @@ async def read_balance(
     if quote is None or quote.quote_currency != target:
         return BalanceView(report.currency, status, snapshot, target, None, "missing_quote")
 
-    with localcontext() as context:
-        context.prec = 64
-        value = (report.amount * quote.rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN)
+    value = Money(report.amount, report.currency).convert(target, quote.rate).amount
     return BalanceView(report.currency, status, snapshot, target, value, "converted")

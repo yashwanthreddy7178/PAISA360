@@ -4,6 +4,91 @@
  */
 
 export interface paths {
+    "/api/v1/fx-rates/manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Manual Rate */
+        post: operations["recordManualFxRate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statement-imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Statement */
+        post: operations["previewStatementImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statement-imports/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Statement */
+        post: operations["confirmStatementImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/loan-schedule-imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Schedule */
+        post: operations["previewLoanScheduleImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/loan-schedule-imports/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Schedule */
+        post: operations["confirmLoanScheduleImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/manual-accounts": {
         parameters: {
             query?: never;
@@ -459,6 +544,158 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ManualRate */
+        ManualRate: {
+            base_currency: components["schemas"]["Currency"];
+            quote_currency: components["schemas"]["Currency"];
+            /** Rate */
+            rate: string;
+            /**
+             * Effective At
+             * Format: date-time
+             */
+            effective_at: string;
+        };
+        /** RateResult */
+        RateResult: {
+            rate: components["schemas"]["Rate"] | null;
+            /** Stale */
+            stale: boolean;
+        };
+        /** Rate */
+        Rate: {
+            base_currency: components["schemas"]["Currency"];
+            quote_currency: components["schemas"]["Currency"];
+            /** Rate */
+            rate: string;
+            /** Source */
+            source: string;
+            /**
+             * Effective At
+             * Format: date-time
+             */
+            effective_at: string;
+        };
+        /** StatementInput */
+        StatementInput: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Filename */
+            filename: string;
+            /** Csv Text */
+            csv_text: string;
+        };
+        /** Preview */
+        Preview: {
+            /** Fingerprint */
+            fingerprint: string;
+            /** Rows */
+            rows: components["schemas"]["StatementRow"][];
+            /** Errors */
+            errors: components["schemas"]["RowError"][];
+            /**
+             * Duplicate
+             * @default false
+             */
+            duplicate: boolean;
+        };
+        /** StatementRow */
+        StatementRow: {
+            /** Line */
+            line: number;
+            currency: components["schemas"]["Currency"];
+            transaction: components["schemas"]["ManualTransaction"];
+        };
+        /** RowError */
+        RowError: {
+            /** Line */
+            line: number;
+            /** Message */
+            message: string;
+        };
+        /** ConfirmStatement */
+        ConfirmStatement: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Filename */
+            filename: string;
+            /** Csv Text */
+            csv_text: string;
+            /** Fingerprint */
+            fingerprint: string;
+        };
+        /** ScheduleInput */
+        ScheduleInput: {
+            /**
+             * Debt Id
+             * Format: uuid
+             */
+            debt_id: string;
+            /** Filename */
+            filename: string;
+            /** Csv Text */
+            csv_text?: string | null;
+            /** Pdf Base64 */
+            pdf_base64?: string | null;
+        };
+        /** SchedulePreview */
+        SchedulePreview: {
+            /** Fingerprint */
+            fingerprint: string;
+            /** Rows */
+            rows: components["schemas"]["ScheduleRow"][];
+            /** Errors */
+            errors: components["schemas"]["RowError"][];
+            /**
+             * Duplicate
+             * @default false
+             */
+            duplicate: boolean;
+            /** Fields To Review */
+            fields_to_review?: string[];
+        };
+        /** ScheduleRow */
+        ScheduleRow: {
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            currency: components["schemas"]["Currency"];
+            /** Emi */
+            emi: string;
+            /** Principal */
+            principal: string;
+            /** Interest */
+            interest: string;
+        };
+        /** ConfirmSchedule */
+        ConfirmSchedule: {
+            /**
+             * Debt Id
+             * Format: uuid
+             */
+            debt_id: string;
+            /** Filename */
+            filename: string;
+            /** Csv Text */
+            csv_text?: string | null;
+            /** Pdf Base64 */
+            pdf_base64?: string | null;
+            /** Fingerprint */
+            fingerprint: string;
+            /**
+             * Pdf Values Reviewed
+             * @default false
+             */
+            pdf_values_reviewed: boolean;
+        };
         /** Dashboard */
         Dashboard: {
             report: components["schemas"]["Report"];
@@ -1121,6 +1358,150 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    recordManualFxRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualRate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateResult"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    previewStatementImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    confirmStatementImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmStatement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    previewLoanScheduleImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulePreview"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    confirmLoanScheduleImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmSchedule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     listManualAccounts: {
         parameters: {
             query?: {

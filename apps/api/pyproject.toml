@@ -13,6 +13,7 @@ dependencies = [
     "plaid-python",
     "psycopg[binary]",
     "PyJWT",
+    "pypdf",
     "sqlalchemy[asyncio]",
     "urllib3",
     "uvicorn",

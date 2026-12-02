@@ -4,6 +4,7 @@ import os
 import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from secrets import token_hex, token_urlsafe
 from tempfile import mkstemp
 from unittest.mock import Mock, patch
 from uuid import UUID
@@ -20,7 +21,7 @@ OWNER = UUID("00000000-0000-4000-8000-000000000001")
 URL = "/api/v1/plaid/link-token"
 CONFIG = {
     "PLAID_CLIENT_ID": "syntheticClient",
-    "PLAID_SECRET": "syntheticSecret",
+    "PLAID_SECRET": token_hex(24),
     "PLAID_REDIRECT_URI": "http://localhost:3000/accounts/connect",
     "PLAID_WEBHOOK_URL": "https://hooks.example.test/plaid",
 }
@@ -28,6 +29,8 @@ CONFIG = {
 
 class PlaidLinkTest(unittest.TestCase):
     def setUp(self) -> None:
+        self.link_token = f"link-sandbox-{token_urlsafe(24)}"
+        self.access_token = f"access-sandbox-{token_urlsafe(24)}"
         descriptor, store = mkstemp(suffix=".sqlite3")
         os.close(descriptor)
         self.addCleanup(Path(store).unlink)
@@ -47,15 +50,15 @@ class PlaidLinkTest(unittest.TestCase):
 
     def test_update_mode_uses_existing_access_token_without_products(self) -> None:
         self.create_token.return_value = {
-            "link_token": "link-sandbox-repair",
+            "link_token": self.link_token,
             "expiration": datetime.now(UTC) + timedelta(minutes=30),
         }
         provider = PlaidLink.from_settings(Settings.from_env())
         assert provider is not None
-        result = provider.create_token(OWNER, "access-sandbox-synthetic")
+        result = provider.create_token(OWNER, self.access_token)
         payload = self.create_token.call_args.args[0].to_dict()
-        self.assertEqual(result.link_token, "link-sandbox-repair")
-        self.assertEqual(payload["access_token"], "access-sandbox-synthetic")
+        self.assertEqual(result.link_token, self.link_token)
+        self.assertEqual(payload["access_token"], self.access_token)
         self.assertNotIn("products", payload)
 
     def test_product_capabilities_are_owner_scoped_and_reflect_available_integration(self) -> None:
@@ -112,7 +115,7 @@ class PlaidLinkTest(unittest.TestCase):
             provider = factory.return_value
             provider.item_public_token_exchange.return_value = {
                 "item_id": "item-synthetic",
-                "access_token": "access-sandbox-synthetic",
+                "access_token": self.access_token,
             }
             provider.item_get.return_value = {
                 "item": Mock(
@@ -129,7 +132,7 @@ class PlaidLinkTest(unittest.TestCase):
             assert plaid is not None
             item = plaid.redeem_token("public-sandbox-synthetic")
         self.assertEqual(item.institution_id, "ins_synthetic")
-        self.assertNotIn("access-sandbox-synthetic", repr(item))
+        self.assertNotIn(self.access_token, repr(item))
         self.assertEqual(
             provider.item_public_token_exchange.call_args.args[0]["public_token"],
             "public-sandbox-synthetic",
@@ -139,7 +142,7 @@ class PlaidLinkTest(unittest.TestCase):
     def test_creates_no_store_token_for_authenticated_owner(self) -> None:
         expiration = datetime.now(UTC) + timedelta(hours=4)
         self.create_token.return_value = {
-            "link_token": "link-sandbox-synthetic",
+            "link_token": self.link_token,
             "expiration": expiration,
             "request_id": "synthetic-provider-request",
         }
@@ -149,7 +152,7 @@ class PlaidLinkTest(unittest.TestCase):
         self.assertEqual(
             response.json(),
             {
-                "link_token": "link-sandbox-synthetic",
+                "link_token": self.link_token,
                 "expiration": expiration.isoformat().replace("+00:00", "Z"),
             },
         )
@@ -187,9 +190,9 @@ class PlaidLinkTest(unittest.TestCase):
 
         self.create_token.side_effect = None
         self.create_token.return_value = {
-            "link_token": "link-sandbox-expired",
+            "link_token": self.link_token,
             "expiration": datetime.now(UTC) - timedelta(seconds=1),
         }
         response = self.client.post(URL, headers=self.headers)
         self.assertEqual(response.status_code, 502)
-        self.assertNotIn("link-sandbox-expired", response.text)
+        self.assertNotIn(self.link_token, response.text)

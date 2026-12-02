@@ -1,6 +1,6 @@
 from collections import defaultdict
 from datetime import UTC, date, datetime, time, timedelta
-from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from decimal import Decimal
 from typing import Literal, cast
 from uuid import UUID
 
@@ -14,15 +14,19 @@ from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.financial import PRIVATE, serialize_csv
 from paisa360_api.manual_accounts import balances
 from paisa360_api.modules.accounts.domain.balances import PLAID_CACHED_BALANCE_SOURCE
+from paisa360_api.modules.accounts.domain.money import Money
 from paisa360_api.modules.accounts.infrastructure.balances import SqlBalanceRepository
 from paisa360_api.modules.ledger.domain.entities import Currency
+from paisa360_api.persistence.fx import SqlRateStore
 from paisa360_api.persistence.models import (
     Account,
     Category,
     FxRate,
     Income,
+    JournalEntry,
     LedgerAccount,
     RecurringExpense,
+    Transaction,
 )
 from paisa360_api.recurring_expenses import Suggestion
 
@@ -93,34 +97,29 @@ class Dashboard(BaseModel):
 
 class HistoricalValuation:
     def __init__(self, session: AsyncSession, target: Currency) -> None:
-        self.session = session
+        self.rates = SqlRateStore(session)
         self.target = target
         self.cache: dict[tuple[str, date], Quote | None] = {}
 
     async def value(
-        self, amount: Decimal, currency: str, day: date
+        self, amount: Decimal, currency: str, day: date, pinned: Quote | None = None
     ) -> tuple[Decimal | None, Quote | None]:
         if currency == self.target:
             return amount, None
+        if pinned is not None:
+            return Money(amount, pinned.base_currency).convert(
+                self.target, pinned.rate
+            ).amount, pinned
         key = (currency, day)
         if key not in self.cache:
-            row = await self.session.scalar(
-                select(FxRate)
-                .where(
-                    FxRate.base_currency == currency,
-                    FxRate.quote_currency == self.target,
-                    FxRate.effective_at <= datetime.combine(day, time.max, UTC),
-                )
-                .order_by(FxRate.effective_at.desc(), FxRate.recorded_at.desc(), FxRate.id)
-                .limit(1)
+            row = await self.rates.latest_row(
+                currency, self.target, min(datetime.now(UTC), datetime.combine(day, time.max, UTC))
             )
             self.cache[key] = Quote.model_validate(row) if row is not None else None
         quote = self.cache[key]
         if quote is None:
             return None, None
-        with localcontext() as context:
-            context.prec = 64
-            return (amount * quote.rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN), quote
+        return Money(amount, quote.base_currency).convert(self.target, quote.rate).amount, quote
 
 
 async def net_worth(
@@ -185,6 +184,12 @@ async def net_worth(
             if amount is not None
             else (None, None)
         )
+        if (
+            status == "fresh"
+            and quote is not None
+            and cutoff - quote.effective_at > timedelta(days=2)
+        ):
+            status = "stale"
         if valued is None or kind not in ("asset", "liability"):
             complete = False
         elif kind == "asset":
@@ -239,7 +244,32 @@ async def build_report(
     )
     grouped: dict[tuple[str, str, UUID | None], ActivityTotal] = {}
     running: dict[UUID, tuple[Decimal, Decimal]] = {}
-    for row, category_id, amount in await activity_allocations(session, owner, start, end):
+    allocations = await activity_allocations(session, owner, start, end)
+    pinned: dict[UUID, Quote] = {}
+    if allocations:
+        rows = await session.execute(
+            select(JournalEntry.transaction_id, FxRate)
+            .join(FxRate, JournalEntry.fx_rate_id == FxRate.id)
+            .join(
+                Transaction,
+                and_(
+                    JournalEntry.transaction_id == Transaction.id,
+                    JournalEntry.owner_id == Transaction.owner_id,
+                ),
+            )
+            .where(
+                JournalEntry.owner_id == owner,
+                Transaction.effective_date >= start,
+                Transaction.effective_date < end,
+                JournalEntry.reverses_entry_id.is_(None),
+                FxRate.quote_currency == currency,
+            )
+            .order_by(JournalEntry.recorded_at, JournalEntry.id)
+        )
+        for transaction_id, rate in rows:
+            if transaction_id is not None and transaction_id not in pinned:
+                pinned[transaction_id] = Quote.model_validate(rate)
+    for row, category_id, amount in allocations:
         key = (row.kind, row.currency, category_id)
         total = grouped.get(key)
         if total is None:
@@ -257,7 +287,10 @@ async def build_report(
         total.amount += amount
         prior_native, prior_valued = running.get(row.id, (Decimal(0), Decimal(0)))
         native = prior_native + amount
-        valued, quote = await valuation.value(native, row.currency, row.effective_date)
+        saved_quote = pinned.get(row.id)
+        if saved_quote is not None and saved_quote.base_currency != row.currency:
+            saved_quote = None
+        valued, quote = await valuation.value(native, row.currency, row.effective_date, saved_quote)
         if valued is not None:
             running[row.id] = (native, valued)
             valued -= prior_valued

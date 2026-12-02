@@ -243,8 +243,76 @@ def main() -> None:
         assert (
             isolated.status_code == 200 and isolated.json()["closing_net_worth"]["accounts"] == []
         )
+        assert line["status"] == "stale"
+
+        day = today - timedelta(days=7)
+        statement = {
+            "account_id": rupees,
+            "filename": "synthetic.csv",
+            "csv_text": f"date,amount,currency,kind,merchant\n{day},5,INR,expense,Synthetic\n",
+        }
+        before_preview = call("GET", "reports/financial", params=report_query).json()
+        preview = call("POST", "statement-imports/preview", json=statement).json()
+        assert not preview["errors"] and not preview["duplicate"]
+        staged = call("GET", "reports/financial", params=report_query).json()
+        assert staged["expenses"] == before_preview["expenses"]
+        confirm = {**statement, "fingerprint": preview["fingerprint"]}
+        assert call("POST", "statement-imports/confirm", json=confirm).json() == 1
+        assert call("POST", "statement-imports/confirm", json=confirm).json() == 0
+        assert (
+            client.post(
+                "statement-imports/confirm", json=confirm, headers={"Authorization": "other"}
+            ).status_code
+            == 404
+        )
+        imported = call("GET", "reports/financial", params=report_query).json()
+        assert Decimal(imported["expenses"]) - Decimal(staged["expenses"]) == Decimal("0.10")
+
+        manual_quote = {
+            "base_currency": "INR",
+            "quote_currency": "USD",
+            "rate": "0.03",
+            "effective_at": f"{day}T00:00:00Z",
+        }
+        assert (
+            call("POST", "fx-rates/manual", json=manual_quote).json()["rate"]["source"] == "manual"
+        )
+        call("POST", "fx-rates/manual", 409, json={**manual_quote, "rate": "0.04"})
+        revalued = call("GET", "reports/financial", params=report_query).json()
+        assert revalued["expenses"] == imported["expenses"]
+        rupee_line = next(
+            item
+            for item in revalued["closing_net_worth"]["accounts"]
+            if item["account_id"] == rupees
+        )
+        assert Decimal(rupee_line["valued_amount"]) == Decimal("1.35")
+
+        debt = uuid4()
+        with engine.begin() as connection:
+            connection.execute(
+                text("""
+                    INSERT INTO paisa360.debts
+                        (id, owner_id, name, currency, original_principal, minimum_payment, term_months, originated_on)
+                    VALUES (:debt, :owner, 'Synthetic education loan', 'INR', 75, 100, 1, :day)
+                """),
+                {"debt": debt, "owner": owner, "day": start},
+            )
+        schedule = {
+            "debt_id": str(debt),
+            "filename": "synthetic.csv",
+            "csv_text": (
+                "due_date,currency,emi,principal,interest\n"
+                f"{today},INR,100,75,25\nTOTAL,INR,100,75,25\n"
+            ),
+        }
+        staged_schedule = call("POST", "loan-schedule-imports/preview", json=schedule).json()
+        assert not staged_schedule["errors"] and not staged_schedule["duplicate"]
+        schedule["fingerprint"] = staged_schedule["fingerprint"]
+        assert call("POST", "loan-schedule-imports/confirm", json=schedule).json() == 1
+        assert call("POST", "loan-schedule-imports/confirm", json=schedule).json() == 0
     engine.dispose()
     print("PASS PFA1-62 through PFA1-69 synthetic API and ledger integration")
+    print("PASS PFA1-77 through PFA1-82 synthetic FX and import integration")
 
 
 if __name__ == "__main__":

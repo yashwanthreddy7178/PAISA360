@@ -5,6 +5,245 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/v1/fx-rates/manual": {
+      "post": {
+        "summary": "Record Manual Rate",
+        "operationId": "recordManualFxRate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualRate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/statement-imports/preview": {
+      "post": {
+        "summary": "Preview Statement",
+        "operationId": "previewStatementImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatementInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/statement-imports/confirm": {
+      "post": {
+        "summary": "Confirm Statement",
+        "operationId": "confirmStatementImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmStatement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "title": "Response Confirmstatementimport"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/loan-schedule-imports/preview": {
+      "post": {
+        "summary": "Preview Schedule",
+        "operationId": "previewLoanScheduleImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulePreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/loan-schedule-imports/confirm": {
+      "post": {
+        "summary": "Confirm Schedule",
+        "operationId": "confirmLoanScheduleImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmSchedule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "title": "Response Confirmloanscheduleimport"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ]
+      }
+    },
     "/api/v1/manual-accounts": {
       "post": {
         "summary": "Create Manual Account",
@@ -1146,7 +1385,10 @@
                   "type": "object",
                   "required": ["status"],
                   "properties": {
-                    "status": { "type": "string", "const": "ok" }
+                    "status": {
+                      "type": "string",
+                      "const": "ok"
+                    }
                   }
                 }
               }
@@ -1168,13 +1410,18 @@
                   "type": "object",
                   "required": ["status"],
                   "properties": {
-                    "status": { "type": "string", "const": "ready" }
+                    "status": {
+                      "type": "string",
+                      "const": "ready"
+                    }
                   }
                 }
               }
             }
           },
-          "503": { "$ref": "#/components/responses/Problem" }
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
         }
       }
     },
@@ -1183,7 +1430,9 @@
         "operationId": "getV1Liveness",
         "summary": "Check whether the versioned API is live",
         "responses": {
-          "200": { "$ref": "#/paths/~1health~1live/get/responses/200" }
+          "200": {
+            "$ref": "#/paths/~1health~1live/get/responses/200"
+          }
         }
       }
     },
@@ -1191,12 +1440,18 @@
       "post": {
         "operationId": "exchangePlaidPublicToken",
         "summary": "Exchange a Plaid Sandbox public token and queue initial sync",
-        "security": [{ "ownerSession": [] }],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/PlaidExchangeRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/PlaidExchangeRequest"
+              }
             }
           }
         },
@@ -1205,20 +1460,35 @@
             "description": "The owner-scoped connection ID.",
             "headers": {
               "Cache-Control": {
-                "schema": { "type": "string", "const": "no-store" }
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
               }
             },
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/PlaidExchangeResult" }
+                "schema": {
+                  "$ref": "#/components/schemas/PlaidExchangeResult"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Problem" },
-          "409": { "$ref": "#/components/responses/Problem" },
-          "422": { "$ref": "#/components/responses/Problem" },
-          "502": { "$ref": "#/components/responses/Problem" },
-          "503": { "$ref": "#/components/responses/Problem" }
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "502": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
         }
       }
     },
@@ -1226,24 +1496,36 @@
       "get": {
         "operationId": "getPlaidCapabilities",
         "summary": "Read the enabled Plaid product capabilities",
-        "security": [{ "ownerSession": [] }],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Product availability for the current environment.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/PlaidCapabilities" }
+                "schema": {
+                  "$ref": "#/components/schemas/PlaidCapabilities"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Problem" }
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          }
         }
       }
     },
     "/api/v1/plaid/connections": {
       "get": {
         "operationId": "listPlaidConnections",
-        "security": [{ "ownerSession": [] }],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Plaid connection and consent summaries for the owner.",
@@ -1258,56 +1540,120 @@
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Problem" },
-          "503": { "$ref": "#/components/responses/Problem" }
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
         }
       }
     },
     "/api/v1/plaid/connections/{connection_id}/repair-token": {
-      "parameters": [{ "$ref": "#/components/parameters/PlaidConnectionId" }],
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PlaidConnectionId"
+        }
+      ],
       "post": {
         "operationId": "createPlaidRepairToken",
-        "security": [{ "ownerSession": [] }],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
         "responses": {
           "200": {
             "$ref": "#/paths/~1api~1v1~1plaid~1link-token/post/responses/200"
           },
-          "401": { "$ref": "#/components/responses/Problem" },
-          "404": { "$ref": "#/components/responses/Problem" },
-          "422": { "$ref": "#/components/responses/Problem" },
-          "502": { "$ref": "#/components/responses/Problem" },
-          "503": { "$ref": "#/components/responses/Problem" }
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "502": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
         }
       }
     },
     "/api/v1/plaid/connections/{connection_id}/repair": {
-      "parameters": [{ "$ref": "#/components/parameters/PlaidConnectionId" }],
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PlaidConnectionId"
+        }
+      ],
       "post": {
         "operationId": "completePlaidRepair",
-        "security": [{ "ownerSession": [] }],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
         "responses": {
-          "204": { "description": "Repair was confirmed by Plaid." },
-          "401": { "$ref": "#/components/responses/Problem" },
-          "404": { "$ref": "#/components/responses/Problem" },
-          "409": { "$ref": "#/components/responses/Problem" },
-          "422": { "$ref": "#/components/responses/Problem" },
-          "502": { "$ref": "#/components/responses/Problem" },
-          "503": { "$ref": "#/components/responses/Problem" }
+          "204": {
+            "description": "Repair was confirmed by Plaid."
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "502": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
         }
       }
     },
     "/api/v1/plaid/connections/{connection_id}": {
-      "parameters": [{ "$ref": "#/components/parameters/PlaidConnectionId" }],
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PlaidConnectionId"
+        }
+      ],
       "delete": {
         "operationId": "disconnectPlaidConnection",
-        "security": [{ "ownerSession": [] }],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
         "responses": {
-          "204": { "description": "Provider access was revoked." },
-          "401": { "$ref": "#/components/responses/Problem" },
-          "404": { "$ref": "#/components/responses/Problem" },
-          "422": { "$ref": "#/components/responses/Problem" },
-          "502": { "$ref": "#/components/responses/Problem" },
-          "503": { "$ref": "#/components/responses/Problem" }
+          "204": {
+            "description": "Provider access was revoked."
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "502": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
         }
       }
     },
@@ -1320,21 +1666,37 @@
             "in": "header",
             "name": "Plaid-Verification",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": { "schema": { "type": "object" } }
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
           }
         },
         "responses": {
-          "204": { "description": "The verified delivery was acknowledged." },
-          "400": { "$ref": "#/components/responses/Problem" },
-          "401": { "$ref": "#/components/responses/Problem" },
-          "413": { "$ref": "#/components/responses/Problem" },
-          "503": { "$ref": "#/components/responses/Problem" }
+          "204": {
+            "description": "The verified delivery was acknowledged."
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
         }
       }
     },
@@ -1342,24 +1704,39 @@
       "post": {
         "operationId": "createPlaidLinkToken",
         "summary": "Create a Plaid Sandbox Link token for the authenticated owner",
-        "security": [{ "ownerSession": [] }],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "A short-lived Link token.",
             "headers": {
               "Cache-Control": {
-                "schema": { "type": "string", "const": "no-store" }
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
               }
             },
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/PlaidLinkToken" }
+                "schema": {
+                  "$ref": "#/components/schemas/PlaidLinkToken"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Problem" },
-          "502": { "$ref": "#/components/responses/Problem" },
-          "503": { "$ref": "#/components/responses/Problem" }
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "502": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
         }
       }
     },
@@ -1367,7 +1744,11 @@
       "post": {
         "summary": "Debt Scenario",
         "operationId": "forecastDebtScenario",
-        "security": [{ "ownerSession": [] }],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1405,13 +1786,379 @@
         "name": "connection_id",
         "in": "path",
         "required": true,
-        "schema": { "type": "string", "format": "uuid" }
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
       }
     },
     "securitySchemes": {
-      "ownerSession": { "type": "http", "scheme": "bearer" }
+      "ownerSession": {
+        "type": "http",
+        "scheme": "bearer"
+      }
     },
     "schemas": {
+      "ManualRate": {
+        "properties": {
+          "base_currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "quote_currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "rate": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$",
+            "title": "Rate"
+          },
+          "effective_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Effective At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["base_currency", "quote_currency", "rate", "effective_at"],
+        "title": "ManualRate"
+      },
+      "RateResult": {
+        "properties": {
+          "rate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
+          }
+        },
+        "type": "object",
+        "required": ["rate", "stale"],
+        "title": "RateResult"
+      },
+      "Rate": {
+        "properties": {
+          "base_currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "quote_currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "rate": {
+            "type": "string",
+            "title": "Rate"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "effective_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Effective At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "base_currency",
+          "quote_currency",
+          "rate",
+          "source",
+          "effective_at"
+        ],
+        "title": "Rate"
+      },
+      "StatementInput": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Account Id"
+          },
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "(?i:\\.csv)$",
+            "title": "Filename"
+          },
+          "csv_text": {
+            "type": "string",
+            "maxLength": 256000,
+            "title": "Csv Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["account_id", "filename", "csv_text"],
+        "title": "StatementInput"
+      },
+      "Preview": {
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/StatementRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/RowError"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "duplicate": {
+            "type": "boolean",
+            "title": "Duplicate",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["fingerprint", "rows", "errors"],
+        "title": "Preview"
+      },
+      "StatementRow": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "transaction": {
+            "$ref": "#/components/schemas/ManualTransaction"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["line", "currency", "transaction"],
+        "title": "StatementRow"
+      },
+      "RowError": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["line", "message"],
+        "title": "RowError"
+      },
+      "ConfirmStatement": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Account Id"
+          },
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "(?i:\\.csv)$",
+            "title": "Filename"
+          },
+          "csv_text": {
+            "type": "string",
+            "maxLength": 256000,
+            "title": "Csv Text"
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Fingerprint"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["account_id", "filename", "csv_text", "fingerprint"],
+        "title": "ConfirmStatement"
+      },
+      "ScheduleInput": {
+        "properties": {
+          "debt_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Debt Id"
+          },
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "(?i:\\.(csv|pdf))$",
+            "title": "Filename"
+          },
+          "csv_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csv Text"
+          },
+          "pdf_base64": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 341336
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Base64"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["debt_id", "filename"],
+        "title": "ScheduleInput"
+      },
+      "SchedulePreview": {
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/RowError"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "duplicate": {
+            "type": "boolean",
+            "title": "Duplicate",
+            "default": false
+          },
+          "fields_to_review": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields To Review"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["fingerprint", "rows", "errors"],
+        "title": "SchedulePreview"
+      },
+      "ScheduleRow": {
+        "properties": {
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Due Date"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "emi": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Emi"
+          },
+          "principal": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Principal"
+          },
+          "interest": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Interest"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["due_date", "currency", "emi", "principal", "interest"],
+        "title": "ScheduleRow"
+      },
+      "ConfirmSchedule": {
+        "properties": {
+          "debt_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Debt Id"
+          },
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "(?i:\\.(csv|pdf))$",
+            "title": "Filename"
+          },
+          "csv_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csv Text"
+          },
+          "pdf_base64": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 341336
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Base64"
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Fingerprint"
+          },
+          "pdf_values_reviewed": {
+            "type": "boolean",
+            "title": "Pdf Values Reviewed",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["debt_id", "filename", "fingerprint"],
+        "title": "ConfirmSchedule"
+      },
       "Dashboard": {
         "properties": {
           "report": {
@@ -2488,9 +3235,15 @@
         "type": "object",
         "required": ["transactions", "liabilities", "investments"],
         "properties": {
-          "transactions": { "type": "boolean" },
-          "liabilities": { "type": "boolean" },
-          "investments": { "type": "boolean" }
+          "transactions": {
+            "type": "boolean"
+          },
+          "liabilities": {
+            "type": "boolean"
+          },
+          "investments": {
+            "type": "boolean"
+          }
         }
       },
       "PlaidConnectionSummary": {
@@ -2502,8 +3255,13 @@
           "consent_expires_at"
         ],
         "properties": {
-          "connection_id": { "type": "string", "format": "uuid" },
-          "institution": { "type": "string" },
+          "connection_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "institution": {
+            "type": "string"
+          },
           "status": {
             "type": "string",
             "enum": ["connected", "repair_required", "disconnected"]
@@ -2532,15 +3290,24 @@
         "type": "object",
         "required": ["connection_id"],
         "properties": {
-          "connection_id": { "type": "string", "format": "uuid" }
+          "connection_id": {
+            "type": "string",
+            "format": "uuid"
+          }
         }
       },
       "PlaidLinkToken": {
         "type": "object",
         "required": ["link_token", "expiration"],
         "properties": {
-          "link_token": { "type": "string", "minLength": 1 },
-          "expiration": { "type": "string", "format": "date-time" }
+          "link_token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expiration": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
       },
       "DecimalString": {
@@ -2553,8 +3320,13 @@
         "type": "object",
         "required": ["amount", "currency"],
         "properties": {
-          "amount": { "$ref": "#/components/schemas/DecimalString" },
-          "currency": { "type": "string", "enum": ["USD", "INR"] }
+          "amount": {
+            "$ref": "#/components/schemas/DecimalString"
+          },
+          "currency": {
+            "type": "string",
+            "enum": ["USD", "INR"]
+          }
         }
       },
       "Problem": {
@@ -2562,13 +3334,33 @@
         "type": "object",
         "required": ["type", "title", "status", "code", "correlationId"],
         "properties": {
-          "type": { "type": "string", "format": "uri-reference" },
-          "title": { "type": "string" },
-          "status": { "type": "integer", "minimum": 400, "maximum": 599 },
-          "detail": { "type": "string" },
-          "instance": { "type": "string", "format": "uri-reference" },
-          "code": { "type": "string", "minLength": 1 },
-          "correlationId": { "type": "string", "minLength": 1 }
+          "type": {
+            "type": "string",
+            "format": "uri-reference"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string",
+            "format": "uri-reference"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "correlationId": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       },
       "ScenarioInput": {
@@ -2919,7 +3711,9 @@
         "description": "The request could not be completed.",
         "content": {
           "application/problem+json": {
-            "schema": { "$ref": "#/components/schemas/Problem" }
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
           }
         }
       }
