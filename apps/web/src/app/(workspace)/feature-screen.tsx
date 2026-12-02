@@ -22,6 +22,7 @@ export type Feature = {
   title: string;
   description: string;
   action?: string;
+  actionHref?: string;
   metrics?: readonly Metric[];
   sections?: readonly FeatureSection[];
 };
@@ -38,7 +39,14 @@ export function FeatureScreen({
   return (
     <div className={`feature-screen ${className}`}>
       <FeatureHeader title={feature.title} description={feature.description}>
-        {feature.action && <Button disabled>{feature.action}</Button>}
+        {feature.action &&
+          (feature.actionHref ? (
+            <Link className="ui-button" href={feature.actionHref}>
+              {feature.action}
+            </Link>
+          ) : (
+            <Button disabled>{feature.action}</Button>
+          ))}
       </FeatureHeader>
       {feature.metrics && (
         <dl className="feature-metrics" aria-label={`${feature.title} summary`}>

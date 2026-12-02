@@ -30,7 +30,7 @@ export default function ConnectAccountPage() {
         </p>
         <Link
           className={`ui-button ${styles.linkButton}`}
-          href="/accounts#add-manual-account"
+          href="/finance#manual-accounts"
         >
           Add manual account
         </Link>

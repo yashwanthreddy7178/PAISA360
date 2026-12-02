@@ -10,11 +10,14 @@ from sqlalchemy import text
 
 from paisa360_api.auth import OwnerAuth
 from paisa360_api.auth import router as auth_router
+from paisa360_api.budgets import router as budgets_router
 from paisa360_api.config import Settings
 from paisa360_api.dependencies import ApiDependencies
 from paisa360_api.errors import register_exception_handlers
 from paisa360_api.financial import router as financial_router
 from paisa360_api.health import router as health_router
+from paisa360_api.manual_accounts import router as manual_accounts_router
+from paisa360_api.payroll import router as payroll_router
 from paisa360_api.persistence.database import runtime_engine, session_factory
 from paisa360_api.persistence.export import export_reader, financial_record_reader
 from paisa360_api.persistence.plaid_connections import PlaidConnections
@@ -25,6 +28,9 @@ from paisa360_api.plaid_link import router as plaid_link_router
 from paisa360_api.plaid_token_crypto import PlaidTokenCipher
 from paisa360_api.plaid_webhook import PlaidVerificationKeys, PlaidWebhook
 from paisa360_api.plaid_webhook import router as plaid_webhook_router
+from paisa360_api.recurring_expenses import router as recurring_router
+from paisa360_api.reporting import router as reporting_router
+from paisa360_api.transaction_management import router as transaction_router
 
 
 class Liveness(BaseModel):
@@ -54,6 +60,7 @@ async def database_lifespan(application: FastAPI) -> AsyncIterator[None]:
         check_database=check_database,
         read_export=export_reader(sessions),
         read_financial_record=financial_record_reader(sessions),
+        financial_sessions=sessions,
     )
     try:
         plaid_link: PlaidLink | None = application.state.plaid_link
@@ -105,6 +112,12 @@ def create_app(*, dependencies: ApiDependencies | None = None) -> FastAPI:
     v1.get("/health/live", operation_id="getV1Liveness")(liveness)
     v1.include_router(auth_router)
     v1.include_router(financial_router)
+    v1.include_router(manual_accounts_router)
+    v1.include_router(transaction_router)
+    v1.include_router(payroll_router)
+    v1.include_router(budgets_router)
+    v1.include_router(recurring_router)
+    v1.include_router(reporting_router)
     v1.include_router(plaid_link_router)
     v1.include_router(plaid_webhook_router)
     application.include_router(v1)

@@ -71,6 +71,20 @@ On the same test database, run `python scripts/check_repositories.py` for TC-BE-
 
 Then run `python scripts/check_ledger.py` for TC-LED-001 through TC-LED-004. The migration workflow also runs this check. Ledger operations stage writes in the caller's unit of work. Positive postings are debits and negative postings are credits. Each currency balances independently, and posting amounts must fit `NUMERIC(24,8)` exactly. Card settlement debits the liability and credits the cash asset. FX transfers post against a clearing account in each currency, retain the historical quote, and round the received amount to two decimal places using half-even rounding.
 
+### Financial workspace
+
+After applying the Alembic head to a local database, sign in and open `/finance`. The workspace reads and writes the authenticated owner's saved records. The existing design previews link to the relevant workspace sections.
+
+- Manual accounts support USD and INR. Opening balances post against opening equity and retain their original date and value. An archived account keeps its balance and history and rejects new manual activity until restored.
+- Merchant rules match a case-folded label with normalized whitespace. The highest priority and latest effective start win, with the rule ID breaking ties. Explicit overrides survive later syncs. Split replacements validate category ownership, transaction direction, and the exact Decimal sum before replacing any allocations.
+- Expected payroll is tracked by expected date. The receipt posts net pay once on its received date. Invalid deduction arithmetic or an archived deposit account rejects the write.
+- Budget months use inclusive starts and exclusive ends. Rollover carries positive unused funds from the immediately preceding configured month when enabled on the receiving target. Transfers and card settlements contribute zero expense. Refunds reduce expense.
+- Recurring suggestions use the last three eligible charges for a merchant and account. Intervals must be 6–95 days and agree within four days. Amounts may vary by up to 5% of the smallest charge or 0.50 in the original currency, whichever is greater. A reviewed suggestion tracks an estimated next date, and repeating the decision updates the same record.
+- Financial reports use UTC dates and an exclusive end date. Cash-flow conversion uses the latest direct historical FX quote effective by the transaction date. Net worth values each account as of the reporting cutoff date. Missing rates or unclassified linked accounts make the consolidated valuation incomplete. Original amounts, source, freshness, and any rates used remain available in report data and CSV. Existing linked balances gain classification when the account data is refreshed.
+- Invalid requests return a sanitized 422, missing or inaccessible records return 404, and conflicts return 409. Mutations commit before the API returns success. A failed mutation rolls back its changes.
+
+`python scripts/check_database.py` runs `check_finance_features.py` with the other PostgreSQL checks. The database-validation workflow uploads the suite log as its migration evidence artifact.
+
 Correction writes append a full offset of the original postings and can append a linked replacement in the same transaction. The repository exposes append and read operations for journals. Corrections retain the original and add audit records for the owner acting on the journal. [PFA1-43](https://yashwanth91007178.atlassian.net/browse/PFA1-43)
 
 Run `python scripts/check_reconciliation.py` after the repository check to verify provider replay, pending-to-posted matching, transfers and refunds. Import adapters normalize provider amounts to signed cash flow, where outflow is negative. A stable provider ID is scoped to the owner's account. Import calls use `reconcile_observations` through the shared unit of work and serialize per owner so retries and concurrent syncs produce one canonical transaction.

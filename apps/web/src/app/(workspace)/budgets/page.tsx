@@ -7,6 +7,7 @@ const feature = {
   title: "Monthly budgets",
   description: "Plan spending and compare actuals",
   action: "New budget",
+  actionHref: "/finance#budgets",
   metrics: [
     ["Planned", "$3,500", "November"],
     ["Spent", "$2,460", "Posted expenses"],

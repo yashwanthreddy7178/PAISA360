@@ -23,8 +23,9 @@ from paisa360_api.modules.plaid_sandbox import sandbox_client
 from paisa360_api.modules.transactions.application.reconciliation import reconcile_observations
 from paisa360_api.modules.transactions.domain.entities import Currency, Observation, SourceKey
 from paisa360_api.modules.transactions.infrastructure.repository import SqlReconciliationRepository
+from paisa360_api.persistence.category_rules import classify
 from paisa360_api.persistence.database import runtime_engine, session_factory
-from paisa360_api.persistence.models import Account, ProviderConnection
+from paisa360_api.persistence.models import Account, ProviderConnection, Transaction
 from paisa360_api.persistence.plaid_credentials import PlaidCredentialStore
 from paisa360_api.plaid_token_crypto import PlaidTokenCipher
 
@@ -45,6 +46,7 @@ class PlaidTransaction:
     amount: Decimal
     pending: bool = False
     pending_id: str | None = None
+    merchant: str | None = None
 
 
 @dataclass(frozen=True)
@@ -98,6 +100,7 @@ class PlaidTransactions:
                 ):
                     raise TypeError("Plaid returned an invalid transaction.")
                 pending_id = item.get("pending_transaction_id")
+                merchant = item.get("merchant_name") or item.get("name")
                 entries.append(
                     PlaidTransaction(
                         account_id,
@@ -107,6 +110,7 @@ class PlaidTransactions:
                         Decimal(str(item["amount"])).copy_negate(),
                         bool(item["pending"]),
                         pending_id if isinstance(pending_id, str) else None,
+                        merchant.strip()[:200] or None if isinstance(merchant, str) else None,
                     )
                 )
             return tuple(entries)
@@ -202,6 +206,7 @@ class PlaidTransactionSync:
         repository = SqlReconciliationRepository(session)
         await repository.lock_owner(owner_id)
         changes: dict[SourceKey, tuple[Observation, bool]] = {}
+        merchants: dict[SourceKey, str] = {}
         removals: set[SourceKey] = set()
         for page in pages:
             for items, modified in ((page.added, False), (page.modified, True)):
@@ -212,11 +217,14 @@ class PlaidTransactionSync:
                             "Import the linked account before syncing its transactions."
                         )
                     key = SourceKey(account.id, item.transaction_id)
+                    merchants.pop(key, None)
                     if item.amount == 0:
                         changes.pop(key, None)
                         removals.add(key)
                         continue
                     removals.discard(key)
+                    if item.merchant:
+                        merchants[key] = item.merchant
                     changes[key] = (
                         Observation(
                             key,
@@ -243,6 +251,31 @@ class PlaidTransactionSync:
                 owner_id=owner_id,
                 observations=[observation for observation, _ in changes.values()],
             )
+        for key, merchant in merchants.items():
+            stored = await repository.get(owner_id, key)
+            if stored is None or stored.canonical_id is None or stored.review_reason is not None:
+                continue
+            row = await session.scalar(
+                select(Transaction)
+                .where(
+                    Transaction.owner_id == owner_id,
+                    Transaction.id == stored.canonical_id,
+                    Transaction.observation_id == stored.id,
+                    Transaction.merchant.is_(None),
+                )
+                .with_for_update()
+            )
+            if row is None:
+                continue
+            row.merchant = merchant
+            if (
+                row.kind in ("income", "expense")
+                and row.category_id is None
+                and not row.category_overridden
+            ):
+                row.category_id = await classify(
+                    session, owner_id, merchant, row.kind, row.effective_date
+                )
         for key in removals:
             stored = await repository.get(owner_id, key)
             if stored is not None:

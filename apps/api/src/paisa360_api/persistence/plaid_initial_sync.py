@@ -39,6 +39,7 @@ class PlaidAccount:
     currency: Currency
     current: Decimal | None
     effective_at: datetime | None
+    kind: str | None = None
 
 
 class PlaidAccounts:
@@ -57,6 +58,13 @@ class PlaidAccounts:
                 continue
             current = balances.get("current")
             effective_at = balances.get("last_updated_datetime")
+            account_type = str(account.get("type"))
+            kind = {
+                "depository": "asset",
+                "investment": "asset",
+                "credit": "liability",
+                "loan": "liability",
+            }.get(account_type)
             accounts.append(
                 PlaidAccount(
                     account["account_id"],
@@ -64,6 +72,7 @@ class PlaidAccounts:
                     currency,
                     Decimal(str(current)) if current is not None else None,
                     effective_at if isinstance(effective_at, datetime) else None,
+                    kind,
                 )
             )
         return tuple(accounts)
@@ -151,6 +160,7 @@ class PlaidInitialSync:
                 external_id=account.external_id,
                 name=account.name,
                 currency=account.currency,
+                linked_kind=account.kind,
             )
             account_id = (
                 await session.scalars(
@@ -160,7 +170,10 @@ class PlaidInitialSync:
                             Account.connection_id,
                             Account.external_id,
                         ],
-                        set_={"name": statement.excluded.name},
+                        set_={
+                            "name": statement.excluded.name,
+                            "linked_kind": statement.excluded.linked_kind,
+                        },
                         where=Account.currency == statement.excluded.currency,
                     ).returning(Account.id)
                 )

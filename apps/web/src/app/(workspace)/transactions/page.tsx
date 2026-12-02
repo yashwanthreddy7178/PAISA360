@@ -1,4 +1,4 @@
-import { Button } from "../../../components/ui/form";
+import Link from "next/link";
 import { TransactionActivity } from "./transaction-activity";
 import "./transactions.css";
 
@@ -12,7 +12,9 @@ export default function TransactionsPage() {
           <h1 className="font-semibold">Transactions</h1>
           <p>Review, categorize and reconcile financial activity</p>
         </div>
-        <Button disabled>Add transaction</Button>
+        <Link className="ui-button" href="/finance#activity">
+          Manage posted transactions
+        </Link>
       </header>
 
       <TransactionActivity />

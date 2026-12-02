@@ -7,7 +7,8 @@ export const metadata = { title: "Bills | Paisa360" };
 const feature = {
   title: "Bills and subscriptions",
   description: "Upcoming obligations and recurring expenses",
-  action: "Add bill",
+  action: "Review recurring expenses",
+  actionHref: "/finance#bills",
   metrics: [
     ["Due this month", "$640"],
     ["Recurring bills", "8", "Active"],
