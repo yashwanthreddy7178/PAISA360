@@ -17,7 +17,14 @@ from paisa360_api.financial import router as financial_router
 from paisa360_api.health import router as health_router
 from paisa360_api.persistence.database import runtime_engine, session_factory
 from paisa360_api.persistence.export import export_reader, financial_record_reader
+from paisa360_api.persistence.plaid_connections import PlaidConnections
+from paisa360_api.persistence.plaid_exchange import PlaidExchange
 from paisa360_api.persistence.unit_of_work import unit_of_work_factory
+from paisa360_api.plaid_link import PlaidLink
+from paisa360_api.plaid_link import router as plaid_link_router
+from paisa360_api.plaid_token_crypto import PlaidTokenCipher
+from paisa360_api.plaid_webhook import PlaidVerificationKeys, PlaidWebhook
+from paisa360_api.plaid_webhook import router as plaid_webhook_router
 
 
 class Liveness(BaseModel):
@@ -49,8 +56,26 @@ async def database_lifespan(application: FastAPI) -> AsyncIterator[None]:
         read_financial_record=financial_record_reader(sessions),
     )
     try:
+        plaid_link: PlaidLink | None = application.state.plaid_link
+        if plaid_link is not None:
+            settings: Settings = application.state.settings
+            application.state.plaid_webhook = PlaidWebhook(
+                sessions, PlaidVerificationKeys(settings).get
+            )
+            try:
+                cipher = PlaidTokenCipher.from_env()
+            except ValueError:
+                pass
+            else:
+                application.state.plaid_connections = PlaidConnections(sessions, cipher)
+                application.state.plaid_exchange = PlaidExchange(
+                    sessions, plaid_link.redeem_token, cipher
+                )
         yield
     finally:
+        application.state.plaid_exchange = None
+        application.state.plaid_connections = None
+        application.state.plaid_webhook = None
         await engine.dispose()
 
 
@@ -62,6 +87,10 @@ def create_app(*, dependencies: ApiDependencies | None = None) -> FastAPI:
         lifespan=database_lifespan if dependencies is None else None,
     )
     application.state.settings = settings
+    application.state.plaid_link = PlaidLink.from_settings(settings)
+    application.state.plaid_exchange = None
+    application.state.plaid_connections = None
+    application.state.plaid_webhook = None
     auth = OwnerAuth.from_env()
     application.state.owner_auth = auth
     resolved_dependencies = dependencies if dependencies is not None else ApiDependencies()
@@ -76,6 +105,8 @@ def create_app(*, dependencies: ApiDependencies | None = None) -> FastAPI:
     v1.get("/health/live", operation_id="getV1Liveness")(liveness)
     v1.include_router(auth_router)
     v1.include_router(financial_router)
+    v1.include_router(plaid_link_router)
+    v1.include_router(plaid_webhook_router)
     application.include_router(v1)
     return application
 

@@ -216,7 +216,99 @@ After `npm run build`, run `node --test tests/web/dashboard.test.mjs` to check b
 
 ## Accounts preview
 
-Open `/accounts` to add, edit, and archive synthetic manual accounts. Changes stay in memory for the current visit. Use fictional names and balances. Manual persistence depends on [PFA1-62](https://yashwanth91007178.atlassian.net/browse/PFA1-62). **Connect account** opens `/accounts/connect`. **Continue with Plaid** is disabled until [PFA1-54](https://yashwanth91007178.atlassian.net/browse/PFA1-54) integrates Plaid Link. Plaid Sandbox supplies test accounts through that connection flow.
+Open `/accounts` to add, edit, and archive synthetic manual accounts. Changes stay in memory for the current visit. Use fictional names and balances. Manual persistence depends on [PFA1-62](https://yashwanth91007178.atlassian.net/browse/PFA1-62). **Connect account** opens `/accounts/connect`. With the Sandbox backend configured, choose **Continue with Plaid** and select a test institution. A successful exchange saves the connection and queues import. Cancelling Link returns to the connection screen.
+
+Use a desktop browser and a Sandbox institution such as First Platypus Bank to test the complete flow. The browser holds Link and public tokens in memory for the current attempt. OAuth redirects that replace the page require a resume flow.
+
+### Plaid Sandbox fixture
+
+The default test suite exercises the mock adapter and the Sandbox SDK request with synthetic data. To verify the fixture against Plaid, obtain Sandbox credentials from the [Plaid Dashboard](https://dashboard.plaid.com/) and set `PLAID_CLIENT_ID` and `PLAID_SECRET` in the API test process environment. Keep both values out of version control and browser environment variables. Leave `PLAID_ENV=sandbox` and `ENABLE_PLAID_LIVE=false`.
+
+After installing the API wheel, run this from the repository root in PowerShell.
+
+```powershell
+$env:RUN_PLAID_SANDBOX_TEST = "true"
+try {
+    & .venv/Scripts/python.exe -m unittest discover -s tests -p test_plaid_sandbox.py -v
+} finally {
+    Remove-Item Env:RUN_PLAID_SANDBOX_TEST
+}
+```
+
+With the opt-in enabled, the SDK requests a public token for the synthetic First Platypus Bank and the Transactions product. The test keeps the token in memory. A missing or malformed credential pair fails configuration validation. A provider rejection returns a generic fixture error. Check that the supplied credentials are from Sandbox and that the test process can reach `sandbox.plaid.com`.
+
+### Plaid Link token API
+
+For `POST /api/v1/plaid/link-token`, supply a valid Paisa360 owner session as an `Authorization: Bearer` header. The API derives the Plaid user ID from that session. Configure the Sandbox credential pair and both callback values in the API process environment.
+
+- `PLAID_REDIRECT_URI` is the exact callback registered in the [Plaid Dashboard](https://dashboard.plaid.com/team/api). Sandbox allows an HTTP redirect on `localhost`.
+- `PLAID_WEBHOOK_URL` is the reachable HTTPS URL for `POST /api/v1/plaid/webhook` on your Sandbox API.
+
+The response contains `link_token` and `expiration` with `Cache-Control: no-store`. An unauthenticated request returns 401, an unavailable integration returns 503, and a provider failure returns 502. If Plaid rejects the request, check that the redirect exactly matches the dashboard registration and that the credentials belong to Sandbox.
+
+### Plaid access-token encryption and rotation
+
+Provide the key ring through backend secret configuration. Set `PLAID_TOKEN_KEYS` to a JSON object mapping key IDs to independently generated 32-byte keys encoded as padded Base64, and set `PLAID_TOKEN_ACTIVE_KEY` to the ID used for new writes. Use distinct keys in each environment. Store key material outside PostgreSQL and version control.
+
+For rotation, first deploy the key ring containing both keys to every process that reads credentials. Then activate the new key for all writers. With the same key ring and a backend `DATABASE_URL`, run the following command for each active Plaid connection that uses the prior key.
+
+```powershell
+& .venv/Scripts/python.exe -m paisa360_api.persistence.plaid_credentials --owner <owner-uuid> --connection <connection-uuid>
+```
+
+The command authenticates the existing record and updates it in one transaction. It prints only the outcome and can be rerun safely. A missing key or invalid ciphertext leaves the row untouched. Confirm all required credentials use the new key before retiring the old key, and retain keys needed to recover backups according to your retention policy.
+
+### Plaid public-token exchange
+
+With the Sandbox Link settings, encryption key ring, and migrated PostgreSQL database configured, submit the Link success token to `POST /api/v1/plaid/exchange-public-token` as `{"public_token":"…"}` using the authenticated owner session. The response contains only `connection_id`. The database commits the encrypted credential and the initial-sync outbox entry together.
+
+If a response is lost, retry with the same public token while it is still in memory. A committed exchange returns the same connection ID. If Plaid consumed the one-time token before the database could commit, reopen Link and exchange its new public token. A 503 also occurs when database or encryption configuration is unavailable. A conflicting or disconnected connection returns 409.
+
+### Import Plaid accounts and balances
+
+From the repository root, run the one-shot worker with the same Sandbox credentials, encryption key ring, and backend `DATABASE_URL` used for exchange.
+
+```powershell
+& .venv/Scripts/python.exe -m paisa360_api.persistence.plaid_initial_sync --limit 20
+```
+
+The worker processes due account-import jobs using `/accounts/get`. It imports accounts with supported ISO currencies and preserves a reported zero. An unavailable current balance stays missing. If Plaid omits the balance update time, Paisa360 records the fetch time and marks the balance stale. Failed jobs retry on later worker runs and are marked dead-letter after four attempts. The same command consumes initial transaction sync and verified webhook jobs.
+
+### Sync Plaid transactions
+
+After account import, run Transactions Sync for the owner and connection UUIDs with the same Sandbox and database configuration.
+
+```powershell
+& .venv/Scripts/python.exe -m paisa360_api.persistence.plaid_transaction_sync --owner <owner-uuid> --connection <connection-uuid>
+```
+
+The command loads all pages before writing and commits provider observations and the connection cursor together. If Plaid reports a pagination mutation, the next attempt starts from the original cursor. If a write fails, rerun the command to use the last committed cursor. Corrections to already reconciled entries are recorded for review so existing financial records are preserved.
+
+### Receive Plaid sync notifications
+
+The webhook endpoint verifies Plaid’s ES256 signature, its five-minute issuance window, and the SHA-256 digest of the raw request body. It schedules transaction sync for a verified `SYNC_UPDATES_AVAILABLE` event on an active Sandbox Item. Repeated deliveries with the same signed timestamp and body produce one job. A fresh notification can schedule additional work. Webhook bodies and verification headers are kept out of job payloads and application logs.
+
+Run the one-shot import worker to drain the queue. Recurring execution requires a scheduler in the target environment.
+
+### Repair or disconnect a Plaid connection
+
+Open **Plaid connections** on `/accounts/connect` to see the connection status and any consent expiry reported by Plaid. **Repair** opens Link in update mode. Paisa360 checks the Item with Plaid when Link finishes and queues transaction sync after a successful repair. To simulate repair in Sandbox, use Plaid’s [Sandbox reset-login endpoint](https://plaid.com/docs/api/sandbox/#sandboxitemreset_login).
+
+**Disconnect** revokes access through Plaid before removing the stored credential and ending local active consent. The connection record, previously imported accounts, balance history, and transactions are retained. A failed revocation leaves the local connection available for retry. Subsequent sync jobs skip disconnected Items.
+
+### Plaid Liabilities and Investments coverage
+
+Public Plaid documentation reviewed on November 30, 2026. Provider coverage varies by institution, OAuth availability, subtype, and the products enabled for the team. Check the selected institution’s product listing and the team’s Dashboard entitlement before making any launch decision. Sandbox coverage is a source of synthetic fixtures. [Institution coverage and product filters](https://plaid.com/docs/api/institutions/)
+
+| Product or case | Published support | Paisa360 availability |
+| --- | --- | --- |
+| Liabilities | US coverage and limited Canadian coverage. Supported account types include credit cards, certain closed-end loans and lines of credit. Plaid offers synthetic fixtures without additional Sandbox permissions. [Liabilities documentation](https://plaid.com/docs/liabilities/) | Import disabled. Track balances manually. An account balance alone does not supply loan terms or APR. |
+| Investments | US and Canadian institutions with product availability that varies by institution. Some institutions, including Fidelity, have plan-specific access requirements. Plaid offers synthetic brokerage fixtures in Sandbox Studio. [Investments coverage and testing](https://plaid.com/docs/investments/#investments-institution-coverage) | Import disabled. Track brokerage balances manually. Holdings, securities, and investment transactions require a separate integration. |
+| Unsupported institutions and accounts | India falls outside the published coverage for these products. An eligible country or institution does not guarantee support for a given product or account subtype. [Liabilities](https://plaid.com/docs/liabilities/) · [Investments](https://plaid.com/docs/investments/) | Manual balance tracking through `/accounts#add-manual-account`. |
+
+Plaid’s published Trial includes both products and allows up to 10 Production Items per eligible team. Removing an Item does not restore a Trial slot. On a paid plan, both products use subscription pricing, and Investments Refresh has separate billing. Trial subscriptions can become chargeable on upgrade. Exact rates and remaining quota depend on the team. Review the team’s Dashboard and pricing agreement before enabling imports. Paisa360’s entitlements, remaining quota, institution access, and rates have not been confirmed. [Plaid trial and billing](https://plaid.com/docs/account/billing/)
+
+`GET /api/v1/plaid/capabilities` reports availability to the authenticated owner. `ENABLE_PLAID_LIABILITIES` and `ENABLE_PLAID_INVESTMENTS` default to `false`. Setting either to `true` fails configuration until the product is approved and implemented. The existing Link flow requests Transactions only. The Debts and Investments pages offer manual balance tracking if the capability is disabled or unavailable.
 
 After `npm run build`, run `node --test tests/web/accounts.test.mjs` to verify the rendered account information and actions. For interaction verification, create a manual account with a blank balance, edit it, and cancel and confirm archiving. The smoke workflow uploads the render test results for [PFA1-28](https://yashwanth91007178.atlassian.net/browse/PFA1-28).
 

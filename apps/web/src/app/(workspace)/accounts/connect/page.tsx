@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Button } from "../../../../components/ui/form";
 import { FeatureHeader } from "../../feature-screen";
 import styles from "./connect.module.css";
+import { PlaidConnect } from "./plaid-connect";
 
 export const metadata = { title: "Connect an account | Paisa360" };
 
@@ -19,7 +19,7 @@ export default function ConnectAccountPage() {
       <section className="feature-card feature-panel">
         <h2>Connect with Plaid</h2>
         <p>Link eligible US institutions through Plaid’s authorized flow.</p>
-        <Button disabled>Continue with Plaid</Button>
+        <PlaidConnect />
         <p>Paisa360 uses read-only access to linked bank accounts.</p>
       </section>
       <section className="feature-card feature-panel">

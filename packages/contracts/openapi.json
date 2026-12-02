@@ -58,10 +58,256 @@
           "200": { "$ref": "#/paths/~1health~1live/get/responses/200" }
         }
       }
+    },
+    "/api/v1/plaid/exchange-public-token": {
+      "post": {
+        "operationId": "exchangePlaidPublicToken",
+        "summary": "Exchange a Plaid Sandbox public token and queue initial sync",
+        "security": [{ "ownerSession": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PlaidExchangeRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The owner-scoped connection ID.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlaidExchangeResult" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "422": { "$ref": "#/components/responses/Problem" },
+          "502": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/plaid/capabilities": {
+      "get": {
+        "operationId": "getPlaidCapabilities",
+        "summary": "Read the enabled Plaid product capabilities",
+        "security": [{ "ownerSession": [] }],
+        "responses": {
+          "200": {
+            "description": "Product availability for the current environment.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlaidCapabilities" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/plaid/connections": {
+      "get": {
+        "operationId": "listPlaidConnections",
+        "security": [{ "ownerSession": [] }],
+        "responses": {
+          "200": {
+            "description": "Plaid connection and consent summaries for the owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlaidConnectionSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/plaid/connections/{connection_id}/repair-token": {
+      "parameters": [{ "$ref": "#/components/parameters/PlaidConnectionId" }],
+      "post": {
+        "operationId": "createPlaidRepairToken",
+        "security": [{ "ownerSession": [] }],
+        "responses": {
+          "200": {
+            "$ref": "#/paths/~1api~1v1~1plaid~1link-token/post/responses/200"
+          },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" },
+          "422": { "$ref": "#/components/responses/Problem" },
+          "502": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/plaid/connections/{connection_id}/repair": {
+      "parameters": [{ "$ref": "#/components/parameters/PlaidConnectionId" }],
+      "post": {
+        "operationId": "completePlaidRepair",
+        "security": [{ "ownerSession": [] }],
+        "responses": {
+          "204": { "description": "Repair was confirmed by Plaid." },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "422": { "$ref": "#/components/responses/Problem" },
+          "502": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/plaid/connections/{connection_id}": {
+      "parameters": [{ "$ref": "#/components/parameters/PlaidConnectionId" }],
+      "delete": {
+        "operationId": "disconnectPlaidConnection",
+        "security": [{ "ownerSession": [] }],
+        "responses": {
+          "204": { "description": "Provider access was revoked." },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" },
+          "422": { "$ref": "#/components/responses/Problem" },
+          "502": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/plaid/webhook": {
+      "post": {
+        "operationId": "receivePlaidWebhook",
+        "summary": "Verify a Plaid webhook and queue transaction sync",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Plaid-Verification",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "type": "object" } }
+          }
+        },
+        "responses": {
+          "204": { "description": "The verified delivery was acknowledged." },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "413": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/plaid/link-token": {
+      "post": {
+        "operationId": "createPlaidLinkToken",
+        "summary": "Create a Plaid Sandbox Link token for the authenticated owner",
+        "security": [{ "ownerSession": [] }],
+        "responses": {
+          "200": {
+            "description": "A short-lived Link token.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlaidLinkToken" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "502": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
     }
   },
   "components": {
+    "parameters": {
+      "PlaidConnectionId": {
+        "name": "connection_id",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      }
+    },
+    "securitySchemes": {
+      "ownerSession": { "type": "http", "scheme": "bearer" }
+    },
     "schemas": {
+      "PlaidCapabilities": {
+        "type": "object",
+        "required": ["transactions", "liabilities", "investments"],
+        "properties": {
+          "transactions": { "type": "boolean" },
+          "liabilities": { "type": "boolean" },
+          "investments": { "type": "boolean" }
+        }
+      },
+      "PlaidConnectionSummary": {
+        "type": "object",
+        "required": [
+          "connection_id",
+          "institution",
+          "status",
+          "consent_expires_at"
+        ],
+        "properties": {
+          "connection_id": { "type": "string", "format": "uuid" },
+          "institution": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": ["connected", "repair_required", "disconnected"]
+          },
+          "consent_expires_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        }
+      },
+      "PlaidExchangeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["public_token"],
+        "properties": {
+          "public_token": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 1,
+            "maxLength": 512
+          }
+        }
+      },
+      "PlaidExchangeResult": {
+        "type": "object",
+        "required": ["connection_id"],
+        "properties": {
+          "connection_id": { "type": "string", "format": "uuid" }
+        }
+      },
+      "PlaidLinkToken": {
+        "type": "object",
+        "required": ["link_token", "expiration"],
+        "properties": {
+          "link_token": { "type": "string", "minLength": 1 },
+          "expiration": { "type": "string", "format": "date-time" }
+        }
+      },
       "DecimalString": {
         "description": "Base-10 decimal string without exponent or grouping separators.",
         "type": "string",

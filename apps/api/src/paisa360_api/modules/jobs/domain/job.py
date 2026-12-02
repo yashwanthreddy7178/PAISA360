@@ -3,6 +3,9 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
+PLAID_INITIAL_SYNC = "plaid.initial_sync"
+PLAID_TRANSACTION_SYNC = "plaid.transaction_sync"
+
 type JobStatus = Literal["pending", "succeeded", "dead_letter"]
 type FailureCode = Literal["HANDLER_FAILED", "UNKNOWN_JOB_KIND"]
 
