@@ -16,7 +16,9 @@ from paisa360_api.debt_scenarios import router as debt_router
 from paisa360_api.dependencies import ApiDependencies
 from paisa360_api.errors import register_exception_handlers
 from paisa360_api.financial import router as financial_router
+from paisa360_api.fx_routes import router as fx_router
 from paisa360_api.health import router as health_router
+from paisa360_api.loan_schedule_imports import router as loan_schedule_import_router
 from paisa360_api.manual_accounts import router as manual_accounts_router
 from paisa360_api.payroll import router as payroll_router
 from paisa360_api.persistence.database import runtime_engine, session_factory
@@ -31,6 +33,7 @@ from paisa360_api.plaid_webhook import PlaidVerificationKeys, PlaidWebhook
 from paisa360_api.plaid_webhook import router as plaid_webhook_router
 from paisa360_api.recurring_expenses import router as recurring_router
 from paisa360_api.reporting import router as reporting_router
+from paisa360_api.statement_imports import router as statement_import_router
 from paisa360_api.transaction_management import router as transaction_router
 
 
@@ -120,6 +123,9 @@ def create_app(*, dependencies: ApiDependencies | None = None) -> FastAPI:
     v1.include_router(debt_router)
     v1.include_router(recurring_router)
     v1.include_router(reporting_router)
+    v1.include_router(fx_router)
+    v1.include_router(statement_import_router)
+    v1.include_router(loan_schedule_import_router)
     v1.include_router(plaid_link_router)
     v1.include_router(plaid_webhook_router)
     application.include_router(v1)
