@@ -696,27 +696,6 @@ export interface components {
              */
             pdf_values_reviewed: boolean;
         };
-        /** BalanceQuote */
-        BalanceQuote: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            base_currency: components["schemas"]["Currency"];
-            quote_currency: components["schemas"]["Currency"];
-            /** Rate */
-            rate: string;
-            /** Source */
-            source: string;
-            /**
-             * Effective At
-             * Format: date-time
-             */
-            effective_at: string;
-            /** Stale */
-            stale: boolean;
-        };
         /** Dashboard */
         Dashboard: {
             report: components["schemas"]["Report"];
@@ -815,7 +794,7 @@ export interface components {
             status: "fresh" | "stale" | "missing";
             /** Valued Amount */
             valued_amount: string | null;
-            fx: components["schemas"]["BalanceQuote"] | null;
+            fx: components["schemas"]["Quote"] | null;
         };
         /** Quote */
         Quote: {

@@ -6,6 +6,7 @@ import os
 import unittest
 from email.message import Message
 from pathlib import Path
+from secrets import token_urlsafe
 from tempfile import mkstemp
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -19,7 +20,7 @@ from paisa360_api.main import create_app
 
 OWNER = UUID("00000000-0000-4000-8000-000000000001")
 AUTH_URL = "/api/v1/auth/session"
-CREDENTIALS = {"email": "owner@example.test", "password": "synthetic-password"}
+CREDENTIALS = {"email": "owner@example.test", "password": token_urlsafe(24)}
 
 
 class OwnerAuthTest(unittest.TestCase):
@@ -46,8 +47,8 @@ class OwnerAuthTest(unittest.TestCase):
                         "id": owner,
                         "email_confirmed_at": "2026-01-01T00:00:00Z" if confirmed else None,
                     },
-                    "access_token": "synthetic-provider-access",
-                    "refresh_token": "synthetic-provider-refresh",
+                    "access_token": token_urlsafe(24),
+                    "refresh_token": token_urlsafe(24),
                 }
             ).encode()
         )

@@ -43,10 +43,6 @@ class Quote(BaseModel):
     effective_at: datetime
 
 
-class BalanceQuote(Quote):
-    stale: bool
-
-
 class BalanceLine(BaseModel):
     account_id: UUID
     name: str
@@ -58,7 +54,7 @@ class BalanceLine(BaseModel):
     observed_at: datetime | None
     status: Literal["fresh", "stale", "missing"]
     valued_amount: Decimal | None
-    fx: BalanceQuote | None
+    fx: Quote | None
 
 
 class NetWorth(BaseModel):
@@ -188,6 +184,12 @@ async def net_worth(
             if amount is not None
             else (None, None)
         )
+        if (
+            status == "fresh"
+            and quote is not None
+            and cutoff - quote.effective_at > timedelta(days=2)
+        ):
+            status = "stale"
         if valued is None or kind not in ("asset", "liability"):
             complete = False
         elif kind == "asset":
@@ -206,11 +208,7 @@ async def net_worth(
                 observed_at=observed,
                 status=status,
                 valued_amount=valued,
-                fx=None
-                if quote is None
-                else BalanceQuote(
-                    **quote.model_dump(), stale=cutoff - quote.effective_at > timedelta(days=2)
-                ),
+                fx=quote,
             )
         )
     return NetWorth(

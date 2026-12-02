@@ -5,6 +5,7 @@ import os
 from contextlib import AsyncExitStack
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from secrets import token_hex, token_urlsafe
 from unittest.mock import Mock, patch
 from uuid import UUID
 
@@ -129,7 +130,7 @@ async def verify_plaid_exchange(sessions: async_sessionmaker[AsyncSession]) -> N
         "PLAID_ENV": "sandbox",
         "ENABLE_PLAID_LIVE": "false",
         "PLAID_CLIENT_ID": "syntheticClient",
-        "PLAID_SECRET": "syntheticSecret",
+        "PLAID_SECRET": token_hex(24),
         "PLAID_REDIRECT_URI": "http://localhost:3000/accounts/connect",
         "PLAID_WEBHOOK_URL": "https://api.example.test/plaid",
     }
@@ -200,8 +201,9 @@ async def verify_plaid_connection_lifecycle(
     provider = Mock(spec=PlaidLink)
     app.state.plaid_link = provider
     expires = datetime.now(UTC) + timedelta(days=30)
+    repair_link_token = f"link-sandbox-{token_urlsafe(24)}"
     provider.create_token.return_value = PlaidLinkToken(
-        link_token="link-repair-synthetic", expiration=expires
+        link_token=repair_link_token, expiration=expires
     )
     provider.check_item.return_value = (False, None)
     receiver = PlaidWebhook(sessions, lambda _: {})
@@ -237,7 +239,7 @@ async def verify_plaid_connection_lifecycle(
             for row in summary
         )
         token = await client.post(f"{endpoint}/repair-token")
-        assert token.status_code == 200 and token.json()["link_token"] == "link-repair-synthetic"
+        assert token.status_code == 200 and token.json()["link_token"] == repair_link_token
         provider.create_token.assert_called_once_with(OWNER, "access-sandbox-synthetic")
         assert (await client.post(f"{endpoint}/repair")).status_code == 409
         provider.check_item.return_value = (True, expires)

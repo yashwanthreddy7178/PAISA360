@@ -243,7 +243,7 @@ def main() -> None:
         assert (
             isolated.status_code == 200 and isolated.json()["closing_net_worth"]["accounts"] == []
         )
-        assert line["fx"]["stale"]
+        assert line["status"] == "stale"
 
         day = today - timedelta(days=7)
         statement = {
