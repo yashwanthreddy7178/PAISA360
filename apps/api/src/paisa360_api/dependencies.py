@@ -53,7 +53,11 @@ async def get_financial_session(
         yield session
 
 
-FinancialSession = Annotated[AsyncSession, Depends(get_financial_session, scope="function")]
+# Function scope commits the transaction before FastAPI sends the response.
+FinancialSession = Annotated[
+    AsyncSession,
+    Depends(get_financial_session, scope="function"),  # NOSONAR
+]
 
 
 async def get_unit_of_work(request: Request) -> AsyncIterator[UnitOfWork]:

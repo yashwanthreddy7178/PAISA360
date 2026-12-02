@@ -471,7 +471,7 @@ export default async function FinancePage({
         <h2>Monthly budgets</h2>
         <form action="/finance#budgets" className={styles.form}>
           <Input label="View month" name="month" type="month" value={month} />
-          <button>View budgets</button>
+          <button type="submit">View budgets</button>
         </form>
         {budgets && categories ? (
           <>
@@ -566,7 +566,7 @@ export default async function FinancePage({
             value={end}
           />
           <Currency value={currency} />
-          <button>Run report</button>
+          <button type="submit">Run report</button>
         </form>
         {report ? (
           <>
