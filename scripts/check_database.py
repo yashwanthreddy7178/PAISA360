@@ -38,6 +38,7 @@ def main() -> None:
         ("check_ledger.py",),
         ("check_reconciliation.py",),
         ("check_balances.py",),
+        ("check_finance_features.py",),
     )
 
 

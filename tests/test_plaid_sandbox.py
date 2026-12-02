@@ -68,6 +68,7 @@ class PlaidSandboxTest(unittest.TestCase):
                     {
                         "account_id": account_id,
                         "name": "Synthetic checking",
+                        "type": "depository" if account_id == "zero" else "credit",
                         "balances": Mock(
                             to_dict=Mock(
                                 return_value={"iso_currency_code": currency, "current": current}
@@ -83,8 +84,8 @@ class PlaidSandboxTest(unittest.TestCase):
             }
             accounts = PlaidAccounts(Settings.from_env()).fetch("access-sandbox-synthetic")
             self.assertEqual(
-                [(account.external_id, account.current) for account in accounts],
-                [("zero", Decimal(0)), ("missing", None)],
+                [(account.external_id, account.current, account.kind) for account in accounts],
+                [("zero", Decimal(0), "asset"), ("missing", None, "liability")],
             )
             self.assertEqual(call.call_args.args[0]["access_token"], "access-sandbox-synthetic")
 

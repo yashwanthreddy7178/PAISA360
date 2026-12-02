@@ -7,6 +7,7 @@ const feature = {
   title: "Reports and analytics",
   description: "Review financial trends and export results",
   action: "Export CSV",
+  actionHref: "/finance#reports",
   metrics: [
     ["Net cash flow", "+$1,690", "November"],
     ["Savings rate", "34%"],

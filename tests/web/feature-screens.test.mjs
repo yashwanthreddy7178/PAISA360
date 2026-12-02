@@ -88,7 +88,7 @@ test("the account connection screen offers Plaid and manual entry", async () => 
   assert.match(html, /href="\/accounts"[^>]*>Back to accounts<\/a>/);
   assert.match(
     html,
-    /href="\/accounts#add-manual-account"[^>]*>Add manual account<\/a>/,
+    /href="\/finance#manual-accounts"[^>]*>Add manual account<\/a>/,
   );
   const plaidButton = html.match(
     /<button([^>]*)>Continue with Plaid<\/button>/,

@@ -84,7 +84,10 @@ export function Dashboard() {
             </span>
             <span className="workspace-mobile-title">Overview</span>
           </h1>
-          <p>November 2026</p>
+          <p>
+            November 2026 preview ·{" "}
+            <Link href="/finance#balances">Open live overview</Link>
+          </p>
         </div>
         <Link href="/accounts" className="ui-button dashboard-accounts-link">
           View accounts

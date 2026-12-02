@@ -1,5 +1,6 @@
 export const sections = {
   overview: "Overview",
+  finance: "Financial workspace",
   accounts: "Accounts",
   transactions: "Transactions",
   budgets: "Budgets",

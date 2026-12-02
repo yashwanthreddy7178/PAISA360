@@ -77,6 +77,7 @@ class SqlJournalRepository:
             reverses_entry_id=entry.reverses_entry_id,
             replaces_entry_id=entry.replaces_entry_id,
             fx_rate_id=entry.fx_rate_id,
+            transaction_id=entry.transaction_id,
         )
 
     async def append(self, entry: JournalEntry) -> None:
@@ -112,6 +113,7 @@ class SqlJournalRepository:
                 reverses_entry_id=entry.reverses_entry_id,
                 replaces_entry_id=entry.replaces_entry_id,
                 fx_rate_id=entry.fx_rate_id,
+                transaction_id=entry.transaction_id,
             )
         )
         await self._session.flush()

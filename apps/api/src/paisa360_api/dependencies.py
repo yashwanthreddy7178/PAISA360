@@ -3,7 +3,8 @@ from dataclasses import dataclass
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request, Response
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from paisa360_api.modules.accounts.application.ports import AccountRepository, BankProvider
 from paisa360_api.modules.ledger.application.ports import JournalRepository
@@ -25,6 +26,7 @@ class ApiDependencies:
     check_database: Callable[[], Awaitable[bool]] | None = None
     read_export: ExportReader | None = None
     read_financial_record: FinancialRecordReader | None = None
+    financial_sessions: async_sessionmaker[AsyncSession] | None = None
 
 
 async def require_owner(request: Request) -> UUID:
@@ -38,6 +40,20 @@ async def require_owner(request: Request) -> UUID:
 
 
 AuthenticatedOwner = Annotated[UUID, Depends(require_owner)]
+
+
+async def get_financial_session(
+    request: Request, response: Response
+) -> AsyncIterator[AsyncSession]:
+    dependencies: ApiDependencies = request.app.state.dependencies
+    if dependencies.financial_sessions is None:
+        raise HTTPException(status_code=503)
+    response.headers["Cache-Control"] = "private, no-store"
+    async with dependencies.financial_sessions.begin() as session:
+        yield session
+
+
+FinancialSession = Annotated[AsyncSession, Depends(get_financial_session, scope="function")]
 
 
 async def get_unit_of_work(request: Request) -> AsyncIterator[UnitOfWork]:

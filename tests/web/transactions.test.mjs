@@ -52,5 +52,8 @@ test("transactions render a monthly summary, labeled filters and transfer activi
     assert.ok(html.includes(`aria-label="${label}"`));
   }
   assert.match(html, /Card repayment<\/h3><p>Internal transfer/);
-  assert.match(html, /<button[^>]*disabled=""[^>]*>Add transaction<\/button>/);
+  assert.match(
+    html,
+    /href="\/finance#activity"[^>]*>Manage posted transactions<\/a>/,
+  );
 });

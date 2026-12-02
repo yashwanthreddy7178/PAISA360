@@ -76,6 +76,9 @@ class Account(OwnedRecord, Base):
     name: Mapped[str] = mapped_column(Text)
     currency: Mapped[str] = mapped_column(Text)
     closed_on: Mapped[date | None] = mapped_column(Date)
+    opening_balance: Mapped[Decimal | None] = mapped_column(Numeric(24, 8))
+    opened_on: Mapped[date | None] = mapped_column(Date)
+    linked_kind: Mapped[str | None] = mapped_column(Text)
 
 
 class BalanceSnapshot(OwnedRecord, Base):
@@ -149,6 +152,8 @@ class Transaction(OwnedRecord, Base):
     currency: Mapped[str] = mapped_column(Text)
     amount: Mapped[Decimal] = mapped_column(Numeric(24, 8))
     kind: Mapped[str] = mapped_column(Text)
+    merchant: Mapped[str | None] = mapped_column(Text)
+    category_overridden: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
 
 class Split(OwnedRecord, Base):
@@ -246,6 +251,7 @@ class Budget(OwnedRecord, Base):
     period_start: Mapped[date] = mapped_column(Date)
     currency: Mapped[str] = mapped_column(Text)
     planned_amount: Mapped[Decimal] = mapped_column(Numeric(24, 8))
+    rollover: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
 
 class Income(OwnedRecord, Base):
@@ -254,6 +260,23 @@ class Income(OwnedRecord, Base):
     entry_id: Mapped[UUID | None] = mapped_column(Uuid)
     currency: Mapped[str] = mapped_column(Text)
     expected_amount: Mapped[Decimal] = mapped_column(Numeric(24, 8))
+    account_id: Mapped[UUID | None] = mapped_column(Uuid)
+    period_start: Mapped[date | None] = mapped_column(Date)
+    period_end: Mapped[date | None] = mapped_column(Date)
+    gross: Mapped[Decimal | None] = mapped_column(Numeric(24, 8))
+    deductions: Mapped[list[dict[str, str]] | None] = mapped_column(JSONB)
+    received_on: Mapped[date | None] = mapped_column(Date)
+
+
+class RecurringExpense(OwnedRecord, Base):
+    __tablename__ = "recurring_expenses"
+    account_id: Mapped[UUID] = mapped_column(Uuid)
+    merchant_key: Mapped[str] = mapped_column(Text)
+    merchant: Mapped[str] = mapped_column(Text)
+    currency: Mapped[str] = mapped_column(Text)
+    amount: Mapped[Decimal] = mapped_column(Numeric(24, 8))
+    next_on: Mapped[date] = mapped_column(Date)
+    dismissed: Mapped[bool] = mapped_column(Boolean)
 
 
 class Goal(OwnedRecord, Base):

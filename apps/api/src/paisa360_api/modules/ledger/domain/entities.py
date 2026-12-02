@@ -23,6 +23,7 @@ class JournalEntry:
     reverses_entry_id: UUID | None = None
     replaces_entry_id: UUID | None = None
     fx_rate_id: UUID | None = None
+    transaction_id: UUID | None = None
 
 
 @dataclass(frozen=True)

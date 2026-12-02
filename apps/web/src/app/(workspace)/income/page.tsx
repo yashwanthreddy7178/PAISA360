@@ -7,6 +7,7 @@ const feature = {
   title: "Income and payroll",
   description: "Track expected and received payments",
   action: "Add income",
+  actionHref: "/finance#payroll",
   metrics: [
     ["Received", "$4,900", "November"],
     ["Expected", "$2,450", "Next paycheck"],
