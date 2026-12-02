@@ -65,6 +65,7 @@ On macOS or Linux, activate with `source .venv/bin/activate` and use `npm`. Keep
 
 - [Project glossary](docs/glossary.md)
 - [Product requirements](docs/requirements.md)
+- [Debt forecast assumptions](docs/debt-forecasts.md)
 - [Architecture review](docs/architecture/architecture-review.md)
 - [PostgreSQL schema design](docs/architecture/postgresql-schema.md)
 - [Shared API contract](packages/contracts/README.md)

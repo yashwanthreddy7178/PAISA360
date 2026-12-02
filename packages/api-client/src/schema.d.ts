@@ -438,6 +438,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/debts/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Debt Scenario */
+        post: operations["forecastDebtScenario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -949,6 +966,139 @@ export interface components {
             instance?: string;
             code: string;
             correlationId: string;
+        };
+        /** ScenarioInput */
+        ScenarioInput: {
+            /** Debts */
+            debts: components["schemas"]["DebtInput"][];
+            /** Months */
+            months: number;
+            /** Monthly Income */
+            monthly_income: string;
+            /** Monthly Non Debt Expenses */
+            monthly_non_debt_expenses: string;
+            /**
+             * Monthly Payment Adjustment
+             * @default 0
+             */
+            monthly_payment_adjustment: string;
+            /**
+             * Annual Rate Adjustment
+             * @default 0
+             */
+            annual_rate_adjustment: string;
+            /** Inr Per Usd */
+            inr_per_usd?: string | null;
+        };
+        /** DebtInput */
+        DebtInput: {
+            /** Name */
+            name: string;
+            currency: components["schemas"]["Currency"];
+            /** Original Principal */
+            original_principal: string;
+            /** Lender Balance */
+            lender_balance: string;
+            /**
+             * Balance As Of
+             * Format: date
+             */
+            balance_as_of: string;
+            /**
+             * First Due On
+             * Format: date
+             */
+            first_due_on: string;
+            accrual_basis: components["schemas"]["AccrualBasis"];
+            /** Rates */
+            rates?: components["schemas"]["RateInput"][];
+            /** Minimum Payment */
+            minimum_payment?: string | null;
+            /** Emi */
+            emi?: string | null;
+            /**
+             * Installment Fee
+             * @default 0
+             */
+            installment_fee: string;
+        };
+        /**
+         * AccrualBasis
+         * @enum {string}
+         */
+        AccrualBasis: "daily_simple" | "monthly";
+        /** RateInput */
+        RateInput: {
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /** Annual Rate */
+            annual_rate: string;
+        };
+        /** ScenarioResult */
+        ScenarioResult: {
+            assumptions: components["schemas"]["ScenarioInput"];
+            /** Monthly Budget */
+            monthly_budget: string;
+            avalanche: components["schemas"]["Forecast"];
+            snowball: components["schemas"]["Forecast"];
+            /** Avalanche Interest Savings Usd */
+            avalanche_interest_savings_usd: string | null;
+        };
+        /** Forecast */
+        Forecast: {
+            projection: components["schemas"]["StrategyProjection"];
+            /** Totals */
+            totals: components["schemas"]["Totals"][];
+        };
+        /** StrategyProjection */
+        StrategyProjection: {
+            /** Installments */
+            installments: components["schemas"]["DebtInstallment"][];
+            /** Warnings */
+            warnings: string[];
+            /** Payoff On */
+            payoff_on: string | null;
+        };
+        /** DebtInstallment */
+        DebtInstallment: {
+            /** Debt Index */
+            debt_index: number;
+            installment: components["schemas"]["Installment"];
+        };
+        /** Installment */
+        Installment: {
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Payment */
+            payment: string;
+            /** Interest Paid */
+            interest_paid: string;
+            /** Fees Paid */
+            fees_paid: string;
+            /** Principal Paid */
+            principal_paid: string;
+            /** Remaining Balance */
+            remaining_balance: string;
+            /** Unpaid Interest */
+            unpaid_interest: string;
+        };
+        /** Totals */
+        Totals: {
+            currency: components["schemas"]["Currency"];
+            /** Payment */
+            payment: string;
+            /** Interest */
+            interest: string;
+            /** Fees */
+            fees: string;
+            /** Principal */
+            principal: string;
         };
     };
     responses: {
@@ -1820,6 +1970,32 @@ export interface operations {
             401: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+        };
+    };
+    forecastDebtScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScenarioInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioResult"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
         };
     };
 }

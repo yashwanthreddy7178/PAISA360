@@ -1362,6 +1362,41 @@
           "503": { "$ref": "#/components/responses/Problem" }
         }
       }
+    },
+    "/api/v1/debts/scenarios": {
+      "post": {
+        "summary": "Debt Scenario",
+        "operationId": "forecastDebtScenario",
+        "security": [{ "ownerSession": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScenarioInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2535,6 +2570,348 @@
           "code": { "type": "string", "minLength": 1 },
           "correlationId": { "type": "string", "minLength": 1 }
         }
+      },
+      "ScenarioInput": {
+        "properties": {
+          "debts": {
+            "items": {
+              "$ref": "#/components/schemas/DebtInput"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Debts"
+          },
+          "months": {
+            "type": "integer",
+            "maximum": 96.0,
+            "minimum": 24.0,
+            "title": "Months"
+          },
+          "monthly_income": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Monthly Income"
+          },
+          "monthly_non_debt_expenses": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Monthly Non Debt Expenses"
+          },
+          "monthly_payment_adjustment": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Monthly Payment Adjustment",
+            "default": "0"
+          },
+          "annual_rate_adjustment": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Annual Rate Adjustment",
+            "default": "0"
+          },
+          "inr_per_usd": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inr Per Usd"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "debts",
+          "months",
+          "monthly_income",
+          "monthly_non_debt_expenses"
+        ],
+        "title": "ScenarioInput"
+      },
+      "DebtInput": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "original_principal": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Original Principal"
+          },
+          "lender_balance": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Lender Balance"
+          },
+          "balance_as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "Balance As Of"
+          },
+          "first_due_on": {
+            "type": "string",
+            "format": "date",
+            "title": "First Due On"
+          },
+          "accrual_basis": {
+            "$ref": "#/components/schemas/AccrualBasis"
+          },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/RateInput"
+            },
+            "type": "array",
+            "maxItems": 120,
+            "title": "Rates"
+          },
+          "minimum_payment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Payment"
+          },
+          "emi": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emi"
+          },
+          "installment_fee": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Installment Fee",
+            "default": "0"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "currency",
+          "original_principal",
+          "lender_balance",
+          "balance_as_of",
+          "first_due_on",
+          "accrual_basis"
+        ],
+        "title": "DebtInput"
+      },
+      "AccrualBasis": {
+        "type": "string",
+        "enum": ["daily_simple", "monthly"],
+        "title": "AccrualBasis"
+      },
+      "RateInput": {
+        "properties": {
+          "effective_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective From"
+          },
+          "annual_rate": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Annual Rate"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["effective_from", "annual_rate"],
+        "title": "RateInput"
+      },
+      "ScenarioResult": {
+        "properties": {
+          "assumptions": {
+            "$ref": "#/components/schemas/ScenarioInput"
+          },
+          "monthly_budget": {
+            "type": "string",
+            "title": "Monthly Budget"
+          },
+          "avalanche": {
+            "$ref": "#/components/schemas/Forecast"
+          },
+          "snowball": {
+            "$ref": "#/components/schemas/Forecast"
+          },
+          "avalanche_interest_savings_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avalanche Interest Savings Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "assumptions",
+          "monthly_budget",
+          "avalanche",
+          "snowball",
+          "avalanche_interest_savings_usd"
+        ],
+        "title": "ScenarioResult"
+      },
+      "Forecast": {
+        "properties": {
+          "projection": {
+            "$ref": "#/components/schemas/StrategyProjection"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/Totals"
+            },
+            "type": "array",
+            "title": "Totals"
+          }
+        },
+        "type": "object",
+        "required": ["projection", "totals"],
+        "title": "Forecast"
+      },
+      "StrategyProjection": {
+        "properties": {
+          "installments": {
+            "items": {
+              "$ref": "#/components/schemas/DebtInstallment"
+            },
+            "type": "array",
+            "title": "Installments"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "payoff_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payoff On"
+          }
+        },
+        "type": "object",
+        "required": ["installments", "warnings", "payoff_on"],
+        "title": "StrategyProjection"
+      },
+      "DebtInstallment": {
+        "properties": {
+          "debt_index": {
+            "type": "integer",
+            "title": "Debt Index"
+          },
+          "installment": {
+            "$ref": "#/components/schemas/Installment"
+          }
+        },
+        "type": "object",
+        "required": ["debt_index", "installment"],
+        "title": "DebtInstallment"
+      },
+      "Installment": {
+        "properties": {
+          "due_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Due On"
+          },
+          "payment": {
+            "type": "string",
+            "title": "Payment"
+          },
+          "interest_paid": {
+            "type": "string",
+            "title": "Interest Paid"
+          },
+          "fees_paid": {
+            "type": "string",
+            "title": "Fees Paid"
+          },
+          "principal_paid": {
+            "type": "string",
+            "title": "Principal Paid"
+          },
+          "remaining_balance": {
+            "type": "string",
+            "title": "Remaining Balance"
+          },
+          "unpaid_interest": {
+            "type": "string",
+            "title": "Unpaid Interest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "due_on",
+          "payment",
+          "interest_paid",
+          "fees_paid",
+          "principal_paid",
+          "remaining_balance",
+          "unpaid_interest"
+        ],
+        "title": "Installment"
+      },
+      "Totals": {
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "payment": {
+            "type": "string",
+            "title": "Payment"
+          },
+          "interest": {
+            "type": "string",
+            "title": "Interest"
+          },
+          "fees": {
+            "type": "string",
+            "title": "Fees"
+          },
+          "principal": {
+            "type": "string",
+            "title": "Principal"
+          }
+        },
+        "type": "object",
+        "required": ["currency", "payment", "interest", "fees", "principal"],
+        "title": "Totals"
       }
     },
     "responses": {
