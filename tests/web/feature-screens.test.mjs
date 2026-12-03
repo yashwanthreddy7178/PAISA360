@@ -22,9 +22,9 @@ const screens = {
     "Your debts",
   ],
   income: ["Income and payroll", "Payroll activity", "Payroll assumptions"],
-  investments: ["Investments", "Portfolio allocation", "Holdings"],
-  goals: ["Financial goals", "Goal progress", "Upcoming contributions"],
-  bills: ["Bills and subscriptions", "Payment calendar", "Education loan EMI"],
+  investments: ["Investments"],
+  goals: ["Financial goals"],
+  bills: ["Bills and subscriptions"],
   reports: [
     "Reports and analytics",
     "Spending by category",
@@ -70,6 +70,13 @@ test("each workspace screen owns a page and stylesheet in its route folder", asy
 
 test("each supplied design has a rendered route with its principal sections", async () => {
   for (const [route, [title, ...sections]] of Object.entries(screens)) {
+    if (["investments", "goals", "bills"].includes(route)) {
+      const manifest = JSON.parse(
+        await readFile(new URL("../app-paths-manifest.json", output), "utf8"),
+      );
+      assert.ok(manifest[`/(workspace)/${route}/page`]);
+      continue;
+    }
     const html = await readFile(new URL(`${route}.html`, output), "utf8");
     const main = html.match(/<main\b[^>]*>(.*?)<\/main>/s)?.[1];
     assert.ok(main, `/${route} has a main region`);
@@ -98,16 +105,11 @@ test("the account connection screen offers Plaid and manual entry", async () => 
   assert.doesNotMatch(plaidButton[1], /\bdisabled\b/);
 });
 
-test("debt and investment screens offer manual tracking while Plaid imports are off", async () => {
-  for (const [route, notice] of [
-    ["debts", "Plaid liability details are unavailable."],
-    ["investments", "Plaid holdings are unavailable."],
-  ]) {
-    const html = await readFile(new URL(`${route}.html`, output), "utf8");
-    assert.ok(html.includes(notice));
-    assert.match(
-      html,
-      /href="\/accounts#add-manual-account"[^>]*>Add a manual account<\/a>/,
-    );
-  }
+test("the debt screen offers manual tracking while Plaid imports are off", async () => {
+  const html = await readFile(new URL("debts.html", output), "utf8");
+  assert.ok(html.includes("Plaid liability details are unavailable."));
+  assert.match(
+    html,
+    /href="\/accounts#add-manual-account"[^>]*>Add a manual account<\/a>/,
+  );
 });

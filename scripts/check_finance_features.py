@@ -1,4 +1,4 @@
-"""Exercise PFA1-62 through PFA1-69 against synthetic PostgreSQL data."""
+"""Exercise finance features against synthetic PostgreSQL data."""
 
 import asyncio
 import os
@@ -212,6 +212,26 @@ def main() -> None:
         dashboard = call("GET", "dashboard").json()
         assert len(dashboard["upcoming_bills"]) == 1
 
+        unconverted = call(
+            "POST",
+            "holdings",
+            201,
+            json={
+                "instrument_key": "Synthetic rupee holding",
+                "quantity": "1",
+                "acquisition_cost": "10",
+                "currency": "INR",
+                "asset_class": "Equity",
+                "country": "IN",
+                "unit_price": "12",
+                "price_as_of": f"{start}T00:00:00Z",
+            },
+        ).json()
+        missing_fx = call("GET", "portfolio/allocation").json()
+        assert missing_fx["missing_fx"] == [unconverted["id"]]
+        assert missing_fx["status"] == "incomplete" and missing_fx["by_currency"] == []
+        call("DELETE", f"holdings/{unconverted['id']}", 204)
+
         rupees = manual("Synthetic rupee account", "asset", "50", "INR")
         missing = call("GET", "reports/financial", params=report_query).json()
         assert not missing["closing_net_worth"]["complete"]
@@ -310,9 +330,146 @@ def main() -> None:
         schedule["fingerprint"] = staged_schedule["fingerprint"]
         assert call("POST", "loan-schedule-imports/confirm", json=schedule).json() == 1
         assert call("POST", "loan-schedule-imports/confirm", json=schedule).json() == 0
+        position = {
+            "instrument_key": "Synthetic index fund",
+            "quantity": "0.125",
+            "acquisition_cost": "1.234567890123",
+            "currency": "USD",
+            "asset_class": "Equity",
+            "country": "US",
+        }
+        created = call("POST", "holdings", 201, json=position).json()
+        assert created["market_value"] is None and created["price_source"] is None
+        incomplete = call("GET", "portfolio/allocation").json()
+        assert incomplete["missing_prices"] == [created["id"]]
+        assert incomplete["status"] == "incomplete" and incomplete["by_asset_class"] == []
+        path = f"holdings/{created['id']}"
+        other_owner = {"Authorization": "other"}
+        assert client.get("holdings", headers=other_owner).json() == []
+        assert client.put(path, json=position, headers=other_owner).status_code == 404
+        assert client.delete(path, headers=other_owner).status_code == 404
+        priced = {**position, "unit_price": "10.125", "price_as_of": f"{day}T00:00:00Z"}
+        changed = call("PUT", path, json=priced).json()
+        assert changed["price_source"] == "manual"
+        assert Decimal(changed["market_value"]) == Decimal("1.265625")
+        saved = call("GET", "holdings").json()[0]
+        assert Decimal(saved["acquisition_cost"]) == Decimal(position["acquisition_cost"])
+        assert Decimal(saved["market_value"]) == Decimal("1.265625")
+        foreign = call(
+            "POST",
+            "holdings",
+            201,
+            json={**priced, "currency": "INR", "country": "IN", "asset_class": "Fixed income"},
+        ).json()
+        allocation = call("GET", "portfolio/allocation").json()
+        assert allocation["status"] == "complete"
+        for key in ("by_asset_class", "by_country", "by_currency"):
+            assert sum(Decimal(group["percentage"]) for group in allocation[key]) == 100
+        source = next(item for item in allocation["sources"] if item["holding_id"] == foreign["id"])
+        assert source["fx_source"] == "manual"
+        call("DELETE", f"holdings/{foreign['id']}", 204)
+        call("DELETE", path, 204)
+        assert call("GET", "holdings").json() == []
+
+        call(
+            "POST",
+            "holdings",
+            201,
+            json={
+                **priced,
+                "quantity": "10",
+                "acquisition_cost": "80",
+                "unit_price": "10",
+                "price_as_of": f"{start}T00:00:00Z",
+            },
+        )
+        activity = {"occurred_on": str(day), "currency": "USD"}
+        for kind, amount, cost in (
+            ("sale", "60", "50"),
+            ("dividend", "5", None),
+            ("contribution", "25", None),
+        ):
+            call(
+                "POST",
+                "portfolio/activity",
+                201,
+                json={**activity, "kind": kind, "amount": amount, "disposed_cost": cost},
+            )
+        returns = call("GET", "portfolio/returns").json()
+        for key, expected_return in {
+            "cost_basis": "80",
+            "market_value": "100",
+            "unrealized_gain": "20",
+            "realized_gain": "10",
+            "dividends": "5",
+            "contributions": "25",
+            "simple_gain": "35",
+            "simple_return_percent": "26.92",
+        }.items():
+            assert Decimal(returns[key]) == Decimal(expected_return)
+        assert returns["positions"][0]["price_status"] == "stale"
+        assert returns["time_weighted_return_percent"] is None
+        assert client.get("portfolio/returns", headers=other_owner).json()["activity"] == []
+
+        goal_payload = {
+            "name": "Synthetic emergency fund",
+            "kind": "emergency_fund",
+            "currency": "USD",
+            "target_amount": "300",
+            "target_on": str(today + timedelta(days=90)),
+            "monthly_assumption": "100",
+        }
+        goal = call("POST", "goals", 201, json=goal_payload).json()
+        goal_path = f"goals/{goal['id']}/contributions"
+        contribution = {"occurred_on": str(day), "amount": "125"}
+        call("POST", "goals", 422, json={**goal_payload, "target_on": str(day)})
+        call("POST", goal_path, 422, json={**contribution, "amount": "0"})
+        assert client.post(goal_path, headers=other_owner, json=contribution).status_code == 404
+        call("POST", goal_path, 201, json=contribution)
+        progress = call("GET", "goals").json()[0]
+        assert Decimal(progress["contributed"]) == 125
+        assert Decimal(progress["progress_percent"]) == Decimal("41.67")
+        assert progress["projected_on"] and progress["completed_on"] is None
+        call("POST", goal_path, 201, json={"occurred_on": str(today), "amount": "175"})
+        complete = call("GET", "goals").json()[0]
+        assert complete["completed_on"] == str(today) and complete["projected_on"] is None
+        assert client.get("goals", headers=other_owner).json() == []
+
+        bill_payload = {
+            "name": "Synthetic utility bill",
+            "amount": "15.25",
+            "currency": "USD",
+            "first_due_on": str(day),
+            "recurrence": "once",
+            "time_zone": "America/Phoenix",
+            "reminder_days": 3,
+            "reminders_enabled": True,
+        }
+        call("POST", "bills", 422, json={**bill_payload, "time_zone": "Invalid/Zone"})
+        bill = call("POST", "bills", 201, json=bill_payload).json()
+        schedule = call("GET", "bills").json()
+        assert Decimal(schedule["overdue_by_currency"]["USD"]) == Decimal("15.25")
+        assert len(schedule["occurrences"]) == 1
+        assert schedule["occurrences"][0]["status"] == "overdue"
+        assert schedule["occurrences"][0]["reminder_active"]
+        call("PUT", f"bills/{bill['id']}/reminders?enabled=false", 204)
+        assert call("GET", "bills").json()["occurrences"][0]["reminder_on"] is None
+        paid_path = f"bills/{bill['id']}/occurrences/{day}/paid"
+        assert client.put(paid_path, headers=other_owner).status_code == 404
+        call("PUT", paid_path, 204)
+        call("PUT", paid_path, 204)
+        settled = call("GET", "bills").json()
+        assert settled["overdue_by_currency"] == {}
+        assert len(settled["occurrences"]) == 1 and settled["occurrences"][0]["status"] == "paid"
+        assert client.get("bills", headers=other_owner).json()["schedules"] == []
     engine.dispose()
     print("PASS PFA1-62 through PFA1-69 synthetic API and ledger integration")
     print("PASS PFA1-77 through PFA1-82 synthetic FX and import integration")
+    print("PASS PFA1-83 synthetic manual holdings CRUD and owner isolation")
+    print("PASS PFA1-84 mixed-currency allocation and incomplete valuation")
+    print("PASS PFA1-85 golden cost basis, gains, stale price and activity isolation")
+    print("PASS PFA1-86 goal progress, validation, completion and owner isolation")
+    print("PASS PFA1-87 reminder preference, overdue impact and idempotent paid marker")
 
 
 if __name__ == "__main__":

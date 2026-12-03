@@ -1778,6 +1778,534 @@
           }
         }
       }
+    },
+    "/api/v1/holdings": {
+      "get": {
+        "summary": "List Holdings",
+        "operationId": "listHoldings",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HoldingView"
+                  },
+                  "type": "array",
+                  "title": "Response Listholdings"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Holding",
+        "operationId": "createHolding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldingView"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/holdings/{holding_id}": {
+      "put": {
+        "summary": "Update Holding",
+        "operationId": "updateHolding",
+        "parameters": [
+          {
+            "name": "holding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Holding Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldingInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldingView"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Holding",
+        "operationId": "deleteHolding",
+        "parameters": [
+          {
+            "name": "holding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Holding Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/portfolio/allocation": {
+      "get": {
+        "summary": "Get Portfolio Allocation",
+        "operationId": "getPortfolioAllocation",
+        "parameters": [
+          {
+            "name": "currency",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["USD", "INR"],
+              "type": "string",
+              "default": "USD",
+              "title": "Currency"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioAllocation"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/portfolio/activity": {
+      "post": {
+        "summary": "Record Activity",
+        "operationId": "recordInvestmentActivity",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityView"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/portfolio/returns": {
+      "get": {
+        "summary": "Get Returns",
+        "operationId": "getPortfolioReturns",
+        "parameters": [
+          {
+            "name": "currency",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["USD", "INR"],
+              "type": "string",
+              "default": "USD",
+              "title": "Currency"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnsView"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/goals": {
+      "get": {
+        "summary": "List Goals",
+        "operationId": "listFinancialGoals",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GoalView"
+                  },
+                  "type": "array",
+                  "title": "Response Listfinancialgoals"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Goal",
+        "operationId": "createFinancialGoal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalView"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/goals/{goal_id}/contributions": {
+      "post": {
+        "summary": "Contribute",
+        "operationId": "recordGoalContribution",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Goal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContributionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalContributionView"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/bills": {
+      "get": {
+        "summary": "List Bills",
+        "operationId": "listBillReminders",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillDashboard"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Bill",
+        "operationId": "createBillReminder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillView"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/bills/{bill_id}/reminders": {
+      "put": {
+        "summary": "Update Reminders",
+        "operationId": "updateBillReminderPreference",
+        "parameters": [
+          {
+            "name": "bill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Bill Id"
+            }
+          },
+          {
+            "name": "enabled",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "boolean",
+              "title": "Enabled"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/bills/{bill_id}/occurrences/{due_on}/paid": {
+      "put": {
+        "summary": "Record Paid",
+        "operationId": "recordBillPaid",
+        "parameters": [
+          {
+            "name": "bill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Bill Id"
+            }
+          },
+          {
+            "name": "due_on",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Due On"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3704,6 +4232,1007 @@
         "type": "object",
         "required": ["currency", "payment", "interest", "fees", "principal"],
         "title": "Totals"
+      },
+      "HoldingInput": {
+        "properties": {
+          "instrument_key": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Instrument Key"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "acquisition_cost": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Acquisition Cost"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "asset_class": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Asset Class"
+          },
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "title": "Country"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "price_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price As Of"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "instrument_key",
+          "quantity",
+          "acquisition_cost",
+          "currency",
+          "asset_class",
+          "country"
+        ],
+        "title": "HoldingInput"
+      },
+      "HoldingView": {
+        "properties": {
+          "instrument_key": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Instrument Key"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "acquisition_cost": {
+            "type": "string",
+            "title": "Acquisition Cost"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "asset_class": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Asset Class"
+          },
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "title": "Country"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "price_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price As Of"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "price_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "manual"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Source",
+            "readOnly": true
+          },
+          "market_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Value",
+            "readOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "instrument_key",
+          "quantity",
+          "acquisition_cost",
+          "currency",
+          "asset_class",
+          "country",
+          "id",
+          "price_source",
+          "market_value"
+        ],
+        "title": "HoldingView"
+      },
+      "PortfolioAllocation": {
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["complete", "incomplete", "empty", "zero_value"],
+            "title": "Status"
+          },
+          "missing_prices": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Missing Prices"
+          },
+          "missing_fx": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Missing Fx"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ValuationSource"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "by_asset_class": {
+            "items": {
+              "$ref": "#/components/schemas/AllocationGroup"
+            },
+            "type": "array",
+            "title": "By Asset Class"
+          },
+          "by_country": {
+            "items": {
+              "$ref": "#/components/schemas/AllocationGroup"
+            },
+            "type": "array",
+            "title": "By Country"
+          },
+          "by_currency": {
+            "items": {
+              "$ref": "#/components/schemas/AllocationGroup"
+            },
+            "type": "array",
+            "title": "By Currency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "status",
+          "missing_prices",
+          "missing_fx",
+          "sources",
+          "by_asset_class",
+          "by_country",
+          "by_currency"
+        ],
+        "title": "PortfolioAllocation"
+      },
+      "ValuationSource": {
+        "properties": {
+          "holding_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Holding Id"
+          },
+          "price_source": {
+            "type": "string",
+            "const": "manual",
+            "title": "Price Source"
+          },
+          "price_as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Price As Of"
+          },
+          "fx_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fx Source"
+          },
+          "fx_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fx As Of"
+          }
+        },
+        "type": "object",
+        "required": ["holding_id", "price_source", "price_as_of"],
+        "title": "ValuationSource"
+      },
+      "AllocationGroup": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "percentage": {
+            "type": "string",
+            "title": "Percentage"
+          }
+        },
+        "type": "object",
+        "required": ["name", "value", "percentage"],
+        "title": "AllocationGroup"
+      },
+      "ActivityInput": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["sale", "dividend", "contribution"],
+            "title": "Kind"
+          },
+          "occurred_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Occurred On"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Amount"
+          },
+          "disposed_cost": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disposed Cost"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["kind", "occurred_on", "currency", "amount"],
+        "title": "ActivityInput"
+      },
+      "ActivityView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["sale", "dividend", "contribution"],
+            "title": "Kind"
+          },
+          "occurred_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Occurred On"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "disposed_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disposed Cost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "occurred_on",
+          "currency",
+          "amount",
+          "disposed_cost"
+        ],
+        "title": "ActivityView"
+      },
+      "PositionValuation": {
+        "properties": {
+          "holding_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Holding Id"
+          },
+          "instrument_key": {
+            "type": "string",
+            "title": "Instrument Key"
+          },
+          "price_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price As Of"
+          },
+          "price_status": {
+            "type": "string",
+            "enum": ["current", "stale", "missing"],
+            "title": "Price Status"
+          },
+          "market_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Value"
+          },
+          "cost_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Basis"
+          },
+          "unrealized_gain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrealized Gain"
+          }
+        },
+        "type": "object",
+        "required": [
+          "holding_id",
+          "instrument_key",
+          "price_as_of",
+          "price_status",
+          "market_value",
+          "cost_basis",
+          "unrealized_gain"
+        ],
+        "title": "PositionValuation"
+      },
+      "ReturnsView": {
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/PositionValuation"
+            },
+            "type": "array",
+            "title": "Positions"
+          },
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityView"
+            },
+            "type": "array",
+            "title": "Activity"
+          },
+          "cost_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Basis"
+          },
+          "market_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Value"
+          },
+          "unrealized_gain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrealized Gain"
+          },
+          "realized_gain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Realized Gain"
+          },
+          "dividends": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dividends"
+          },
+          "contributions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contributions"
+          },
+          "simple_gain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Simple Gain"
+          },
+          "simple_return_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Simple Return Percent"
+          },
+          "time_weighted_return_percent": {
+            "type": "null",
+            "title": "Time Weighted Return Percent"
+          },
+          "missing_activity_fx": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Missing Activity Fx"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "positions",
+          "activity",
+          "cost_basis",
+          "market_value",
+          "unrealized_gain",
+          "realized_gain",
+          "dividends",
+          "contributions",
+          "simple_gain",
+          "simple_return_percent",
+          "missing_activity_fx"
+        ],
+        "title": "ReturnsView"
+      },
+      "GoalInput": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["custom", "emergency_fund", "debt_free"],
+            "title": "Kind"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "target_amount": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Target Amount"
+          },
+          "target_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Target On"
+          },
+          "monthly_assumption": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Assumption"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["name", "kind", "currency", "target_amount", "target_on"],
+        "title": "GoalInput"
+      },
+      "GoalView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["custom", "emergency_fund", "debt_free"],
+            "title": "Kind"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "target_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target On"
+          },
+          "target_amount": {
+            "type": "string",
+            "title": "Target Amount"
+          },
+          "monthly_assumption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Assumption"
+          },
+          "contributions": {
+            "items": {
+              "$ref": "#/components/schemas/GoalContributionView"
+            },
+            "type": "array",
+            "title": "Contributions"
+          },
+          "contributed": {
+            "type": "string",
+            "title": "Contributed"
+          },
+          "progress_percent": {
+            "type": "string",
+            "title": "Progress Percent"
+          },
+          "completed_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed On"
+          },
+          "projected_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "currency",
+          "target_on",
+          "target_amount",
+          "monthly_assumption",
+          "contributions",
+          "contributed",
+          "progress_percent",
+          "completed_on",
+          "projected_on"
+        ],
+        "title": "GoalView"
+      },
+      "ContributionInput": {
+        "properties": {
+          "occurred_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Occurred On"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Amount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["occurred_on", "amount"],
+        "title": "ContributionInput"
+      },
+      "GoalContributionView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "occurred_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Occurred On"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": ["id", "occurred_on", "amount"],
+        "title": "GoalContributionView"
+      },
+      "BillInput": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Amount"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "first_due_on": {
+            "type": "string",
+            "format": "date",
+            "title": "First Due On"
+          },
+          "recurrence": {
+            "type": "string",
+            "enum": ["once", "weekly", "monthly"],
+            "title": "Recurrence"
+          },
+          "time_zone": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Time Zone"
+          },
+          "reminder_days": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Reminder Days"
+          },
+          "reminders_enabled": {
+            "type": "boolean",
+            "title": "Reminders Enabled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "amount",
+          "currency",
+          "first_due_on",
+          "recurrence",
+          "time_zone",
+          "reminder_days",
+          "reminders_enabled"
+        ],
+        "title": "BillInput"
+      },
+      "BillView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "first_due_on": {
+            "type": "string",
+            "format": "date",
+            "title": "First Due On"
+          },
+          "recurrence": {
+            "type": "string",
+            "enum": ["once", "weekly", "monthly"],
+            "title": "Recurrence"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone"
+          },
+          "reminder_days": {
+            "type": "integer",
+            "title": "Reminder Days"
+          },
+          "reminders_enabled": {
+            "type": "boolean",
+            "title": "Reminders Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "amount",
+          "currency",
+          "first_due_on",
+          "recurrence",
+          "time_zone",
+          "reminder_days",
+          "reminders_enabled"
+        ],
+        "title": "BillView"
+      },
+      "BillOccurrence": {
+        "properties": {
+          "bill_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Bill Id"
+          },
+          "due_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Due On"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["upcoming", "due", "overdue", "paid"],
+            "title": "Status"
+          },
+          "reminder_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder On"
+          },
+          "reminder_active": {
+            "type": "boolean",
+            "title": "Reminder Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bill_id",
+          "due_on",
+          "status",
+          "reminder_on",
+          "reminder_active"
+        ],
+        "title": "BillOccurrence"
+      },
+      "BillDashboard": {
+        "properties": {
+          "schedules": {
+            "items": {
+              "$ref": "#/components/schemas/BillView"
+            },
+            "type": "array",
+            "title": "Schedules"
+          },
+          "occurrences": {
+            "items": {
+              "$ref": "#/components/schemas/BillOccurrence"
+            },
+            "type": "array",
+            "title": "Occurrences"
+          },
+          "upcoming_by_currency": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Currency"
+            },
+            "type": "object",
+            "title": "Upcoming By Currency"
+          },
+          "overdue_by_currency": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Currency"
+            },
+            "type": "object",
+            "title": "Overdue By Currency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schedules",
+          "occurrences",
+          "upcoming_by_currency",
+          "overdue_by_currency"
+        ],
+        "title": "BillDashboard"
       }
     },
     "responses": {

@@ -334,7 +334,11 @@ After `npm run build`, run `node --test tests/web/transactions.test.mjs` for the
 
 ## Workspace feature screens
 
-The workspace includes Budgets, Debts, Income, Investments, Goals, Bills, Reports, Documents, AI Assistant, Settings, and Connect account. Development values are fixed, and backend-dependent actions are unavailable until their integrations are in place. The repayment panel leaves forecasts unavailable when APR is missing. The bill calendar supports filtering by status and account.
+The workspace includes Budgets, Debts, Income, Investments, Goals, Bills, Reports, Documents, AI Assistant, Settings, and Connect account. Investments, Goals, and Bills read owner data through FastAPI. Apply the Alembic head to a local synthetic database to exercise these screens.
+
+- Investment sales record proceeds and disposed cost. Update the holding separately to reflect remaining quantity and basis. Simple gain combines realized gains, unrealized gains, and dividends. Simple return divides that gain by current plus disposed basis. Contributions are tracked separately. Prices older than seven days are flagged while their last recorded values remain visible. Current positions use current stored FX quotes and activity uses quotes available on its recorded date. Time-weighted return requires valuations at cash-flow boundaries.
+- Goal progress comes from dated contributions in the goal currency. A forecast assumes the stated monthly contribution starts one month after the current UTC date and repeats without growth or interest. Completion uses the first recorded date on which contributions reach the target.
+- The bill calendar shows unpaid overdue obligations and amounts due in the next 30 days by currency. Monthly schedules use the original due day and fall back to the last day in shorter months. In-app reminders follow the bill's IANA time zone and can be enabled or disabled per bill. Recording an occurrence as paid updates the calendar without executing a payment.
 
 Each screen has a route folder with its own `page.tsx` and stylesheet. Keep screen data and feature-specific components alongside their route. The shared feature screen components provide the common header, summary cards, and panels.
 

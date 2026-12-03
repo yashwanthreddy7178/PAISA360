@@ -540,6 +540,180 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/holdings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Holdings */
+        get: operations["listHoldings"];
+        put?: never;
+        /** Create Holding */
+        post: operations["createHolding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/holdings/{holding_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Holding */
+        put: operations["updateHolding"];
+        post?: never;
+        /** Delete Holding */
+        delete: operations["deleteHolding"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolio/allocation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Portfolio Allocation */
+        get: operations["getPortfolioAllocation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolio/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Activity */
+        post: operations["recordInvestmentActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolio/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Returns */
+        get: operations["getPortfolioReturns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Goals */
+        get: operations["listFinancialGoals"];
+        put?: never;
+        /** Create Goal */
+        post: operations["createFinancialGoal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/goals/{goal_id}/contributions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Contribute */
+        post: operations["recordGoalContribution"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Bills */
+        get: operations["listBillReminders"];
+        put?: never;
+        /** Create Bill */
+        post: operations["createBillReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bills/{bill_id}/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Reminders */
+        put: operations["updateBillReminderPreference"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bills/{bill_id}/occurrences/{due_on}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Record Paid */
+        put: operations["recordBillPaid"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1336,6 +1510,362 @@ export interface components {
             fees: string;
             /** Principal */
             principal: string;
+        };
+        /** HoldingInput */
+        HoldingInput: {
+            /** Instrument Key */
+            instrument_key: string;
+            /** Quantity */
+            quantity: number | string;
+            /** Acquisition Cost */
+            acquisition_cost: number | string;
+            currency: components["schemas"]["Currency"];
+            /** Asset Class */
+            asset_class: string;
+            /** Country */
+            country: string;
+            /** Unit Price */
+            unit_price?: number | string | null;
+            /** Price As Of */
+            price_as_of?: string | null;
+        };
+        /** HoldingView */
+        HoldingView: {
+            /** Instrument Key */
+            instrument_key: string;
+            /** Quantity */
+            quantity: string;
+            /** Acquisition Cost */
+            acquisition_cost: string;
+            currency: components["schemas"]["Currency"];
+            /** Asset Class */
+            asset_class: string;
+            /** Country */
+            country: string;
+            /** Unit Price */
+            unit_price?: string | null;
+            /** Price As Of */
+            price_as_of?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Price Source */
+            readonly price_source: "manual" | null;
+            /** Market Value */
+            readonly market_value: string | null;
+        };
+        /** PortfolioAllocation */
+        PortfolioAllocation: {
+            currency: components["schemas"]["Currency"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "complete" | "incomplete" | "empty" | "zero_value";
+            /** Missing Prices */
+            missing_prices: string[];
+            /** Missing Fx */
+            missing_fx: string[];
+            /** Sources */
+            sources: components["schemas"]["ValuationSource"][];
+            /** By Asset Class */
+            by_asset_class: components["schemas"]["AllocationGroup"][];
+            /** By Country */
+            by_country: components["schemas"]["AllocationGroup"][];
+            /** By Currency */
+            by_currency: components["schemas"]["AllocationGroup"][];
+        };
+        /** ValuationSource */
+        ValuationSource: {
+            /**
+             * Holding Id
+             * Format: uuid
+             */
+            holding_id: string;
+            /**
+             * Price Source
+             * @constant
+             */
+            price_source: "manual";
+            /**
+             * Price As Of
+             * Format: date-time
+             */
+            price_as_of: string;
+            /** Fx Source */
+            fx_source?: string | null;
+            /** Fx As Of */
+            fx_as_of?: string | null;
+        };
+        /** AllocationGroup */
+        AllocationGroup: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: string;
+            /** Percentage */
+            percentage: string;
+        };
+        /** ActivityInput */
+        ActivityInput: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sale" | "dividend" | "contribution";
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+            currency: components["schemas"]["Currency"];
+            /** Amount */
+            amount: string;
+            /** Disposed Cost */
+            disposed_cost?: string | null;
+        };
+        /** ActivityView */
+        ActivityView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sale" | "dividend" | "contribution";
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+            currency: components["schemas"]["Currency"];
+            /** Amount */
+            amount: string;
+            /** Disposed Cost */
+            disposed_cost: string | null;
+        };
+        /** PositionValuation */
+        PositionValuation: {
+            /**
+             * Holding Id
+             * Format: uuid
+             */
+            holding_id: string;
+            /** Instrument Key */
+            instrument_key: string;
+            /** Price As Of */
+            price_as_of: string | null;
+            /**
+             * Price Status
+             * @enum {string}
+             */
+            price_status: "current" | "stale" | "missing";
+            /** Market Value */
+            market_value: string | null;
+            /** Cost Basis */
+            cost_basis: string | null;
+            /** Unrealized Gain */
+            unrealized_gain: string | null;
+        };
+        /** ReturnsView */
+        ReturnsView: {
+            currency: components["schemas"]["Currency"];
+            /** Positions */
+            positions: components["schemas"]["PositionValuation"][];
+            /** Activity */
+            activity: components["schemas"]["ActivityView"][];
+            /** Cost Basis */
+            cost_basis: string | null;
+            /** Market Value */
+            market_value: string | null;
+            /** Unrealized Gain */
+            unrealized_gain: string | null;
+            /** Realized Gain */
+            realized_gain: string | null;
+            /** Dividends */
+            dividends: string | null;
+            /** Contributions */
+            contributions: string | null;
+            /** Simple Gain */
+            simple_gain: string | null;
+            /** Simple Return Percent */
+            simple_return_percent: string | null;
+            /** Time Weighted Return Percent */
+            time_weighted_return_percent?: null;
+            /** Missing Activity Fx */
+            missing_activity_fx: string[];
+        };
+        /** GoalInput */
+        GoalInput: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "custom" | "emergency_fund" | "debt_free";
+            currency: components["schemas"]["Currency"];
+            /** Target Amount */
+            target_amount: string;
+            /**
+             * Target On
+             * Format: date
+             */
+            target_on: string;
+            /** Monthly Assumption */
+            monthly_assumption?: string | null;
+        };
+        /** GoalView */
+        GoalView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "custom" | "emergency_fund" | "debt_free";
+            currency: components["schemas"]["Currency"];
+            /** Target On */
+            target_on: string | null;
+            /** Target Amount */
+            target_amount: string;
+            /** Monthly Assumption */
+            monthly_assumption: string | null;
+            /** Contributions */
+            contributions: components["schemas"]["GoalContributionView"][];
+            /** Contributed */
+            contributed: string;
+            /** Progress Percent */
+            progress_percent: string;
+            /** Completed On */
+            completed_on: string | null;
+            /** Projected On */
+            projected_on: string | null;
+        };
+        /** ContributionInput */
+        ContributionInput: {
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+            /** Amount */
+            amount: string;
+        };
+        /** GoalContributionView */
+        GoalContributionView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+            /** Amount */
+            amount: string;
+        };
+        /** BillInput */
+        BillInput: {
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * First Due On
+             * Format: date
+             */
+            first_due_on: string;
+            /**
+             * Recurrence
+             * @enum {string}
+             */
+            recurrence: "once" | "weekly" | "monthly";
+            /** Time Zone */
+            time_zone: string;
+            /** Reminder Days */
+            reminder_days: number;
+            /** Reminders Enabled */
+            reminders_enabled: boolean;
+        };
+        /** BillView */
+        BillView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * First Due On
+             * Format: date
+             */
+            first_due_on: string;
+            /**
+             * Recurrence
+             * @enum {string}
+             */
+            recurrence: "once" | "weekly" | "monthly";
+            /** Time Zone */
+            time_zone: string;
+            /** Reminder Days */
+            reminder_days: number;
+            /** Reminders Enabled */
+            reminders_enabled: boolean;
+        };
+        /** BillOccurrence */
+        BillOccurrence: {
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "upcoming" | "due" | "overdue" | "paid";
+            /** Reminder On */
+            reminder_on: string | null;
+            /** Reminder Active */
+            reminder_active: boolean;
+        };
+        /** BillDashboard */
+        BillDashboard: {
+            /** Schedules */
+            schedules: components["schemas"]["BillView"][];
+            /** Occurrences */
+            occurrences: components["schemas"]["BillOccurrence"][];
+            /** Upcoming By Currency */
+            upcoming_by_currency: {
+                [key: string]: string;
+            };
+            /** Overdue By Currency */
+            overdue_by_currency: {
+                [key: string]: string;
+            };
         };
     };
     responses: {
@@ -2377,6 +2907,365 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+        };
+    };
+    listHoldings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoldingView"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    createHolding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldingInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoldingView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    updateHolding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                holding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldingInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoldingView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    deleteHolding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                holding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getPortfolioAllocation: {
+        parameters: {
+            query?: {
+                currency?: "USD" | "INR";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioAllocation"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    recordInvestmentActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getPortfolioReturns: {
+        parameters: {
+            query?: {
+                currency?: "USD" | "INR";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnsView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listFinancialGoals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalView"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    createFinancialGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    recordGoalContribution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContributionInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalContributionView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listBillReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillDashboard"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    createBillReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    updateBillReminderPreference: {
+        parameters: {
+            query: {
+                enabled: boolean;
+            };
+            header?: never;
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    recordBillPaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: string;
+                due_on: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
 }

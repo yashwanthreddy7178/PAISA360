@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from paisa360_api.auth import OwnerAuth
 from paisa360_api.auth import router as auth_router
+from paisa360_api.bill_reminders import router as bills_router
 from paisa360_api.budgets import router as budgets_router
 from paisa360_api.config import Settings
 from paisa360_api.debt_scenarios import router as debt_router
@@ -17,7 +18,9 @@ from paisa360_api.dependencies import ApiDependencies
 from paisa360_api.errors import register_exception_handlers
 from paisa360_api.financial import router as financial_router
 from paisa360_api.fx_routes import router as fx_router
+from paisa360_api.goals import router as goals_router
 from paisa360_api.health import router as health_router
+from paisa360_api.holdings import router as holdings_router
 from paisa360_api.loan_schedule_imports import router as loan_schedule_import_router
 from paisa360_api.manual_accounts import router as manual_accounts_router
 from paisa360_api.payroll import router as payroll_router
@@ -31,6 +34,8 @@ from paisa360_api.plaid_link import router as plaid_link_router
 from paisa360_api.plaid_token_crypto import PlaidTokenCipher
 from paisa360_api.plaid_webhook import PlaidVerificationKeys, PlaidWebhook
 from paisa360_api.plaid_webhook import router as plaid_webhook_router
+from paisa360_api.portfolio_allocation import router as portfolio_router
+from paisa360_api.portfolio_returns import router as returns_router
 from paisa360_api.recurring_expenses import router as recurring_router
 from paisa360_api.reporting import router as reporting_router
 from paisa360_api.statement_imports import router as statement_import_router
@@ -124,6 +129,11 @@ def create_app(*, dependencies: ApiDependencies | None = None) -> FastAPI:
     v1.include_router(recurring_router)
     v1.include_router(reporting_router)
     v1.include_router(fx_router)
+    v1.include_router(holdings_router)
+    v1.include_router(portfolio_router)
+    v1.include_router(returns_router)
+    v1.include_router(goals_router)
+    v1.include_router(bills_router)
     v1.include_router(statement_import_router)
     v1.include_router(loan_schedule_import_router)
     v1.include_router(plaid_link_router)
