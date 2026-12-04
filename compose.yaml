@@ -3,12 +3,17 @@ services:
     image: postgres:17
     environment:
       POSTGRES_DB: paisa360_e0
-      POSTGRES_PASSWORD: synthetic-e0-admin
+      # The image requires an initial secret. Clients authenticate by Unix peer identity.
+      POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
+    command: ["postgres", "-c", "listen_addresses=", "-c", "hba_file=/etc/e0-pg_hba.conf", "-c", "ident_file=/etc/e0-pg_ident.conf"]
     volumes:
       - e0-postgres:/var/lib/postgresql/data
+      - e0-socket:/var/run/postgresql
+      - ./infrastructure/docker/e0-pg_hba.conf:/etc/e0-pg_hba.conf:ro
+      - ./infrastructure/docker/e0-pg_ident.conf:/etc/e0-pg_ident.conf:ro
       - ./infrastructure/docker/e0-init.sql:/docker-entrypoint-initdb.d/e0-init.sql:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "paisa360_e0"]
+      test: ["CMD-SHELL", "test $$(cat /proc/1/comm) = postgres && pg_isready -h /var/run/postgresql -U e0_api -d paisa360_e0"]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -20,19 +25,25 @@ services:
       timeout: 3s
       retries: 20
   migrate:
+    # postgres OS user in the postgres:17 Debian image
+    user: '999:999'
     build:
       context: .
       dockerfile: infrastructure/docker/dev.Dockerfile
       target: api
     volumes:
       - ./apps/api:/workspace/apps/api:ro
+      - e0-socket:/var/run/postgresql:ro
     environment:
-      MIGRATION_DATABASE_URL: postgresql://postgres:synthetic-e0-admin@db/paisa360_e0
+      MIGRATION_DATABASE_URL: postgresql://postgres@/paisa360_e0?host=/var/run/postgresql
     depends_on:
       db:
         condition: service_healthy
     command: ["python", "-m", "alembic", "-c", "alembic.ini", "upgrade", "head"]
   api:
+    # Keep the API process from assuming the migration user's Unix identity.
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -48,13 +59,14 @@ services:
       SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
       PAISA360_OWNER_ID: ${PAISA360_OWNER_ID:-}
       PAISA360_SESSION_DB: ${PAISA360_OWNER_ID:+/var/lib/paisa360/sessions.sqlite3}
-      DATABASE_URL: postgresql://e0_api:synthetic-e0-runtime@db/paisa360_e0
+      DATABASE_URL: postgresql://e0_api@/paisa360_e0?host=/var/run/postgresql
       PLAID_ENV: ${PLAID_ENV:-sandbox}
       ENABLE_PLAID_LIVE: ${ENABLE_PLAID_LIVE:-false}
     ports:
       - "127.0.0.1:${E0_API_PORT:-8000}:8000"
     volumes:
       - ./apps/api:/workspace/apps/api:ro
+      - e0-socket:/var/run/postgresql:ro
       - e0-sessions:/var/lib/paisa360
     healthcheck:
       test:
@@ -90,4 +102,5 @@ services:
 
 volumes:
   e0-postgres:
+  e0-socket:
   e0-sessions:

@@ -44,7 +44,7 @@ PowerShell accepts the same target names through `python scripts/dev.py <target>
 | `seed` | Run the synthetic seed command in E0. The [fixture](../tests/fixtures/finance-seed.json) is available for tests. Database seeding requires migrations and the persistence module tracked in [PFA1-23](https://yashwanth91007178.atlassian.net/browse/PFA1-23). |
 | `build` | Produce the Next.js production build and FastAPI wheel locally. |
 
-A clean checkout needs only Docker Compose to run `docker compose up --build --wait`. The optional [.env.example](../.env.example) lists the supported overrides. PostgreSQL and Redis are private to the Compose network. The PostgreSQL volume survives ordinary stops. The synthetic runtime login supports the readiness probe. Authenticated testing requires the separate owner configuration below.
+A clean checkout needs only Docker Compose to run `docker compose up --build --wait`. The optional [.env.example](../.env.example) lists the supported overrides. Redis is private to the Compose network. PostgreSQL listens only on a Unix socket shared with the API and migration containers. Peer authentication maps the migration process to postgres and the API process to e0_api. Existing E0 volumes use the same socket configuration when Compose recreates the containers. The PostgreSQL volume survives ordinary stops. The synthetic runtime login supports the readiness probe. Authenticated testing requires the separate owner configuration below.
 
 Open the web app at `http://127.0.0.1:3000/`. The API listens on `http://127.0.0.1:8000/`. Both ports are published to loopback. Application source is mounted read-only and both development servers watch for changes. Keep real financial data and credentials out of E0.
 
