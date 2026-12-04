@@ -35,7 +35,7 @@ PowerShell accepts the same target names through `python scripts/dev.py <target>
 | Target | Behavior |
 | --- | --- |
 | `setup` | Install the locked npm and Python dependencies and install the API in editable mode into `.venv`. |
-| `dev` | Build and start both E0 containers, then wait for their HTTP health checks. |
+| `dev` | Start local PostgreSQL and Redis, apply migrations, and wait for the API and web health checks. |
 | `stop` | Stop and remove the E0 containers and network. |
 | `lint` | Run Ruff and ESLint plus the Ruff and Prettier formatting checks. |
 | `typecheck` | Run mypy and strict TypeScript checks. |
@@ -43,6 +43,8 @@ PowerShell accepts the same target names through `python scripts/dev.py <target>
 | `migrate` | Apply Alembic migrations from the local virtual environment using `MIGRATION_DATABASE_URL`. |
 | `seed` | Run the synthetic seed command in E0. The [fixture](../tests/fixtures/finance-seed.json) is available for tests. Database seeding requires migrations and the persistence module tracked in [PFA1-23](https://yashwanth91007178.atlassian.net/browse/PFA1-23). |
 | `build` | Produce the Next.js production build and FastAPI wheel locally. |
+
+A clean checkout needs only Docker Compose to run `docker compose up --build --wait`. The optional [.env.example](../.env.example) lists the supported overrides. Redis is private to the Compose network. PostgreSQL listens only on a Unix socket shared with the API and migration containers. Peer authentication maps the migration process to postgres and the API process to e0_api. Existing E0 volumes use the same socket configuration when Compose recreates the containers. The PostgreSQL volume survives ordinary stops. The synthetic runtime login supports the readiness probe. Authenticated testing requires the separate owner configuration below.
 
 Open the web app at `http://127.0.0.1:3000/`. The API listens on `http://127.0.0.1:8000/`. Both ports are published to loopback. Application source is mounted read-only and both development servers watch for changes. Keep real financial data and credentials out of E0.
 
@@ -107,7 +109,7 @@ Run `python -m unittest discover -s tests -v` with the API wheel installed. TC-E
 
 ### Health and metrics
 
-`/health/live` and `/api/v1/health/live` probe the API process independently of downstream services. Compose uses liveness while E0 has no database adapter. Use `/health/ready` for traffic routing after wiring `ApiDependencies.check_database` to a nonblocking database probe such as a pooled `SELECT 1`. Readiness returns 503 when the check is absent, fails, or exceeds one second. The response omits dependency details.
+`/health/live` and `/api/v1/health/live` probe the API process independently of downstream services. Compose uses database readiness after E0 migrations finish. Use `/health/ready` for traffic routing after wiring `ApiDependencies.check_database` to a nonblocking database probe such as a pooled `SELECT 1`. Readiness returns 503 when the check is absent, fails, or exceeds one second. The response omits dependency details.
 
 `/metrics` requires `Authorization: Bearer <token>`. Configure `METRICS_TOKEN` in the API's secret environment with a randomly generated 32–128 character URL-safe token. Requests receive 401 when the token is unset or invalid. An authorized scrape returns a process gauge and uses `Cache-Control: no-store`.
 
@@ -187,7 +189,7 @@ Get-Content .env | ForEach-Object {
 
 Supabase verifies the email and password and returns the account UUID. FastAPI compares that UUID to `PAISA360_OWNER_ID` to grant access to the designated owner. Enter the account password at sign-in and keep it out of the environment file.
 
-Local sign-in accepts `localhost`, `127.0.0.1`, or `[::1]` on the port serving Next.js. Set `PAISA360_WEB_ORIGIN` in the Next.js server environment to the exact public origin for deployments or when using a custom hostname. Set `PAISA360_API_ORIGIN` when FastAPI is reached at a different origin. Use HTTPS for deployed browser traffic and keep the internal authentication endpoint on a trusted network. The default Compose smoke configuration serves the sign-in screen without a configured owner. For authenticated Compose testing, supply the FastAPI environment values and a writable private volume for its session file.
+Local sign-in accepts `localhost`, `127.0.0.1`, or `[::1]` on the port serving Next.js. Set `PAISA360_WEB_ORIGIN` in the Next.js server environment to the exact public origin for deployments or when using a custom hostname. Set `PAISA360_API_ORIGIN` when FastAPI is reached at a different origin. Use HTTPS for deployed browser traffic and keep the internal authentication endpoint on a trusted network. Compose reads SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and PAISA360_OWNER_ID from the root .env for owner sign-in. It stores application sessions in the e0-sessions Docker volume. After changing owner settings, run `docker compose up -d --wait api`. With all three settings absent, the keyless smoke stack still starts.
 
 The API exchanges credentials with Supabase and uses its password rate limits. The application discards Supabase tokens and issues a 30-minute session in an HttpOnly cookie. The session store contains token hashes and supports one API host sharing a persistent SQLite file across its workers. Sign out in Settings to revoke that application session. Supabase-side account disablement needs separate application-session revocation because Paisa360 sessions are independent of the provider session. MFA enrollment and challenge are outside the current password-only flow.
 
