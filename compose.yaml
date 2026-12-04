@@ -1,21 +1,67 @@
 services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: paisa360_e0
+      POSTGRES_PASSWORD: synthetic-e0-admin
+    volumes:
+      - e0-postgres:/var/lib/postgresql/data
+      - ./infrastructure/docker/e0-init.sql:/docker-entrypoint-initdb.d/e0-init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "paisa360_e0"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  cache:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/dev.Dockerfile
+      target: api
+    volumes:
+      - ./apps/api:/workspace/apps/api:ro
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://postgres:synthetic-e0-admin@db/paisa360_e0
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "-m", "alembic", "-c", "alembic.ini", "upgrade", "head"]
   api:
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      cache:
+        condition: service_healthy
     build:
       context: .
       dockerfile: infrastructure/docker/dev.Dockerfile
       target: api
     environment:
       APP_ENV: e0
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
+      PAISA360_OWNER_ID: ${PAISA360_OWNER_ID:-}
+      PAISA360_SESSION_DB: ${PAISA360_OWNER_ID:+/var/lib/paisa360/sessions.sqlite3}
+      DATABASE_URL: postgresql://e0_api:synthetic-e0-runtime@db/paisa360_e0
+      PLAID_ENV: ${PLAID_ENV:-sandbox}
+      ENABLE_PLAID_LIVE: ${ENABLE_PLAID_LIVE:-false}
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${E0_API_PORT:-8000}:8000"
     volumes:
       - ./apps/api:/workspace/apps/api:ro
+      - e0-sessions:/var/lib/paisa360
     healthcheck:
       test:
         - CMD
         - python
         - -c
-        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/live', timeout=3).close()"
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=3).close()"
       interval: 5s
       timeout: 5s
       retries: 12
@@ -28,7 +74,7 @@ services:
       NEXT_TELEMETRY_DISABLED: "1"
       PAISA360_API_ORIGIN: http://api:8000
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${E0_WEB_PORT:-3000}:3000"
     volumes:
       - ./apps/web/src:/workspace/apps/web/src:ro
       - ./packages:/workspace/packages:ro
@@ -41,3 +87,7 @@ services:
       interval: 5s
       timeout: 10s
       retries: 20
+
+volumes:
+  e0-postgres:
+  e0-sessions:

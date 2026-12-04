@@ -37,6 +37,8 @@ The [monorepo smoke workflow](.github/workflows/monorepo-smoke.yml) runs TC-ENV-
 
 The [API contract workflow](.github/workflows/api-contract.yml) and [secret scan workflow](.github/workflows/secret-scan.yml) run on pushes to `main` and on pull requests targeting those same release branches. EarlyBird scans tracked files in the checked-out snapshot and sets the minimum severity and confidence to high for both reporting and failure. Detected secret values are masked in logs. Push scans run after GitHub accepts the push and cover the snapshot at that event. Local setup requires no EarlyBird install or hook.
 
+For release-branch pull requests, the expected GitHub check names are `smoke`, `contract`, `migrations`, and `earlybird`. Configure required checks on the matching release branches to enforce them before merge. Select only checks triggered for the target branch. A passing historical run verifies execution; branch rules control enforcement.
+
 ## Dependency updates
 
 - For web dependencies, use `npm install --save-exact --workspace @paisa360/web <package>@<version>` and review the manifest and root lockfile together. Verify with `npm ci` and `npm audit`.
