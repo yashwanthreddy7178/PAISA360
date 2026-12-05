@@ -1,6 +1,7 @@
 name: API contract (TC-BE-006)
 
 on:
+  workflow_call:
   pull_request:
     branches:
       - release
