@@ -37,9 +37,13 @@ def migration_engine(*, poolclass: type[Pool]) -> Engine:
     )
 
 
+def runtime_database_url() -> URL:
+    return _postgres_url("DATABASE_URL")
+
+
 def runtime_engine() -> AsyncEngine:
     return create_async_engine(
-        _postgres_url("DATABASE_URL"),
+        runtime_database_url(),
         hide_parameters=True,
         pool_pre_ping=True,
     )

@@ -3,7 +3,10 @@
 import io
 import json
 import os
+import sqlite3
+import time
 import unittest
+from contextlib import closing
 from email.message import Message
 from pathlib import Path
 from secrets import token_urlsafe
@@ -14,7 +17,7 @@ from uuid import UUID
 
 from fastapi.testclient import TestClient
 
-from paisa360_api.auth import SESSION_SECONDS, OwnerAuth
+from paisa360_api.auth import SESSION_SECONDS, OwnerAuth, digest
 from paisa360_api.dependencies import AuthenticatedOwner
 from paisa360_api.main import create_app
 
@@ -98,3 +101,45 @@ class OwnerAuthTest(unittest.TestCase):
         with patch("paisa360_api.auth.time.time", return_value=1_800_000_000 + SESSION_SECONDS):
             self.assertEqual(self.client.get(AUTH_URL, headers=headers).status_code, 401)
             self.assertEqual(self.client.get("/private", headers=headers).status_code, 401)
+
+
+class SessionStorageTest(unittest.TestCase):
+    def test_existing_local_file_remains_readable_and_revocable(self) -> None:
+        descriptor, store = mkstemp(suffix=".sqlite3")
+        os.close(descriptor)
+        self.addCleanup(Path(store).unlink)
+        token = token_urlsafe(32)
+        with closing(sqlite3.connect(store)) as conn, conn:
+            conn.execute(
+                "CREATE TABLE owner_sessions (digest TEXT PRIMARY KEY, owner TEXT NOT NULL,"
+                " expires INTEGER NOT NULL)"
+            )
+            conn.execute(
+                "INSERT INTO owner_sessions VALUES (?, ?, ?)",
+                (digest(token), str(OWNER), int(time.time()) + SESSION_SECONDS),
+            )
+        auth = OwnerAuth("https://auth.example.test", "synthetic", OWNER, store)
+        self.assertTrue(auth.is_active(token))
+        auth.revoke(token)
+        self.assertFalse(auth.is_active(token))
+
+    def test_hosted_auth_requires_postgres_and_rejects_local_paths(self) -> None:
+        for environment in ("e2", "e3"):
+            with (
+                self.subTest(environment=environment),
+                patch.dict(
+                    os.environ,
+                    {
+                        "APP_ENV": environment,
+                        "SUPABASE_URL": "https://auth.example.test",
+                        "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_synthetic",
+                        "PAISA360_OWNER_ID": str(OWNER),
+                    },
+                    clear=True,
+                ),
+            ):
+                with self.assertRaisesRegex(ValueError, "DATABASE_URL"):
+                    OwnerAuth.from_env()
+                os.environ["PAISA360_SESSION_DB"] = "synthetic.db"
+                with self.assertRaisesRegex(ValueError, "Unset PAISA360_SESSION_DB"):
+                    OwnerAuth.from_env()

@@ -6,9 +6,9 @@ import json
 import os
 import re
 import secrets
-import sqlite3
 import time
-from contextlib import closing
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from hashlib import sha256
 from typing import Annotated
@@ -20,11 +20,37 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field, SecretStr
+from sqlalchemy import (
+    BigInteger,
+    Column,
+    Connection,
+    Engine,
+    MetaData,
+    String,
+    Table,
+    Uuid,
+    create_engine,
+    select,
+)
+from sqlalchemy.engine import URL
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.pool import NullPool
 from starlette.concurrency import run_in_threadpool
+
+from paisa360_api.persistence.database import runtime_database_url
 
 SESSION_SECONDS = 1800
 NO_STORE = {"Cache-Control": "no-store"}
 router = APIRouter(prefix="/auth", include_in_schema=False)
+
+
+sessions = Table(
+    "owner_sessions",
+    MetaData(schema="paisa360_auth"),
+    Column("digest", String(64), primary_key=True),
+    Column("owner", Uuid(as_uuid=False).with_variant(String(36), "sqlite"), nullable=False),
+    Column("expires", BigInteger, nullable=False),
+)
 
 
 class Credentials(BaseModel):
@@ -42,7 +68,20 @@ class OwnerAuth:
     url: str
     publishable_key: str = field(repr=False)
     owner_id: UUID
-    store_path: str
+    store_path: str | None
+    engine: Engine = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if self.store_path is None:
+            engine = create_engine(runtime_database_url(), pool_pre_ping=True, hide_parameters=True)
+        else:
+            engine = create_engine(
+                URL.create("sqlite", database=self.store_path),
+                poolclass=NullPool,
+                execution_options={"schema_translate_map": {"paisa360_auth": None}},
+                hide_parameters=True,
+            )
+        object.__setattr__(self, "engine", engine)
 
     @classmethod
     def from_env(cls) -> OwnerAuth | None:
@@ -50,10 +89,15 @@ class OwnerAuth:
         key = os.getenv("SUPABASE_PUBLISHABLE_KEY")
         owner = os.getenv("PAISA360_OWNER_ID")
         path = os.getenv("PAISA360_SESSION_DB")
-        if not any((url, key, owner, path)):
+        hosted = os.getenv("APP_ENV", "e0") in {"e2", "e3"}
+        if not hosted and not any((url, key, owner, path)):
             return None
-        if not (url and key and owner and path):
-            raise ValueError("Set all four Paisa360 authentication environment variables.")
+        if not (url and key and owner):
+            raise ValueError("Set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and PAISA360_OWNER_ID.")
+        if hosted and path:
+            raise ValueError("Hosted sessions use DATABASE_URL. Unset PAISA360_SESSION_DB.")
+        if not hosted and not path:
+            raise ValueError("Set PAISA360_SESSION_DB for local owner sessions.")
         origin = urlsplit(url)
         if (
             not origin.hostname
@@ -73,7 +117,7 @@ class OwnerAuth:
             raise ValueError("SUPABASE_URL must be an HTTPS origin or an E0 loopback HTTP origin.")
         if not key.startswith("sb_publishable_"):
             raise ValueError("SUPABASE_PUBLISHABLE_KEY must be a publishable key.")
-        return cls(url.rstrip("/"), key, UUID(owner), path)
+        return cls(url.rstrip("/"), key, UUID(owner), path or None)
 
     def verify_password(self, credentials: Credentials) -> None:
         request = ProviderRequest(
@@ -100,46 +144,59 @@ class OwnerAuth:
         except URLError, TimeoutError, ValueError, TypeError, KeyError:
             raise HTTPException(status_code=503) from None
 
-    def connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.store_path)
+    @contextmanager
+    def transaction(self) -> Iterator[Connection]:
         try:
-            connection.execute(
-                "CREATE TABLE IF NOT EXISTS owner_sessions "
-                "(digest TEXT PRIMARY KEY, owner TEXT NOT NULL, expires INTEGER NOT NULL)"
-            )
-        except BaseException:
-            connection.close()
-            raise
-        return connection
+            with self.engine.begin() as connection:
+                if self.store_path is not None:
+                    # Preserve the existing SQLite file format and concurrent first-use behavior.
+                    connection.exec_driver_sql(
+                        "CREATE TABLE IF NOT EXISTS owner_sessions "
+                        "(digest TEXT PRIMARY KEY, owner TEXT NOT NULL, expires INTEGER NOT NULL)"
+                    )
+                yield connection
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503) from None
 
     def issue(self, previous: str | None) -> SessionGrant:
         token = secrets.token_urlsafe(32)
         now = int(time.time())
-        with closing(self.connect()) as connection, connection:
-            connection.execute("DELETE FROM owner_sessions WHERE expires <= ?", (now,))
+        with self.transaction() as connection:
+            connection.execute(sessions.delete().where(sessions.c.expires <= now))
             if previous is not None:
                 connection.execute(
-                    "DELETE FROM owner_sessions WHERE digest = ?", (digest(previous),)
+                    sessions.delete().where(
+                        sessions.c.digest == digest(previous),
+                        sessions.c.owner == str(self.owner_id),
+                    )
                 )
             connection.execute(
-                "INSERT INTO owner_sessions VALUES (?, ?, ?)",
-                (digest(token), str(self.owner_id), now + SESSION_SECONDS),
+                sessions.insert().values(
+                    digest=digest(token), owner=str(self.owner_id), expires=now + SESSION_SECONDS
+                )
             )
         return SessionGrant(token=token, expires_in=SESSION_SECONDS)
 
     def is_active(self, token: str) -> bool:
-        with closing(self.connect()) as connection:
+        with self.transaction() as connection:
             return (
-                connection.execute(
-                    "SELECT 1 FROM owner_sessions WHERE digest = ? AND owner = ? AND expires > ?",
-                    (digest(token), str(self.owner_id), int(time.time())),
-                ).fetchone()
+                connection.scalar(
+                    select(sessions.c.digest).where(
+                        sessions.c.digest == digest(token),
+                        sessions.c.owner == str(self.owner_id),
+                        sessions.c.expires > int(time.time()),
+                    )
+                )
                 is not None
             )
 
     def revoke(self, token: str) -> None:
-        with closing(self.connect()) as connection, connection:
-            connection.execute("DELETE FROM owner_sessions WHERE digest = ?", (digest(token),))
+        with self.transaction() as connection:
+            connection.execute(
+                sessions.delete().where(
+                    sessions.c.digest == digest(token), sessions.c.owner == str(self.owner_id)
+                )
+            )
 
     async def resolve_owner(self, request: Request) -> UUID | None:
         token = session_token(request)

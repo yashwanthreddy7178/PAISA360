@@ -58,6 +58,21 @@ The check runs Alembic, calls the FastAPI token exchange with a synthetic owner 
 
 The **E1 integration (TC-ENV-002)** Actions workflow supports manual runs with the database and contract suites, and runs the integration check for relevant pull requests. Each run retains its log. An optional self-hosted Linux runner with Docker can execute the same command. E1 uses disposable synthetic data on either runner.
 
+## Hosted owner sessions
+
+For E2 staging, set `APP_ENV=e2`, the staging `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `PAISA360_OWNER_ID`, and the TLS-verified runtime `DATABASE_URL`. Leave `PAISA360_SESSION_DB` unset. E3 uses the same storage mechanism with its own configuration. When switching an existing host from SQLite, sign in again to create a PostgreSQL session.
+
+Apply Alembic revision `0017_owner_sessions` using migration credentials. Keep `paisa360_auth` private. As the migration owner, provision the dedicated API database role once for each environment. Substitute the actual API runtime role for `paisa360_runtime` in the example below. Use a role distinct from the migration owner and the Supabase API roles.
+
+```sql
+GRANT USAGE ON SCHEMA paisa360_auth TO paisa360_runtime;
+GRANT SELECT, INSERT, DELETE ON paisa360_auth.owner_sessions TO paisa360_runtime;
+CREATE POLICY runtime_sessions ON paisa360_auth.owner_sessions
+    TO paisa360_runtime USING (true) WITH CHECK (true);
+```
+
+The owner must exist in the staging project's Supabase Auth user table. Sign-in, rotation and sign-out use the runtime connection and take effect on every instance. The database validation workflow exercises those routes against a disposable database with a restricted role and a synthetic provider response.
+
 ## Database migrations
 
 Paisa360 uses Supabase PostgreSQL and Supabase Auth. Ensure the target has Supabase Auth's `auth.users` table and the standard `anon`, `authenticated` and `service_role` roles. Set `MIGRATION_DATABASE_URL` privately for Alembic. For hosted Supabase, use the project's direct connection or its session pooler for IPv4-only hosts and verify TLS using the project's CA. Alembic holds a PostgreSQL advisory lock for the migration transaction and records the revision in the private `paisa360_migrations` schema. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
@@ -199,13 +214,13 @@ Supabase verifies the email and password and returns the account UUID. FastAPI c
 
 Local sign-in accepts `localhost`, `127.0.0.1`, or `[::1]` on the port serving Next.js. Set `PAISA360_WEB_ORIGIN` in the Next.js server environment to the exact public origin for deployments or when using a custom hostname. Set `PAISA360_API_ORIGIN` when FastAPI is reached at a different origin. Use HTTPS for deployed browser traffic and keep the internal authentication endpoint on a trusted network. Compose reads SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and PAISA360_OWNER_ID from the root .env for owner sign-in. It stores application sessions in the e0-sessions Docker volume. After changing owner settings, run `docker compose up -d --wait api`. With all three settings absent, the keyless smoke stack still starts.
 
-The API exchanges credentials with Supabase and uses its password rate limits. The application discards Supabase tokens and issues a 30-minute session in an HttpOnly cookie. The session store contains token hashes and supports one API host sharing a persistent SQLite file across its workers. Sign out in Settings to revoke that application session. Supabase-side account disablement needs separate application-session revocation because Paisa360 sessions are independent of the provider session. MFA enrollment and challenge are outside the current password-only flow.
+The API exchanges credentials with Supabase and uses its password rate limits. The application discards Supabase tokens and issues a 30-minute session in an HttpOnly cookie. E0 stores session hashes in a persistent SQLite file. E2 and E3 store session hashes in PostgreSQL so every API instance sees the same expiry and revocation state. Sign out in Settings to revoke that application session. Supabase-side account disablement needs separate application-session revocation because Paisa360 sessions are independent of the provider session. MFA enrollment and challenge are outside the current password-only flow.
 
 Run `python -m unittest discover -s tests -p test_owner_auth.py` for synthetic credential, owner, expiry, and revocation checks. For a configured environment, verify valid and invalid sign-in, direct access to `/overview` in a signed-out browser, rejection of a cross-origin sign-in POST, and loss of access after sign-out. Check the cookie flags over HTTPS.
 
 ### Financial database and export
 
-Set `DATABASE_URL` in the FastAPI process for financial records. The existing SQLite file still holds only application sessions. The PostgreSQL schema references Supabase Auth users, so use the database associated with the configured Auth project. Run Alembic during setup using a privileged `MIGRATION_DATABASE_URL` and keep that value out of the running web process. For native Windows, use Uvicorn's reload mode as above so psycopg can use a selector event loop.
+Set `DATABASE_URL` in the FastAPI process for financial records. In E0 the SQLite file holds only application sessions. The PostgreSQL schema references Supabase Auth users, so use the database associated with the configured Auth project. Run Alembic during setup using a privileged `MIGRATION_DATABASE_URL` and keep that value out of the running web process. For native Windows, use Uvicorn's reload mode as above so psycopg can use a selector event loop.
 
 ```powershell
 $env:PYTHONPATH = "apps/api/src"

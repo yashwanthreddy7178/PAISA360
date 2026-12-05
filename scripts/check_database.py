@@ -30,7 +30,7 @@ def run_database_checks(*commands: tuple[str, ...]) -> None:
 
 
 def main() -> None:
-    run_database_checks(("check_migrations.py", "--empty"))
+    run_database_checks(("check_migrations.py", "--empty"), ("check_hosted_sessions.py",))
     run_database_checks(
         ("check_migrations.py",),
         ("check_database_concurrency.py",),
