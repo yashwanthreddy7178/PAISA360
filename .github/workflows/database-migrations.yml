@@ -1,6 +1,7 @@
 name: Database validation (TC-DB-001 through TC-DB-003)
 
 on:
+  workflow_call:
   push:
     branches: [main]
   pull_request:

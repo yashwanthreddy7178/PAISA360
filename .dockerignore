@@ -9,3 +9,4 @@
 !packages/api-client/package.json
 !apps/api/requirements.lock.txt
 !infrastructure/docker/dev.Dockerfile
+!tests/e1/requirements.lock.txt

@@ -50,6 +50,14 @@ Open the web app at `http://127.0.0.1:3000/`. The API listens on `http://127.0.0
 
 Commands return a nonzero status on failure. For a failed startup, inspect `docker compose logs`, confirm ports 3000 and 8000 are free, and run `make stop` or its PowerShell equivalent before retrying.
 
+## E1 integration
+
+Run `python scripts/check_e1.py` from the repository root with Docker running. Each invocation creates a unique Compose project, a fresh PostgreSQL database, an isolated Redis broker and queue, and a synthetic Sandbox Item. E0 can stay running. E1 publishes no ports and needs no owner login, provider credentials or hosted services.
+
+The check runs Alembic, calls the FastAPI token exchange with a synthetic owner and provider, reads the committed initial-sync job, and sends its ID through Redis to a Celery worker. The worker uses the account import handler and receives the same job a second time. The check requires one imported account, a succeeded job and exactly one processing attempt. The Celery worker uses a separate Python environment because its dependency pins differ from the API. The runner removes its project containers, network and volumes on exit.
+
+The **E1 integration (TC-ENV-002)** Actions workflow supports manual runs with the database and contract suites, and runs the integration check for relevant pull requests. Each run retains its log. An optional self-hosted Linux runner with Docker can execute the same command. E1 uses disposable synthetic data on either runner.
+
 ## Database migrations
 
 Paisa360 uses Supabase PostgreSQL and Supabase Auth. Ensure the target has Supabase Auth's `auth.users` table and the standard `anon`, `authenticated` and `service_role` roles. Set `MIGRATION_DATABASE_URL` privately for Alembic. For hosted Supabase, use the project's direct connection or its session pooler for IPv4-only hosts and verify TLS using the project's CA. Alembic holds a PostgreSQL advisory lock for the migration transaction and records the revision in the private `paisa360_migrations` schema. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)

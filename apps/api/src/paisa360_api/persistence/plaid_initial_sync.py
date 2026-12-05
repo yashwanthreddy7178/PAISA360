@@ -91,7 +91,7 @@ class PlaidInitialSync:
         self._cipher = cipher
         self._sync_transactions = sync_transactions
 
-    async def run_next(self, now: datetime) -> bool:
+    async def run_next(self, now: datetime, *, job_id: UUID | None = None) -> bool:
         async with self._sessions.begin() as session:
             kinds = [PLAID_INITIAL_SYNC]
             if self._sync_transactions is not None:
@@ -107,6 +107,8 @@ class PlaidInitialSync:
                 .limit(1)
                 .with_for_update(skip_locked=True)
             )
+            if job_id is not None:
+                query = query.where(OutboxMessage.id == job_id)
             job = (await session.scalars(query)).one_or_none()
             if job is None:
                 return False
