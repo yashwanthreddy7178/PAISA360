@@ -26,7 +26,6 @@ services:
       context: .
       dockerfile: infrastructure/docker/dev.Dockerfile
       target: e1
-    user: "999:999"
     environment:
       APP_ENV: e1
       PLAID_ENV: sandbox
