@@ -92,6 +92,9 @@ async def database_lifespan(application: FastAPI) -> AsyncIterator[None]:
         application.state.plaid_exchange = None
         application.state.plaid_connections = None
         application.state.plaid_webhook = None
+        auth: OwnerAuth | None = application.state.owner_auth
+        if auth is not None:
+            auth.engine.dispose()
         await engine.dispose()
 
 
