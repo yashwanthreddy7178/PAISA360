@@ -1,0 +1,32 @@
+name: API image (PFA1-98)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main, release, 'release/**']
+    paths:
+      - 'apps/api/**'
+      - 'infrastructure/docker/api.Dockerfile'
+      - 'infrastructure/certs/**'
+      - '.dockerignore'
+      - 'scripts/check_api_image.py'
+      - '.github/workflows/api-image.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build the production image and verify it under hosted-platform conditions
+        shell: bash
+        run: python3 scripts/check_api_image.py 2>&1 | tee api-image.log
+      - name: Retain image evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: api-image-${{ github.run_id }}-${{ github.run_attempt }}
+          path: api-image.log

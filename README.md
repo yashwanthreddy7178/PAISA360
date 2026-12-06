@@ -15,7 +15,7 @@ Personal Finance Application
 
 ## Build and verify
 
-See the [local development guide](docs/local-development.md) for the Makefile targets, native Windows commands, and E0 Docker Compose setup.
+See the [local development guide](docs/local-development.md) for the Makefile targets, native Windows commands, and E0 Docker Compose setup. See [hosted environments](docs/hosted-environments.md) for E2 on Vercel, AWS Lambda and Supabase.
 
 Use Node.js **24.22.3**, npm **11.19.1**, and Python **3.14.10**. CI reads the runtime pins from `.nvmrc` and `.python-version`. On Windows with NVM, use `nvm install 24.22.3` and `nvm use 24.22.3`. From the repository root:
 
@@ -33,12 +33,16 @@ $apiPython = ".venv/Scripts/python.exe"
 
 On macOS or Linux, use `.venv/bin/python` in place of the Windows virtual environment executable. Start the web app with `npm run dev --workspace @paisa360/web`. After installing the API wheel, start it with the virtual environment's Python and `-m uvicorn paisa360_api.main:app`, then request `http://127.0.0.1:8000/health/live`.
 
-The [monorepo smoke workflow](.github/workflows/monorepo-smoke.yml) runs TC-ENV-005 on GitHub Actions. It builds both apps, checks their HTTP responses in E0, verifies container teardown, and checks secret ignore rules using synthetic paths.
+The [monorepo smoke workflow](.github/workflows/monorepo-smoke.yml) runs TC-ENV-005 on pull requests targeting `release` or `release/**`, such as `release/12.15`. It builds both apps, checks their HTTP responses in E0, verifies container teardown, and checks secret ignore rules using synthetic paths.
+
+The [API contract workflow](.github/workflows/api-contract.yml) and [secret scan workflow](.github/workflows/secret-scan.yml) run on pushes to `main` and on pull requests targeting those same release branches. EarlyBird scans tracked files in the checked-out snapshot and sets the minimum severity and confidence to high for both reporting and failure. Detected secret values are masked in logs. Push scans run after GitHub accepts the push and cover the snapshot at that event. Local setup requires no EarlyBird install or hook.
+
+For release-branch pull requests, the expected GitHub check names are `smoke`, `contract`, `migrations`, and `earlybird`. Configure required checks on the matching release branches to enforce them before merge. Select only checks triggered for the target branch. A passing historical run verifies execution; branch rules control enforcement.
 
 ## Dependency updates
 
 - For web dependencies, use `npm install --save-exact --workspace @paisa360/web <package>@<version>` and review the manifest and root lockfile together. Verify with `npm ci` and `npm audit`.
-- For Python, update direct runtime dependencies in `apps/api/pyproject.toml` and update the exact pins in `apps/api/requirements.lock.txt` and `tests/requirements-dev.lock.txt` as needed. Include any changed transitive dependencies. Keep platform markers and the setuptools pin aligned with the build configuration. Check in a fresh virtual environment. With pipx installed, run `pipx run --spec pip-audit==2.10.1 pip-audit --no-deps --disable-pip -r apps/api/requirements.lock.txt -r tests/requirements-dev.lock.txt`.
+- For Python, update direct runtime dependencies in `apps/api/pyproject.toml` and update the exact pins and SHA-256 hashes in `apps/api/requirements.lock.txt` and `tests/requirements-dev.lock.txt` as needed. Include any changed transitive dependencies and hashes for distributions used on supported platforms. Keep platform markers and the setuptools pin aligned with the build configuration. In a fresh virtual environment, verify with `python -m pip install --require-hashes --only-binary :all: --no-binary plaid-python --no-deps -r apps/api/requirements.lock.txt -r tests/requirements-dev.lock.txt` and `python -m pip check`. With pipx installed, run `pipx run --spec pip-audit==2.10.1 pip-audit --no-deps --disable-pip -r apps/api/requirements.lock.txt -r tests/requirements-dev.lock.txt`.
 - Update runtime pins, matching manifest constraints, and this README together. Record why a dependency is needed, review its license and advisory results, and get owner approval before adding paid packages or services.
 
 ## Engineering checks
@@ -63,5 +67,8 @@ On macOS or Linux, activate with `source .venv/bin/activate` and use `npm`. Keep
 
 - [Project glossary](docs/glossary.md)
 - [Product requirements](docs/requirements.md)
+- [Debt forecast assumptions](docs/debt-forecasts.md)
+- [FX valuation and file imports](docs/fx-and-imports.md)
 - [Architecture review](docs/architecture/architecture-review.md)
+- [PostgreSQL schema design](docs/architecture/postgresql-schema.md)
 - [Shared API contract](packages/contracts/README.md)

@@ -33,7 +33,7 @@ P0 gates apply as soon as their surfaces exist. Production gates require E2 evid
 | REQ-NFR-003 | P0 | Target WCAG 2.2 AA for in-scope journeys. Record automated scan results with zero unresolved AA violations and manually verify keyboard operation, focus order, and accessible names on those journeys. |
 | REQ-NFR-004 | P0 | Run synthetic fixtures in E0–E2. Secret scanning and log-redaction tests must report zero raw secrets. Verify provider token redaction with a synthetic token. |
 | REQ-NFR-005 | P0 | Validate the versioned OpenAPI contract and generated client with valid and invalid synthetic fixtures. Breaking schema drift must fail CI. Track as TC-BE-006. |
-| REQ-NFR-006 | Production gate | Record the validated E2 artifact digest and verify an exact match on promotion to E3. Require recorded owner approval before production deployment. |
+| REQ-NFR-006 | Production gate | Promote the validated Heroku backend image by identical digest. For Vercel, record the approved Git SHA and both deployment IDs, verify the staged production build from that SHA, and assign the production domain only after approval. Require recorded owner approval before production deployment. |
 | REQ-NFR-007 | Production gate | Restore a backup to an isolated environment and verify account counts and ledger reconciliation totals against the synthetic backup manifest. Record restore duration and backup age against owner-approved recovery targets. |
 | REQ-NFR-008 | E2 gate | Critical tests pass, regressions have CI evidence, and security findings have a recorded review. Proposed QA coverage targets are 95% branch for financial modules, 85% line for backend, and 80% line for frontend business logic. |
 

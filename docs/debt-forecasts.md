@@ -1,0 +1,12 @@
+# Debt forecast assumptions
+
+The Debts screen compares avalanche and snowball over 24–96 calendar months, beginning in the earliest due month among debts with a positive balance. The forecast uses the lender-reported balance and its observation date. The projection leaves that balance intact and does not save the entered scenario.
+
+- Amounts and annual rates use decimal strings. An APR of 12% is represented as `0.12`. An effective rate applies from its date. A 0% rate must be supplied explicitly.
+- Daily simple interest uses actual days divided by 365. The monthly method applies APR divided by 12, weighted by days if the rate changes within the installment period. The interval includes its start and excludes the due date. Interest rounds once per installment to two places, half up by default.
+- Due dates retain the first due date's day of month where possible, using the last day for shorter months. Fixed installments use the entered EMI as the contractual payment. Payments cover fees, interest, then principal. Unpaid fees and interest are capitalized in the estimate. The standalone amortization schedule can derive an installment for a zero-rate loan with a known term and adjust final-payment rounding.
+- The scenario budget is monthly USD income less non-debt expenses, plus the signed payment adjustment, floored at zero. INR amounts use the entered INR-per-USD rate for USD budgeting and snowball rankings. Payments and balances remain in the debt's own currency. The FX rate stays constant throughout each projection. The APR adjustment adds the same number of percentage points to every entered APR.
+- Each month reserves all required minimums before allocating extra funds. Avalanche ranks by APR on the due date. Snowball ranks by the USD equivalent of the remaining amount after minimums. Ties follow input order. Unused amounts after a payoff can go to other debts in the same month, and subsequent months retain the same overall budget.
+- Missing assumptions, insufficient minimums, and negative amortization stop the forecast and explain the issue. A remaining balance at the horizon has no forecast payoff date. Interest savings are shown when both strategies reach payoff, using the same FX assumption for both.
+
+Lender statements may use different accrual, capitalization, or rounding rules. The standalone schedule can report the difference between its estimate and a lender statement for the same date.

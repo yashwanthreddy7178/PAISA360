@@ -15,6 +15,22 @@ All six decisions are **Proposed**. Owner review is pending for each decision. F
 | ADR-005 | Persist background work in a PostgreSQL transactional outbox so the state change and job intent commit together. | Publishing directly to Redis can lose work between database commit and broker publication. Polling and processing directly from PostgreSQL is a simpler alternative if broker operations become unnecessary. | Introduce Redis/Celery with background sync. Design for at-least-once delivery and idempotent processing. Verify a replay creates zero duplicate postings and advances the cursor only after the matching changes commit. |
 | ADR-006 | Promote immutable artifacts so E3 runs the same release content validated in E2. | Rebuilding separately per environment allows build-time variation and weakens evidence that the validated artifact is the deployed one. | Keep environment settings and secrets external to the artifact. Compare E2 and E3 digests and record owner approval before E3 deployment. Review how browser-visible Next.js configuration stays compatible with a single build. |
 
+## Accounts and ledger module boundaries
+
+Accounts and ledger each have four packages under `apps/api/src/paisa360_api/modules`. Domain contains standard-library financial types. Application owns use cases and ports and depends on domain. Infrastructure implements application ports for persistence or external services. Presentation exposes use cases through HTTP. Both outer layers can use their own domain and application packages. Wire adapters to use cases in the API composition root.
+
+`AccountRepository` scopes account lookup to the authenticated owner. `JournalRepository` scopes journal lookup the same way and stages new entries and postings in the caller's transaction. The ledger owns its journal and posting types. A posting refers to an account by ID, so ledger does not import the accounts module. Posting rules and database transaction enforcement belong to the subsequent ledger and persistence work.
+
+The installed-wheel architecture tests check imports inside each layer, including relative imports. They reject framework and provider imports in domain and application, dependencies from inner layers to outer layers, and direct imports between feature modules. Run `python -m unittest discover -s tests -v` with the wheel installed. The [monorepo smoke workflow](../../.github/workflows/monorepo-smoke.yml) uploads those results and the TC-BE-006 contract check as `api-foundation-<sha>`. [PFA1-33](https://yashwanth91007178.atlassian.net/browse/PFA1-33)
+
+## Dependency injection and transactions
+
+Pass `ApiDependencies` to `create_app` to supply a bank provider and a unit-of-work factory. The factory enters one database transaction per handler that needs a repository, binds both repositories to it, and releases its resources on exit. Declare repositories with `Depends(get_account_repository)` and `Depends(get_journal_repository)`. Both share the same function-scoped unit of work. The dependency commits before FastAPI sends the response and rolls back if the handler or commit raises. Raise errors from a handler to trigger rollback. Keep repository writes staged until the unit of work commits.
+
+`Depends(get_bank_provider)` exposes the configured read-only provider port without opening a database transaction. Pass an adapter to the app factory or use FastAPI's `dependency_overrides` in tests. Dependencies return HTTP 503 when their adapters are unconfigured. The PostgreSQL and Plaid implementations can plug into these contracts as they are introduced.
+
+TC-BE-005 tests atomic writes with an in-memory SQLite transaction and synthetic records, including a rollback when the handler raises and when a deferred constraint rejects the commit. The [monorepo smoke workflow](../../.github/workflows/monorepo-smoke.yml) uploads the installed-wheel results as `api-foundation-<sha>`. [PFA1-34](https://yashwanth91007178.atlassian.net/browse/PFA1-34)
+
 ## C4 system context
 
 ```mermaid

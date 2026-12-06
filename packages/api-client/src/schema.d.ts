@@ -4,6 +4,336 @@
  */
 
 export interface paths {
+    "/api/v1/fx-rates/manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Manual Rate */
+        post: operations["recordManualFxRate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statement-imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Statement */
+        post: operations["previewStatementImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statement-imports/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Statement */
+        post: operations["confirmStatementImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/loan-schedule-imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Schedule */
+        post: operations["previewLoanScheduleImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/loan-schedule-imports/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Schedule */
+        post: operations["confirmLoanScheduleImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manual-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Manual Accounts */
+        get: operations["listManualAccounts"];
+        put?: never;
+        /** Create Manual Account */
+        post: operations["createManualAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manual-accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Manual Account */
+        get: operations["getManualAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Manual Account */
+        patch: operations["updateManualAccount"];
+        trace?: never;
+    };
+    "/api/v1/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Categories */
+        get: operations["listCategories"];
+        put?: never;
+        /** Create Category */
+        post: operations["createCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/category-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Merchant Rule */
+        post: operations["createMerchantRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Transactions */
+        get: operations["listTransactions"];
+        put?: never;
+        /** Record Manual Transaction */
+        post: operations["recordManualTransaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transactions/{transaction_id}/category": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Override Category */
+        put: operations["overrideCategory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transactions/{transaction_id}/splits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Splits */
+        get: operations["listTransactionSplits"];
+        /** Replace Splits */
+        put: operations["replaceTransactionSplits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Payroll */
+        get: operations["listPayroll"];
+        put?: never;
+        /** Create Payroll */
+        post: operations["createPayroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payroll/{payroll_id}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Receive Payroll */
+        put: operations["receivePayroll"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Monthly Budgets */
+        get: operations["listMonthlyBudgets"];
+        /** Set Budget Target */
+        put: operations["setBudgetTarget"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recurring-expenses/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Suggestions */
+        get: operations["listRecurringSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recurring-expenses/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Review Suggestion */
+        put: operations["reviewRecurringSuggestion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/financial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Financial Report */
+        get: operations["getFinancialReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard */
+        get: operations["getDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/live": {
         parameters: {
             query?: never;
@@ -21,10 +351,1010 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check whether the API is ready to serve traffic */
+        get: operations["getReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check whether the versioned API is live */
+        get: operations["getV1Liveness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plaid/exchange-public-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exchange a Plaid Sandbox public token and queue initial sync */
+        post: operations["exchangePlaidPublicToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plaid/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the enabled Plaid product capabilities */
+        get: operations["getPlaidCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plaid/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPlaidConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plaid/connections/{connection_id}/repair-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: components["parameters"]["PlaidConnectionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createPlaidRepairToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plaid/connections/{connection_id}/repair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: components["parameters"]["PlaidConnectionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["completePlaidRepair"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plaid/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: components["parameters"]["PlaidConnectionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["disconnectPlaidConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plaid/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify a Plaid webhook and queue transaction sync */
+        post: operations["receivePlaidWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plaid/link-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a Plaid Sandbox Link token for the authenticated owner */
+        post: operations["createPlaidLinkToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/debts/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Debt Scenario */
+        post: operations["forecastDebtScenario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/holdings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Holdings */
+        get: operations["listHoldings"];
+        put?: never;
+        /** Create Holding */
+        post: operations["createHolding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/holdings/{holding_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Holding */
+        put: operations["updateHolding"];
+        post?: never;
+        /** Delete Holding */
+        delete: operations["deleteHolding"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolio/allocation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Portfolio Allocation */
+        get: operations["getPortfolioAllocation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolio/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Activity */
+        post: operations["recordInvestmentActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolio/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Returns */
+        get: operations["getPortfolioReturns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Goals */
+        get: operations["listFinancialGoals"];
+        put?: never;
+        /** Create Goal */
+        post: operations["createFinancialGoal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/goals/{goal_id}/contributions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Contribute */
+        post: operations["recordGoalContribution"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Bills */
+        get: operations["listBillReminders"];
+        put?: never;
+        /** Create Bill */
+        post: operations["createBillReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bills/{bill_id}/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Reminders */
+        put: operations["updateBillReminderPreference"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bills/{bill_id}/occurrences/{due_on}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Record Paid */
+        put: operations["recordBillPaid"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ManualRate */
+        ManualRate: {
+            base_currency: components["schemas"]["Currency"];
+            quote_currency: components["schemas"]["Currency"];
+            /** Rate */
+            rate: string;
+            /**
+             * Effective At
+             * Format: date-time
+             */
+            effective_at: string;
+        };
+        /** RateResult */
+        RateResult: {
+            rate: components["schemas"]["Rate"] | null;
+            /** Stale */
+            stale: boolean;
+        };
+        /** Rate */
+        Rate: {
+            base_currency: components["schemas"]["Currency"];
+            quote_currency: components["schemas"]["Currency"];
+            /** Rate */
+            rate: string;
+            /** Source */
+            source: string;
+            /**
+             * Effective At
+             * Format: date-time
+             */
+            effective_at: string;
+        };
+        /** StatementInput */
+        StatementInput: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Filename */
+            filename: string;
+            /** Csv Text */
+            csv_text: string;
+        };
+        /** Preview */
+        Preview: {
+            /** Fingerprint */
+            fingerprint: string;
+            /** Rows */
+            rows: components["schemas"]["StatementRow"][];
+            /** Errors */
+            errors: components["schemas"]["RowError"][];
+            /**
+             * Duplicate
+             * @default false
+             */
+            duplicate: boolean;
+        };
+        /** StatementRow */
+        StatementRow: {
+            /** Line */
+            line: number;
+            currency: components["schemas"]["Currency"];
+            transaction: components["schemas"]["ManualTransaction"];
+        };
+        /** RowError */
+        RowError: {
+            /** Line */
+            line: number;
+            /** Message */
+            message: string;
+        };
+        /** ConfirmStatement */
+        ConfirmStatement: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Filename */
+            filename: string;
+            /** Csv Text */
+            csv_text: string;
+            /** Fingerprint */
+            fingerprint: string;
+        };
+        /** ScheduleInput */
+        ScheduleInput: {
+            /**
+             * Debt Id
+             * Format: uuid
+             */
+            debt_id: string;
+            /** Filename */
+            filename: string;
+            /** Csv Text */
+            csv_text?: string | null;
+            /** Pdf Base64 */
+            pdf_base64?: string | null;
+        };
+        /** SchedulePreview */
+        SchedulePreview: {
+            /** Fingerprint */
+            fingerprint: string;
+            /** Rows */
+            rows: components["schemas"]["ScheduleRow"][];
+            /** Errors */
+            errors: components["schemas"]["RowError"][];
+            /**
+             * Duplicate
+             * @default false
+             */
+            duplicate: boolean;
+            /** Fields To Review */
+            fields_to_review?: string[];
+        };
+        /** ScheduleRow */
+        ScheduleRow: {
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            currency: components["schemas"]["Currency"];
+            /** Emi */
+            emi: string;
+            /** Principal */
+            principal: string;
+            /** Interest */
+            interest: string;
+        };
+        /** ConfirmSchedule */
+        ConfirmSchedule: {
+            /**
+             * Debt Id
+             * Format: uuid
+             */
+            debt_id: string;
+            /** Filename */
+            filename: string;
+            /** Csv Text */
+            csv_text?: string | null;
+            /** Pdf Base64 */
+            pdf_base64?: string | null;
+            /** Fingerprint */
+            fingerprint: string;
+            /**
+             * Pdf Values Reviewed
+             * @default false
+             */
+            pdf_values_reviewed: boolean;
+        };
+        /** Dashboard */
+        Dashboard: {
+            report: components["schemas"]["Report"];
+            /** Upcoming Bills */
+            upcoming_bills: components["schemas"]["Suggestion"][];
+        };
+        /** Suggestion */
+        Suggestion: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Merchant */
+            merchant: string;
+            currency: components["schemas"]["Currency"];
+            /** Amount */
+            amount: string;
+            /**
+             * Next On
+             * Format: date
+             */
+            next_on: string;
+        };
+        /** @enum {string} */
+        Currency: "USD" | "INR";
+        /** Report */
+        Report: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End Exclusive
+             * Format: date
+             */
+            end_exclusive: string;
+            currency: components["schemas"]["Currency"];
+            /** Income */
+            income: string | null;
+            /** Expenses */
+            expenses: string | null;
+            /** Expected Payroll */
+            expected_payroll: {
+                [key: string]: string;
+            };
+            /** Categories */
+            categories: components["schemas"]["ActivityTotal"][];
+            opening_net_worth: components["schemas"]["NetWorth"];
+            closing_net_worth: components["schemas"]["NetWorth"];
+        };
+        /** NetWorth */
+        NetWorth: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            currency: components["schemas"]["Currency"];
+            /** Assets */
+            assets: string | null;
+            /** Liabilities */
+            liabilities: string | null;
+            /** Net Worth */
+            net_worth: string | null;
+            /** Complete */
+            complete: boolean;
+            /** Accounts */
+            accounts: components["schemas"]["BalanceLine"][];
+        };
+        /** BalanceLine */
+        BalanceLine: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Name */
+            name: string;
+            currency: components["schemas"]["Currency"];
+            /** Kind */
+            kind: string | null;
+            /** Amount */
+            amount: string | null;
+            /** Source */
+            source: string;
+            /** Effective At */
+            effective_at: string | null;
+            /** Observed At */
+            observed_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "fresh" | "stale" | "missing";
+            /** Valued Amount */
+            valued_amount: string | null;
+            fx: components["schemas"]["Quote"] | null;
+        };
+        /** Quote */
+        Quote: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            base_currency: components["schemas"]["Currency"];
+            quote_currency: components["schemas"]["Currency"];
+            /** Rate */
+            rate: string;
+            /** Source */
+            source: string;
+            /**
+             * Effective At
+             * Format: date-time
+             */
+            effective_at: string;
+        };
+        /** ActivityTotal */
+        ActivityTotal: {
+            /** Category Id */
+            category_id: string | null;
+            /** Category */
+            category: string | null;
+            /** Kind */
+            kind: string;
+            currency: components["schemas"]["Currency"];
+            /** Amount */
+            amount: string;
+            /** Valued Amount */
+            valued_amount: string | null;
+            /** Sources */
+            sources: string[];
+            /** Quotes */
+            quotes: components["schemas"]["Quote"][];
+        };
+        /** Decision */
+        Decision: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Merchant */
+            merchant: string;
+            /** Dismissed */
+            dismissed: boolean;
+        };
+        /** BudgetActual */
+        BudgetActual: {
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /** Category */
+            category: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Planned */
+            planned: string;
+            /** Actual */
+            actual: string;
+            /** Carried */
+            carried: string;
+            /** Variance */
+            variance: string;
+            /** Rollover */
+            rollover: boolean;
+        };
+        /** BudgetTarget */
+        BudgetTarget: {
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            currency: components["schemas"]["Currency"];
+            /** Planned */
+            planned: string;
+            /**
+             * Rollover
+             * @default false
+             */
+            rollover: boolean;
+        };
+        /** PayrollView */
+        PayrollView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /**
+             * Expected On
+             * Format: date
+             */
+            expected_on: string;
+            /** Received On */
+            received_on: string | null;
+            /** Gross */
+            gross: string;
+            /** Deductions */
+            deductions: components["schemas"]["Deduction"][];
+            /** Net */
+            net: string;
+            currency: components["schemas"]["Currency"];
+        };
+        /** Deduction */
+        Deduction: {
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: string;
+        };
+        /** Receipt */
+        Receipt: {
+            /**
+             * Received On
+             * Format: date
+             */
+            received_on: string;
+        };
+        /** PayrollCreate */
+        PayrollCreate: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /**
+             * Expected On
+             * Format: date
+             */
+            expected_on: string;
+            /** Gross */
+            gross: string;
+            /** Deductions */
+            deductions: components["schemas"]["Deduction"][];
+            /** Net */
+            net: string;
+        };
+        /** Allocations */
+        Allocations: {
+            /** Allocations */
+            allocations: components["schemas"]["Allocation"][];
+        };
+        /** Allocation */
+        Allocation: {
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /** Amount */
+            amount: string;
+        };
+        /** TransactionView */
+        TransactionView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "income" | "expense" | "transfer";
+            /** Amount */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /** Merchant */
+            merchant: string | null;
+            /** Category Id */
+            category_id: string | null;
+            /** Category Overridden */
+            category_overridden: boolean;
+            /** Observation Id */
+            observation_id: string | null;
+        };
+        /** CategoryOverride */
+        CategoryOverride: {
+            /** Category Id */
+            category_id: string | null;
+        };
+        /** ManualTransaction */
+        ManualTransaction: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "income" | "expense";
+            /** Amount */
+            amount: string;
+            /** Merchant */
+            merchant: string;
+            /** Category Id */
+            category_id?: string | null;
+        };
+        /** MerchantRule */
+        MerchantRule: {
+            /** Merchant */
+            merchant: string;
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /**
+             * Priority
+             * @default 0
+             */
+            priority: number;
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+        };
+        /** CategoryView */
+        CategoryView: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "income" | "expense";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** CategoryCreate */
+        CategoryCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "income" | "expense";
+        };
+        /** ManualAccount */
+        ManualAccount: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "asset" | "liability";
+            /** Opening Balance */
+            opening_balance: string;
+            /** Balance */
+            balance: string;
+            /**
+             * Opened On
+             * Format: date
+             */
+            opened_on: string;
+            /** Archived On */
+            archived_on: string | null;
+            /**
+             * Source
+             * @default manual
+             * @constant
+             */
+            source: "manual";
+        };
+        /** ManualAccountUpdate */
+        ManualAccountUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Archived */
+            archived?: boolean | null;
+        };
+        /** ManualAccountCreate */
+        ManualAccountCreate: {
+            /** Name */
+            name: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "asset" | "liability";
+            /** Opening Balance */
+            opening_balance: string;
+            /**
+             * Opened On
+             * Format: date
+             */
+            opened_on: string;
+        };
+        PlaidCapabilities: {
+            transactions: boolean;
+            liabilities: boolean;
+            investments: boolean;
+        };
+        PlaidConnectionSummary: {
+            /** Format: uuid */
+            connection_id: string;
+            institution: string;
+            /** @enum {string} */
+            status: "connected" | "repair_required" | "disconnected";
+            /** Format: date-time */
+            consent_expires_at: string | null;
+        };
+        PlaidExchangeRequest: {
+            /** Format: password */
+            public_token: string;
+        };
+        PlaidExchangeResult: {
+            /** Format: uuid */
+            connection_id: string;
+        };
+        PlaidLinkToken: {
+            link_token: string;
+            /** Format: date-time */
+            expiration: string;
+        };
         /**
          * @description Base-10 decimal string without exponent or grouping separators.
          * @example 120.50
@@ -48,6 +1378,495 @@ export interface components {
             code: string;
             correlationId: string;
         };
+        /** ScenarioInput */
+        ScenarioInput: {
+            /** Debts */
+            debts: components["schemas"]["DebtInput"][];
+            /** Months */
+            months: number;
+            /** Monthly Income */
+            monthly_income: string;
+            /** Monthly Non Debt Expenses */
+            monthly_non_debt_expenses: string;
+            /**
+             * Monthly Payment Adjustment
+             * @default 0
+             */
+            monthly_payment_adjustment: string;
+            /**
+             * Annual Rate Adjustment
+             * @default 0
+             */
+            annual_rate_adjustment: string;
+            /** Inr Per Usd */
+            inr_per_usd?: string | null;
+        };
+        /** DebtInput */
+        DebtInput: {
+            /** Name */
+            name: string;
+            currency: components["schemas"]["Currency"];
+            /** Original Principal */
+            original_principal: string;
+            /** Lender Balance */
+            lender_balance: string;
+            /**
+             * Balance As Of
+             * Format: date
+             */
+            balance_as_of: string;
+            /**
+             * First Due On
+             * Format: date
+             */
+            first_due_on: string;
+            accrual_basis: components["schemas"]["AccrualBasis"];
+            /** Rates */
+            rates?: components["schemas"]["RateInput"][];
+            /** Minimum Payment */
+            minimum_payment?: string | null;
+            /** Emi */
+            emi?: string | null;
+            /**
+             * Installment Fee
+             * @default 0
+             */
+            installment_fee: string;
+        };
+        /**
+         * AccrualBasis
+         * @enum {string}
+         */
+        AccrualBasis: "daily_simple" | "monthly";
+        /** RateInput */
+        RateInput: {
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /** Annual Rate */
+            annual_rate: string;
+        };
+        /** ScenarioResult */
+        ScenarioResult: {
+            assumptions: components["schemas"]["ScenarioInput"];
+            /** Monthly Budget */
+            monthly_budget: string;
+            avalanche: components["schemas"]["Forecast"];
+            snowball: components["schemas"]["Forecast"];
+            /** Avalanche Interest Savings Usd */
+            avalanche_interest_savings_usd: string | null;
+        };
+        /** Forecast */
+        Forecast: {
+            projection: components["schemas"]["StrategyProjection"];
+            /** Totals */
+            totals: components["schemas"]["Totals"][];
+        };
+        /** StrategyProjection */
+        StrategyProjection: {
+            /** Installments */
+            installments: components["schemas"]["DebtInstallment"][];
+            /** Warnings */
+            warnings: string[];
+            /** Payoff On */
+            payoff_on: string | null;
+        };
+        /** DebtInstallment */
+        DebtInstallment: {
+            /** Debt Index */
+            debt_index: number;
+            installment: components["schemas"]["Installment"];
+        };
+        /** Installment */
+        Installment: {
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Payment */
+            payment: string;
+            /** Interest Paid */
+            interest_paid: string;
+            /** Fees Paid */
+            fees_paid: string;
+            /** Principal Paid */
+            principal_paid: string;
+            /** Remaining Balance */
+            remaining_balance: string;
+            /** Unpaid Interest */
+            unpaid_interest: string;
+        };
+        /** Totals */
+        Totals: {
+            currency: components["schemas"]["Currency"];
+            /** Payment */
+            payment: string;
+            /** Interest */
+            interest: string;
+            /** Fees */
+            fees: string;
+            /** Principal */
+            principal: string;
+        };
+        /** HoldingInput */
+        HoldingInput: {
+            /** Instrument Key */
+            instrument_key: string;
+            /** Quantity */
+            quantity: number | string;
+            /** Acquisition Cost */
+            acquisition_cost: number | string;
+            currency: components["schemas"]["Currency"];
+            /** Asset Class */
+            asset_class: string;
+            /** Country */
+            country: string;
+            /** Unit Price */
+            unit_price?: number | string | null;
+            /** Price As Of */
+            price_as_of?: string | null;
+        };
+        /** HoldingView */
+        HoldingView: {
+            /** Instrument Key */
+            instrument_key: string;
+            /** Quantity */
+            quantity: string;
+            /** Acquisition Cost */
+            acquisition_cost: string;
+            currency: components["schemas"]["Currency"];
+            /** Asset Class */
+            asset_class: string;
+            /** Country */
+            country: string;
+            /** Unit Price */
+            unit_price?: string | null;
+            /** Price As Of */
+            price_as_of?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Price Source */
+            readonly price_source: "manual" | null;
+            /** Market Value */
+            readonly market_value: string | null;
+        };
+        /** PortfolioAllocation */
+        PortfolioAllocation: {
+            currency: components["schemas"]["Currency"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "complete" | "incomplete" | "empty" | "zero_value";
+            /** Missing Prices */
+            missing_prices: string[];
+            /** Missing Fx */
+            missing_fx: string[];
+            /** Sources */
+            sources: components["schemas"]["ValuationSource"][];
+            /** By Asset Class */
+            by_asset_class: components["schemas"]["AllocationGroup"][];
+            /** By Country */
+            by_country: components["schemas"]["AllocationGroup"][];
+            /** By Currency */
+            by_currency: components["schemas"]["AllocationGroup"][];
+        };
+        /** ValuationSource */
+        ValuationSource: {
+            /**
+             * Holding Id
+             * Format: uuid
+             */
+            holding_id: string;
+            /**
+             * Price Source
+             * @constant
+             */
+            price_source: "manual";
+            /**
+             * Price As Of
+             * Format: date-time
+             */
+            price_as_of: string;
+            /** Fx Source */
+            fx_source?: string | null;
+            /** Fx As Of */
+            fx_as_of?: string | null;
+        };
+        /** AllocationGroup */
+        AllocationGroup: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: string;
+            /** Percentage */
+            percentage: string;
+        };
+        /** ActivityInput */
+        ActivityInput: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sale" | "dividend" | "contribution";
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+            currency: components["schemas"]["Currency"];
+            /** Amount */
+            amount: string;
+            /** Disposed Cost */
+            disposed_cost?: string | null;
+        };
+        /** ActivityView */
+        ActivityView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sale" | "dividend" | "contribution";
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+            currency: components["schemas"]["Currency"];
+            /** Amount */
+            amount: string;
+            /** Disposed Cost */
+            disposed_cost: string | null;
+        };
+        /** PositionValuation */
+        PositionValuation: {
+            /**
+             * Holding Id
+             * Format: uuid
+             */
+            holding_id: string;
+            /** Instrument Key */
+            instrument_key: string;
+            /** Price As Of */
+            price_as_of: string | null;
+            /**
+             * Price Status
+             * @enum {string}
+             */
+            price_status: "current" | "stale" | "missing";
+            /** Market Value */
+            market_value: string | null;
+            /** Cost Basis */
+            cost_basis: string | null;
+            /** Unrealized Gain */
+            unrealized_gain: string | null;
+        };
+        /** ReturnsView */
+        ReturnsView: {
+            currency: components["schemas"]["Currency"];
+            /** Positions */
+            positions: components["schemas"]["PositionValuation"][];
+            /** Activity */
+            activity: components["schemas"]["ActivityView"][];
+            /** Cost Basis */
+            cost_basis: string | null;
+            /** Market Value */
+            market_value: string | null;
+            /** Unrealized Gain */
+            unrealized_gain: string | null;
+            /** Realized Gain */
+            realized_gain: string | null;
+            /** Dividends */
+            dividends: string | null;
+            /** Contributions */
+            contributions: string | null;
+            /** Simple Gain */
+            simple_gain: string | null;
+            /** Simple Return Percent */
+            simple_return_percent: string | null;
+            /** Time Weighted Return Percent */
+            time_weighted_return_percent?: null;
+            /** Missing Activity Fx */
+            missing_activity_fx: string[];
+        };
+        /** GoalInput */
+        GoalInput: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "custom" | "emergency_fund" | "debt_free";
+            currency: components["schemas"]["Currency"];
+            /** Target Amount */
+            target_amount: string;
+            /**
+             * Target On
+             * Format: date
+             */
+            target_on: string;
+            /** Monthly Assumption */
+            monthly_assumption?: string | null;
+        };
+        /** GoalView */
+        GoalView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "custom" | "emergency_fund" | "debt_free";
+            currency: components["schemas"]["Currency"];
+            /** Target On */
+            target_on: string | null;
+            /** Target Amount */
+            target_amount: string;
+            /** Monthly Assumption */
+            monthly_assumption: string | null;
+            /** Contributions */
+            contributions: components["schemas"]["GoalContributionView"][];
+            /** Contributed */
+            contributed: string;
+            /** Progress Percent */
+            progress_percent: string;
+            /** Completed On */
+            completed_on: string | null;
+            /** Projected On */
+            projected_on: string | null;
+        };
+        /** ContributionInput */
+        ContributionInput: {
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+            /** Amount */
+            amount: string;
+        };
+        /** GoalContributionView */
+        GoalContributionView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+            /** Amount */
+            amount: string;
+        };
+        /** BillInput */
+        BillInput: {
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * First Due On
+             * Format: date
+             */
+            first_due_on: string;
+            /**
+             * Recurrence
+             * @enum {string}
+             */
+            recurrence: "once" | "weekly" | "monthly";
+            /** Time Zone */
+            time_zone: string;
+            /** Reminder Days */
+            reminder_days: number;
+            /** Reminders Enabled */
+            reminders_enabled: boolean;
+        };
+        /** BillView */
+        BillView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * First Due On
+             * Format: date
+             */
+            first_due_on: string;
+            /**
+             * Recurrence
+             * @enum {string}
+             */
+            recurrence: "once" | "weekly" | "monthly";
+            /** Time Zone */
+            time_zone: string;
+            /** Reminder Days */
+            reminder_days: number;
+            /** Reminders Enabled */
+            reminders_enabled: boolean;
+        };
+        /** BillOccurrence */
+        BillOccurrence: {
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "upcoming" | "due" | "overdue" | "paid";
+            /** Reminder On */
+            reminder_on: string | null;
+            /** Reminder Active */
+            reminder_active: boolean;
+        };
+        /** BillDashboard */
+        BillDashboard: {
+            /** Schedules */
+            schedules: components["schemas"]["BillView"][];
+            /** Occurrences */
+            occurrences: components["schemas"]["BillOccurrence"][];
+            /** Upcoming By Currency */
+            upcoming_by_currency: {
+                [key: string]: string;
+            };
+            /** Overdue By Currency */
+            overdue_by_currency: {
+                [key: string]: string;
+            };
+        };
     };
     responses: {
         /** @description The request could not be completed. */
@@ -60,13 +1879,756 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        PlaidConnectionId: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    recordManualFxRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualRate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateResult"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    previewStatementImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    confirmStatementImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmStatement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    previewLoanScheduleImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulePreview"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    confirmLoanScheduleImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmSchedule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listManualAccounts: {
+        parameters: {
+            query?: {
+                limit?: number;
+                after?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManualAccount"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    createManualAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualAccountCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManualAccount"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getManualAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManualAccount"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    updateManualAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualAccountUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManualAccount"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryView"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    createCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    createMerchantRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MerchantRule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listTransactions: {
+        parameters: {
+            query?: {
+                limit?: number;
+                after?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionView"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    recordManualTransaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualTransaction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    overrideCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryOverride"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listTransactionSplits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Allocations"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    replaceTransactionSplits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Allocations"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Allocations"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listPayroll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollView"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    createPayroll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayrollCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    receivePayroll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payroll_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Receipt"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listMonthlyBudgets: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetActual"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    setBudgetTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetTarget"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetTarget"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listRecurringSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suggestion"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    reviewRecurringSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Decision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suggestion"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getFinancialReport: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+                currency?: "USD" | "INR";
+                format?: "json" | "csv";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getDashboard: {
+        parameters: {
+            query?: {
+                currency?: "USD" | "INR";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     getLiveness: {
         parameters: {
             query?: never;
@@ -88,6 +2650,622 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    getReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The required database is available. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        status: "ready";
+                    };
+                };
+            };
+            503: components["responses"]["Problem"];
+        };
+    };
+    getV1Liveness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: paths["/health/live"]["get"]["responses"]["200"];
+        };
+    };
+    exchangePlaidPublicToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaidExchangeRequest"];
+            };
+        };
+        responses: {
+            /** @description The owner-scoped connection ID. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaidExchangeResult"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getPlaidCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Product availability for the current environment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaidCapabilities"];
+                };
+            };
+            401: components["responses"]["Problem"];
+        };
+    };
+    listPlaidConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Plaid connection and consent summaries for the owner. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaidConnectionSummary"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    createPlaidRepairToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: components["parameters"]["PlaidConnectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: paths["/api/v1/plaid/link-token"]["post"]["responses"]["200"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    completePlaidRepair: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: components["parameters"]["PlaidConnectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Repair was confirmed by Plaid. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    disconnectPlaidConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: components["parameters"]["PlaidConnectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Provider access was revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    receivePlaidWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                "Plaid-Verification": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The verified delivery was acknowledged. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    createPlaidLinkToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A short-lived Link token. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaidLinkToken"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    forecastDebtScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScenarioInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioResult"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    listHoldings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoldingView"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    createHolding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldingInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoldingView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    updateHolding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                holding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldingInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoldingView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    deleteHolding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                holding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getPortfolioAllocation: {
+        parameters: {
+            query?: {
+                currency?: "USD" | "INR";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioAllocation"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    recordInvestmentActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getPortfolioReturns: {
+        parameters: {
+            query?: {
+                currency?: "USD" | "INR";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnsView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listFinancialGoals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalView"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    createFinancialGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    recordGoalContribution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContributionInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalContributionView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listBillReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillDashboard"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    createBillReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    updateBillReminderPreference: {
+        parameters: {
+            query: {
+                enabled: boolean;
+            };
+            header?: never;
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    recordBillPaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: string;
+                due_on: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
 }

@@ -9,6 +9,8 @@ credentials.json
 secrets/
 *.tfstate*
 .terraform/
+*.tfvars
+!*.tfvars.example
 node_modules/
 .npm-cache/
 .next/

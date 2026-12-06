@@ -1,0 +1,141 @@
+# Hosted environments (E2 and E3)
+
+Paisa360 has a single owner, so hosting is sized for one user. The browser only talks to Vercel. The Next.js server calls FastAPI, which runs on AWS Lambda and is reached through a Lambda function URL. There is no load balancer and no always-on server.
+
+| Layer | Service | Notes |
+| --- | --- | --- |
+| Web | Vercel, project root `apps/web` | `PAISA360_API_ORIGIN` and `PAISA360_WEB_ORIGIN` are set per environment |
+| API | AWS Lambda in `us-west-2` | Runs the `web` target of [api.Dockerfile](../infrastructure/docker/api.Dockerfile) through the Lambda Web Adapter, behind a public HTTPS function URL |
+| Images | Amazon ECR `paisa360-api` | Immutable tags (one per commit) and a scan on every push |
+| Database and Auth | Supabase, one project per environment | Connected through the session pooler with `verify-full` TLS |
+| Infrastructure | Terraform in [infrastructure/terraform/aws](../infrastructure/terraform/aws) | Covers ECR, GitHub OIDC, deploy and execution roles, Lambda, logs and a budget alert |
+
+E2 uses synthetic data and Plaid Sandbox only. The API refuses live Plaid settings outside E3.
+
+## How a release reaches E2
+
+1. A pull request into `release/**` runs the E1, database, contract, image and secret-scan checks.
+2. After the merge, **Deploy E2 (PFA1-90)** runs [deploy_api_lambda.py](../scripts/deploy_api_lambda.py). The script:
+   1. Builds the `web` target once and pushes it to ECR, tagged with the commit. A rerun reuses the image already pushed for that commit.
+   2. Applies Alembic migrations from that same image. This runs on the Actions runner with `MIGRATION_DATABASE_URL`, so Lambda never receives the migration credential.
+   3. Updates the function's environment from the GitHub environment `e2`, then points the function at the image digest.
+   4. Smoke-tests the function URL. It expects readiness 200, an unknown session 401 and sign-out 204.
+   5. Records the commit, image digest and migration revision in the job summary and keeps the log as an artifact.
+3. E3 will reuse that digest without rebuilding (`--image-digest`) after an explicit approval.
+
+Pushes deploy automatically only when the repository variable `E2_DEPLOY_ENABLED` is `true`. You can run the workflow manually at any time.
+
+## One-time setup
+
+### 1. AWS account
+
+1. Open **Billing and Cost Management > Credits** and note the expiry date and the eligible services. Unused credits are forfeited at expiry, and your card is charged after they run out.
+2. Turn on MFA for the root user and do not create root access keys. For Terraform, use IAM Identity Center (`aws configure sso`) or an IAM admin user with MFA.
+3. Install Terraform 1.10 or later and AWS CLI v2.
+
+### 2. Supabase staging project
+
+1. Create or choose the E2 project in `us-west-2`. Create the owner in **Authentication** and note the user ID for `PAISA360_OWNER_ID`.
+2. In the SQL editor, create the runtime role with a long random password:
+
+   ```sql
+   CREATE ROLE paisa360_runtime LOGIN PASSWORD 'replace-with-a-long-random-password';
+   ```
+
+3. Under **Connect > Session pooler**, copy the host. Build two connection strings that differ only in the user and password. Percent-encode special characters in passwords.
+
+   ```text
+   MIGRATION_DATABASE_URL=postgresql://postgres.<project-ref>:<password>@<pooler-host>:5432/postgres?sslmode=verify-full&sslrootcert=/app/certs/supabase-root-2021-ca.crt
+   DATABASE_URL=postgresql://paisa360_runtime.<project-ref>:<password>@<pooler-host>:5432/postgres?sslmode=verify-full&sslrootcert=/app/certs/supabase-root-2021-ca.crt
+   ```
+
+   The image includes Supabase's public root CA at that path. The deploy script rejects URLs that do not verify TLS or that share one role.
+
+### 3. Terraform
+
+```powershell
+cd infrastructure/terraform/aws
+Copy-Item terraform.tfvars.example terraform.tfvars   # set github_repository and budget_email
+terraform init
+terraform apply
+```
+
+The first apply creates the following. The Lambda function is created after the first image exists (step 5).
+
+- the ECR repository
+- the GitHub OIDC provider
+- the E2 deploy role, assumable only by jobs in the `e2` GitHub environment of this repository
+- the E2 execution role and log group
+- a $10 budget that measures spend before credits
+
+If the account already has a GitHub OIDC provider, import it first:
+
+```powershell
+terraform import aws_iam_openid_connect_provider.github <provider ARN>
+```
+
+Terraform state stays in this folder and Git ignores it. Back it up.
+
+### 4. GitHub environment `e2`
+
+Under **Settings > Environments**, create `e2` and limit deployment branches to `release/*`. Then add these values:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| Variable | `AWS_DEPLOY_ROLE_ARN` | `deploy_role_arns["e2"]` from `terraform output` |
+| Variable | `SUPABASE_URL` | Staging project URL |
+| Variable | `SUPABASE_PUBLISHABLE_KEY` | Staging `sb_publishable_` key |
+| Secret | `DATABASE_URL` | Runtime connection string |
+| Secret | `MIGRATION_DATABASE_URL` | Migration connection string |
+| Secret | `PAISA360_OWNER_ID` | Owner user ID |
+
+Optional values, when the matching feature is enabled:
+
+- Secrets: `METRICS_TOKEN`, `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_TOKEN_ACTIVE_KEY`, `PLAID_TOKEN_KEYS`
+- Variables: `PLAID_REDIRECT_URI`, `PLAID_WEBHOOK_URL`
+
+### 5. First deployment
+
+1. Run **Actions > Deploy E2 (PFA1-90) > Run workflow** on the release branch. It pushes the image and migrates the database. It then stops because the function does not exist yet, and prints the image reference.
+2. In the Supabase SQL editor, grant the runtime role access to the session store (see [Hosted owner sessions](local-development.md#hosted-owner-sessions)):
+
+   ```sql
+   GRANT USAGE ON SCHEMA paisa360_auth TO paisa360_runtime;
+   GRANT SELECT, INSERT, DELETE ON paisa360_auth.owner_sessions TO paisa360_runtime;
+   CREATE POLICY runtime_sessions ON paisa360_auth.owner_sessions
+       TO paisa360_runtime USING (true) WITH CHECK (true);
+   ```
+
+3. Add `api_image_uri = { e2 = "<image reference>" }` to `terraform.tfvars` and run `terraform apply`. Note `function_urls["e2"]`.
+4. Run **Deploy E2** again. It finishes after the smoke test passes.
+5. Set the repository variable `E2_DEPLOY_ENABLED` to `true` so merges into `release/**` deploy automatically.
+
+The smoke test covers the session store. Grant the runtime role access to the financial tables before using those screens in E2.
+
+### 6. Vercel
+
+Set the project root to `apps/web`. For the staging deployment:
+
+- set `PAISA360_API_ORIGIN` to the function URL without the trailing slash
+- set `PAISA360_WEB_ORIGIN` to the exact staging web origin
+
+## Rollback
+
+Redeploy an earlier digest from the job summary. Use the same environment variables as the workflow:
+
+```powershell
+python scripts/deploy_api_lambda.py --environment e2 --image-digest sha256:<digest>
+```
+
+Migrations only move forward. If a release included a migration, fix forward instead of returning to code that expects the old schema.
+
+## Cost
+
+For one user, Lambda requests stay within the Lambda free tier, and ECR storage and logs cost cents a month. The budget alert reports spend before credits, so a runaway cost shows up even while credits pay for it.
+
+## Security notes
+
+- The function URL is public. FastAPI authenticates every request, and the browser never calls it directly.
+- GitHub assumes the deploy role through OIDC. No long-lived AWS keys are stored in GitHub.
+- Only the migration step on the runner receives the migration credential. The Lambda environment comes from an allowlist in the deploy script.
+- The Lambda execution role can only write its own logs.
