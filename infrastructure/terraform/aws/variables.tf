@@ -14,6 +14,16 @@ variable "github_repository" {
   }
 }
 
+variable "github_owner_id" {
+  description = "Numeric ID of the GitHub repository owner. GitHub OIDC subjects for newer repositories include it."
+  type        = number
+}
+
+variable "github_repository_id" {
+  description = "Numeric ID of the GitHub repository. GitHub OIDC subjects for newer repositories include it."
+  type        = number
+}
+
 variable "budget_email" {
   description = "Address that receives AWS Budgets alerts."
   type        = string

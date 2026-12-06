@@ -14,8 +14,8 @@ variable "ecr_repository_arn" {
   type        = string
 }
 
-variable "github_repository" {
-  description = "GitHub repository allowed to deploy, as owner/name."
+variable "github_subject_repository" {
+  description = "Repository part of the GitHub OIDC subject, as owner@owner-id/name@repository-id."
   type        = string
 }
 
