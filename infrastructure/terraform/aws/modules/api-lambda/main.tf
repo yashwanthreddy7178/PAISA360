@@ -96,6 +96,10 @@ resource "aws_lambda_permission" "url_invoke" {
   function_name            = aws_lambda_function.api[0].function_name
   principal                = "*"
   invoked_via_function_url = true
+
+  # Add statements one at a time. Parallel AddPermission calls on one function
+  # conflict, and the provider can then retry a statement that already exists.
+  depends_on = [aws_lambda_permission.url]
 }
 
 # GitHub Actions deploy role, assumable only by jobs in this GitHub environment.
