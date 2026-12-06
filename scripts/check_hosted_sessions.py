@@ -8,6 +8,7 @@ from secrets import token_urlsafe
 from unittest.mock import patch
 from uuid import uuid4
 
+from check_migrations import runtime_url
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
@@ -29,15 +30,6 @@ def main() -> None:
     try:
         with admin.begin() as conn:
             conn.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), {"id": owner})
-            conn.exec_driver_sql("CREATE ROLE e2_test_runtime NOLOGIN")
-            conn.exec_driver_sql("GRANT USAGE ON SCHEMA paisa360_auth TO e2_test_runtime")
-            conn.exec_driver_sql(
-                "GRANT SELECT, INSERT, DELETE ON paisa360_auth.owner_sessions TO e2_test_runtime"
-            )
-            conn.exec_driver_sql(
-                "CREATE POLICY runtime_sessions ON paisa360_auth.owner_sessions "
-                "TO e2_test_runtime USING (true) WITH CHECK (true)"
-            )
             for role in ("anon", "authenticated", "service_role"):
                 assert not conn.scalar(
                     text(
@@ -50,9 +42,7 @@ def main() -> None:
             "SUPABASE_URL": "https://synthetic.example.test",
             "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_" + token_urlsafe(24),
             "PAISA360_OWNER_ID": str(owner),
-            "DATABASE_URL": url.update_query_dict(
-                {"options": "-c role=e2_test_runtime"}
-            ).render_as_string(hide_password=False),
+            "DATABASE_URL": runtime_url(os.environ["MIGRATION_DATABASE_URL"]),
         }
         credentials = {"email": "owner@example.test", "password": token_urlsafe(24)}
         provider_reply = json.dumps(

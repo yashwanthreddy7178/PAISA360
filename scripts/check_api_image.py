@@ -179,14 +179,8 @@ def main() -> None:
             raise SystemExit(f"Database revision {current!r} does not match head {head!r}.")
         step(f"PASS release task migrated to {head} and a rerun was a no-op")
 
-        # Documented runtime provisioning in docs/local-development.md.
-        psql(
-            db,
-            "GRANT USAGE ON SCHEMA paisa360_auth TO paisa360_runtime;\n"
-            "GRANT SELECT, INSERT, DELETE ON paisa360_auth.owner_sessions TO paisa360_runtime;\n"
-            "CREATE POLICY runtime_sessions ON paisa360_auth.owner_sessions\n"
-            "    TO paisa360_runtime USING (true) WITH CHECK (true);",
-        )
+        # Documented runtime provisioning in docs/hosted-environments.md.
+        psql(db, "GRANT paisa360_api TO paisa360_runtime;")
 
         step(f"starting the web image with APP_ENV=e2 and PORT={PORT}")
         docker(
