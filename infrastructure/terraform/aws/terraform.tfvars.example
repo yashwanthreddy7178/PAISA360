@@ -1,6 +1,12 @@
 # Copy to terraform.tfvars (ignored by Git) and fill in your values.
 github_repository  = "owner/PAISA360"
 budget_email       = "you@example.com"
+
+# Numeric IDs that GitHub puts in OIDC subjects. Find them with
+#   gh api repos/OWNER/REPO --jq '.owner.id, .id'
+# or in the CloudTrail AssumeRoleWithWebIdentity event of a failed deploy.
+github_owner_id      = 123456
+github_repository_id = 456789
 monthly_budget_usd = 10
 environments       = ["e2"]
 

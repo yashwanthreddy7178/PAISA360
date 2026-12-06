@@ -55,10 +55,12 @@ Pushes deploy automatically only when the repository variable `E2_DEPLOY_ENABLED
 
 ```powershell
 cd infrastructure/terraform/aws
-Copy-Item terraform.tfvars.example terraform.tfvars   # set github_repository and budget_email
+Copy-Item terraform.tfvars.example terraform.tfvars   # set the repository, its two GitHub IDs and budget_email
 terraform init
 terraform apply
 ```
+
+GitHub's OIDC subject for repositories created after mid-2026 includes immutable IDs, for example `repo:owner@123/name@456:environment:e2`. The deploy roles trust that exact subject, so a deleted and recreated repository with the same name cannot deploy. Set `github_owner_id` and `github_repository_id` from `gh api repos/OWNER/REPO --jq '.owner.id, .id'`. If a deploy fails with `Not authorized to perform sts:AssumeRoleWithWebIdentity`, the CloudTrail event for that attempt shows the subject GitHub sent.
 
 The first apply creates the following. The Lambda function is created after the first image exists (step 5).
 
