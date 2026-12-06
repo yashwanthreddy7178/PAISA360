@@ -8,6 +8,7 @@ from typing import Any, cast
 from uuid import UUID, uuid4
 
 import httpx
+from check_migrations import runtime_url
 from fastapi import Request
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
@@ -21,7 +22,7 @@ def main() -> None:
     url = make_url(os.environ["MIGRATION_DATABASE_URL"])
     if url.database != "paisa360_migration_test":
         raise ValueError("Use the disposable paisa360_migration_test database.")
-    os.environ["DATABASE_URL"] = url.render_as_string(hide_password=False)
+    os.environ["DATABASE_URL"] = runtime_url(os.environ["MIGRATION_DATABASE_URL"])
     engine = create_engine(url.set(drivername="postgresql+psycopg"), hide_parameters=True)
     owner, other = uuid4(), uuid4()
     with engine.begin() as connection:

@@ -99,24 +99,21 @@ Optional values, when the matching feature is enabled:
 ### 5. First deployment
 
 1. Run **Actions > Deploy E2 (PFA1-90) > Run workflow** on the release branch. It pushes the image and migrates the database. It then stops because the function does not exist yet, and prints the image reference.
-2. In the Supabase SQL editor, grant the runtime role access to the session store (see [Hosted owner sessions](local-development.md#hosted-owner-sessions)):
+2. In the Supabase SQL editor, give the runtime role the API's database access:
 
    ```sql
-   GRANT USAGE ON SCHEMA paisa360_auth TO paisa360_runtime;
-   GRANT SELECT, INSERT, DELETE ON paisa360_auth.owner_sessions TO paisa360_runtime;
-   CREATE POLICY runtime_sessions ON paisa360_auth.owner_sessions
-       TO paisa360_runtime USING (true) WITH CHECK (true);
+   GRANT paisa360_api TO paisa360_runtime;
    ```
+
+   The migrations create `paisa360_api`. It can read and write the application tables and the session store, and only append to the audit log. Every table keeps RLS on and stays closed to the Data API roles (`anon`, `authenticated`, `service_role`). New tables get the same grant and policy in their migration, and the database checks fail if one is missing.
 
 3. Add `api_image_uri = { e2 = "<image reference>" }` to `terraform.tfvars` and run `terraform apply`. Note `function_urls["e2"]`.
 4. Run **Deploy E2** again. It finishes after the smoke test passes.
 5. Set the repository variable `E2_DEPLOY_ENABLED` to `true` so merges into `release/**` deploy automatically.
 
-The smoke test covers the session store. Grant the runtime role access to the financial tables before using those screens in E2.
-
 ### 6. Vercel
 
-Set the project root to `apps/web`. Vercel takes the Node.js major version (24) from `engines` in `apps/web/package.json`. For the staging deployment:
+Set the project root to `apps/web`. Vercel takes the Node.js major version (24) from `engines` in `apps/web/package.json`. Set the install command to `cd ../.. && npm ci --no-audit --no-fund`, the same lockfile install CI runs. Vercel's default runs `npm install` inside `apps/web`, which installs only that workspace and leaves `@paisa360/api-client` from `packages/` unlinked. For the staging deployment:
 
 - set the production branch to the release branch, so the staging domain serves the code that E2's API runs
 - set the function region to Portland (`pdx1`), next to Lambda and Supabase in `us-west-2`, because the Next.js server calls the API on every request

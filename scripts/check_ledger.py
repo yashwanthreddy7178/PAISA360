@@ -8,6 +8,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import UUID
 
+from check_migrations import runtime_url
 from sqlalchemy import select
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
@@ -195,5 +196,5 @@ if __name__ == "__main__":
     target = os.environ["MIGRATION_DATABASE_URL"]
     if make_url(target).database != "paisa360_migration_test":
         raise ValueError("Use the disposable paisa360_migration_test database.")
-    os.environ["DATABASE_URL"] = target
+    os.environ["DATABASE_URL"] = runtime_url(target)
     asyncio.run(verify(), loop_factory=asyncio.SelectorEventLoop)
