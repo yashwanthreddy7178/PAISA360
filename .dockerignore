@@ -10,3 +10,12 @@
 !apps/api/requirements.lock.txt
 !infrastructure/docker/dev.Dockerfile
 !tests/e1/requirements.lock.txt
+# Production API image sources
+!apps/api/pyproject.toml
+!apps/api/alembic.ini
+!apps/api/src/paisa360_api/**
+!apps/api/migrations/**
+!apps/api/db/schema-design.sql
+!infrastructure/docker/api.Dockerfile
+**/__pycache__
+**/*.pyc
