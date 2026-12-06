@@ -17,7 +17,7 @@ Personal Finance Application
 
 See the [local development guide](docs/local-development.md) for the Makefile targets, native Windows commands, and E0 Docker Compose setup. See [hosted environments](docs/hosted-environments.md) for E2 on Vercel, AWS Lambda and Supabase.
 
-Use Node.js **24.22.3**, npm **11.19.1**, and Python **3.14.10**. CI reads the runtime pins from `.nvmrc` and `.python-version`. On Windows with NVM, use `nvm install 24.22.3` and `nvm use 24.22.3`. From the repository root:
+Use Node.js **24.22.3**, npm **11.19.1**, and Python **3.14.10**. CI reads the runtime pins from `.nvmrc` and `.python-version`. The `engines` field in `package.json` accepts any Node.js 24 and npm 11 release, because hosted builders such as Vercel select only the major version. With `engine-strict`, npm still rejects other major versions. On Windows with NVM, use `nvm install 24.22.3` and `nvm use 24.22.3`. From the repository root:
 
 ```powershell
 npm ci

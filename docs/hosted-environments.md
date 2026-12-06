@@ -116,10 +116,13 @@ The smoke test covers the session store. Grant the runtime role access to the fi
 
 ### 6. Vercel
 
-Set the project root to `apps/web`. For the staging deployment:
+Set the project root to `apps/web`. Vercel takes the Node.js major version (24) from `engines` in `apps/web/package.json`. For the staging deployment:
 
+- set the production branch to the release branch, so the staging domain serves the code that E2's API runs
+- set the function region to Portland (`pdx1`), next to Lambda and Supabase in `us-west-2`, because the Next.js server calls the API on every request
 - set `PAISA360_API_ORIGIN` to the function URL without the trailing slash
 - set `PAISA360_WEB_ORIGIN` to the exact staging web origin
+- leave `NEXT_PUBLIC_API_ORIGIN` unset, because the browser never calls the API directly
 
 ## Rollback
 
