@@ -23,6 +23,8 @@ class SqlOutboxWriter:
                 "failure_code": job.failure_code,
             },
         )
-        await self._session.execute(
-            statement.on_conflict_do_nothing(index_elements=[OutboxMessage.id])
-        )
+        # A repeated job collides on all three unique keys: id, (owner_id, id) and
+        # (owner_id, idempotency_key). Name no conflict target, so PostgreSQL skips a
+        # conflict on any of them. With a target, a concurrent duplicate can reach another
+        # key first, and PostgreSQL raises a unique violation for it.
+        await self._session.execute(statement.on_conflict_do_nothing())
