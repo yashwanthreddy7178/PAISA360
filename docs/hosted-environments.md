@@ -55,10 +55,12 @@ Pushes deploy automatically only when the repository variable `E2_DEPLOY_ENABLED
 
 ```powershell
 cd infrastructure/terraform/aws
-Copy-Item terraform.tfvars.example terraform.tfvars   # set github_repository and budget_email
+Copy-Item terraform.tfvars.example terraform.tfvars   # set the repository, its two GitHub IDs and budget_email
 terraform init
 terraform apply
 ```
+
+GitHub's OIDC subject for repositories created after mid-2026 includes immutable IDs, for example `repo:owner@123/name@456:environment:e2`. The deploy roles trust that exact subject, so a deleted and recreated repository with the same name cannot deploy. Set `github_owner_id` and `github_repository_id` from `gh api repos/OWNER/REPO --jq '.owner.id, .id'`. If a deploy fails with `Not authorized to perform sts:AssumeRoleWithWebIdentity`, the CloudTrail event for that attempt shows the subject GitHub sent.
 
 The first apply creates the following. The Lambda function is created after the first image exists (step 5).
 
@@ -114,10 +116,13 @@ The smoke test covers the session store. Grant the runtime role access to the fi
 
 ### 6. Vercel
 
-Set the project root to `apps/web`. For the staging deployment:
+Set the project root to `apps/web`. Vercel takes the Node.js major version (24) from `engines` in `apps/web/package.json`. For the staging deployment:
 
+- set the production branch to the release branch, so the staging domain serves the code that E2's API runs
+- set the function region to Portland (`pdx1`), next to Lambda and Supabase in `us-west-2`, because the Next.js server calls the API on every request
 - set `PAISA360_API_ORIGIN` to the function URL without the trailing slash
 - set `PAISA360_WEB_ORIGIN` to the exact staging web origin
+- leave `NEXT_PUBLIC_API_ORIGIN` unset, because the browser never calls the API directly
 
 ## Rollback
 
@@ -131,7 +136,7 @@ Migrations only move forward. If a release included a migration, fix forward ins
 
 ## Cost
 
-For one user, Lambda requests stay within the Lambda free tier, and ECR storage and logs cost cents a month. The budget alert reports spend before credits, so a runaway cost shows up even while credits pay for it.
+For one user, Lambda requests stay within the Lambda free tier, and ECR storage and logs cost cents a month. The function has 2048 MB of memory because Lambda allocates CPU in proportion to memory. With a full vCPU, the API starts in about half the time it takes at 1024 MB, so the first request after an idle period is faster. The budget alert reports spend before credits, so a runaway cost shows up even while credits pay for it.
 
 ## Security notes
 

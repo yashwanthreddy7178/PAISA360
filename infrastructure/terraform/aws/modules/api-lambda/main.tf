@@ -96,6 +96,10 @@ resource "aws_lambda_permission" "url_invoke" {
   function_name            = aws_lambda_function.api[0].function_name
   principal                = "*"
   invoked_via_function_url = true
+
+  # Add statements one at a time. Parallel AddPermission calls on one function
+  # conflict, and the provider can then retry a statement that already exists.
+  depends_on = [aws_lambda_permission.url]
 }
 
 # GitHub Actions deploy role, assumable only by jobs in this GitHub environment.
@@ -117,7 +121,7 @@ data "aws_iam_policy_document" "deploy_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:environment:${var.environment}"]
+      values   = ["repo:${var.github_subject_repository}:environment:${var.environment}"]
     }
   }
 }

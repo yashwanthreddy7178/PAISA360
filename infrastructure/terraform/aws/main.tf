@@ -7,6 +7,12 @@ data "aws_caller_identity" "current" {}
 locals {
   account_id    = data.aws_caller_identity.current.account_id
   function_arns = "arn:aws:lambda:${var.region}:${local.account_id}:function:paisa360-*"
+
+  # GitHub's immutable OIDC subject, owner@id/name@id. A deleted and recreated
+  # repository with the same name gets new IDs, so it cannot assume the roles.
+  github_owner              = split("/", var.github_repository)[0]
+  github_name               = split("/", var.github_repository)[1]
+  github_subject_repository = "${local.github_owner}@${var.github_owner_id}/${local.github_name}@${var.github_repository_id}"
 }
 
 resource "aws_ecr_repository" "api" {
@@ -117,10 +123,10 @@ module "api" {
   source   = "./modules/api-lambda"
   for_each = var.environments
 
-  environment        = each.key
-  image_uri          = lookup(var.api_image_uri, each.key, "")
-  ecr_repository_arn = aws_ecr_repository.api.arn
-  github_repository  = var.github_repository
-  oidc_provider_arn  = aws_iam_openid_connect_provider.github.arn
-  allow_image_push   = each.key == "e2"
+  environment               = each.key
+  image_uri                 = lookup(var.api_image_uri, each.key, "")
+  ecr_repository_arn        = aws_ecr_repository.api.arn
+  github_subject_repository = local.github_subject_repository
+  oidc_provider_arn         = aws_iam_openid_connect_provider.github.arn
+  allow_image_push          = each.key == "e2"
 }
