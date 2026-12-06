@@ -17,5 +17,6 @@
 !apps/api/migrations/**
 !apps/api/db/schema-design.sql
 !infrastructure/docker/api.Dockerfile
+!infrastructure/certs/supabase-root-2021-ca.crt
 **/__pycache__
 **/*.pyc

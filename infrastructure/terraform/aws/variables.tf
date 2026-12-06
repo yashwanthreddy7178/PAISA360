@@ -1,0 +1,43 @@
+variable "region" {
+  description = "AWS region. us-west-2 sits next to the Supabase project."
+  type        = string
+  default     = "us-west-2"
+}
+
+variable "github_repository" {
+  description = "GitHub repository allowed to deploy, as owner/name."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", var.github_repository))
+    error_message = "Use the owner/name form."
+  }
+}
+
+variable "budget_email" {
+  description = "Address that receives AWS Budgets alerts."
+  type        = string
+}
+
+variable "monthly_budget_usd" {
+  description = "Monthly spend, before credits, that triggers budget alerts."
+  type        = number
+  default     = 10
+}
+
+variable "environments" {
+  description = "Hosted environments to provision. Add e3 when production is approved."
+  type        = set(string)
+  default     = ["e2"]
+
+  validation {
+    condition     = alltrue([for name in var.environments : contains(["e2", "e3"], name)])
+    error_message = "Environments are e2 and e3."
+  }
+}
+
+variable "api_image_uri" {
+  description = "Bootstrap image per environment, as repository@sha256 digest. The Lambda function is created once an entry exists; later deploys change the image."
+  type        = map(string)
+  default     = {}
+}

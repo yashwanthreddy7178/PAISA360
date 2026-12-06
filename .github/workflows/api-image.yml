@@ -7,6 +7,7 @@ on:
     paths:
       - 'apps/api/**'
       - 'infrastructure/docker/api.Dockerfile'
+      - 'infrastructure/certs/**'
       - '.dockerignore'
       - 'scripts/check_api_image.py'
       - '.github/workflows/api-image.yml'
@@ -20,7 +21,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Build the production image and verify it under Heroku-like conditions
+      - name: Build the production image and verify it under hosted-platform conditions
         shell: bash
         run: python3 scripts/check_api_image.py 2>&1 | tee api-image.log
       - name: Retain image evidence

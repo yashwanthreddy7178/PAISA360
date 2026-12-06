@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars (ignored by Git) and fill in your values.
+github_repository  = "owner/PAISA360"
+budget_email       = "you@example.com"
+monthly_budget_usd = 10
+environments       = ["e2"]
+
+# Leave empty for the first apply. After the first Deploy E2 run pushes an
+# image, paste the repository@sha256 reference it prints, then apply again.
+api_image_uri = {
+  # e2 = "123456789012.dkr.ecr.us-west-2.amazonaws.com/paisa360-api@sha256:..."
+}
