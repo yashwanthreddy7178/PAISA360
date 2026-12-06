@@ -1,5 +1,5 @@
 variable "region" {
-  description = "AWS region. us-west-2 sits next to the Supabase project."
+  description = "AWS region. us-west-2 sits next to the Supabase project. deploy_api_lambda.py and deploy-e2.yml pin the same region."
   type        = string
   default     = "us-west-2"
 }

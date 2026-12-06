@@ -23,6 +23,15 @@ from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCKERFILE = "infrastructure/docker/api.Dockerfile"
+# Command arguments come only from these constants and from validated AWS and
+# Git output, never from command-line input or the process environment.
+REGION = "us-west-2"
+REPOSITORY = "paisa360-api"
+FUNCTIONS = {"e2": "paisa360-e2-api", "e3": "paisa360-e3-api"}
+ACCOUNT_ID = re.compile(r"[0-9]{12}")
+COMMIT = re.compile(r"[0-9a-f]{40}")
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+FUNCTION_URL = re.compile(r"https://[a-z0-9]+\.lambda-url\.us-west-2\.on\.aws")
 PYTHON = "/opt/paisa360/bin/python"
 SUPABASE_CA = "/app/certs/supabase-root-2021-ca.crt"
 REQUIRED = ("DATABASE_URL", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "PAISA360_OWNER_ID")
@@ -58,25 +67,28 @@ def run(*args: str, stdin: str | None = None, capture: bool = False) -> str:
     return (result.stdout or "").strip()
 
 
-class Aws:
-    def __init__(self, region: str) -> None:
-        self.region = region
+def aws(*args: str) -> str:
+    # Every Lambda call selects a field with --query, because full responses
+    # include the function's environment variables.
+    return run("aws", "--region", REGION, "--output", "text", *args, capture=True)
 
-    def __call__(self, *args: str) -> str:
-        # Every Lambda call selects a field with --query, because full responses
-        # include the function's environment variables.
-        return run("aws", "--region", self.region, "--output", "text", *args, capture=True)
 
-    def probe(self, *args: str) -> str | None:
-        result = subprocess.run(
-            ["aws", "--region", self.region, "--output", "text", *args],
-            cwd=ROOT,
-            text=True,
-            capture_output=True,
-            check=False,
-        )
-        value = result.stdout.strip()
-        return value if result.returncode == 0 and value not in {"", "None"} else None
+def aws_probe(*args: str) -> str | None:
+    result = subprocess.run(
+        ["aws", "--region", REGION, "--output", "text", *args],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    value = result.stdout.strip()
+    return value if result.returncode == 0 and value not in {"", "None"} else None
+
+
+def validated(pattern: re.Pattern[str], value: str, what: str) -> str:
+    if not pattern.fullmatch(value):
+        raise SystemExit(f"Unexpected {what}: {value!r}.")
+    return value
 
 
 def check_environment(environment: str) -> None:
@@ -112,27 +124,44 @@ def lambda_environment(environment: str) -> dict[str, str]:
 
 
 def source_commit() -> str:
-    if commit := os.environ.get("GITHUB_SHA"):
-        return commit
-    if run("git", "status", "--porcelain", capture=True):
+    # Actions checks out the triggering commit, so HEAD is the commit under deployment.
+    if os.environ.get("GITHUB_ACTIONS") != "true" and run(
+        "git", "status", "--porcelain", capture=True
+    ):
         raise SystemExit("Commit or stash local changes so the image matches its commit tag.")
-    return run("git", "rev-parse", "HEAD", capture=True)
+    return validated(COMMIT, run("git", "rev-parse", "HEAD", capture=True), "commit")
 
 
-def image_details(aws: Aws, repository: str, image_id: str) -> tuple[str, str] | None:
-    details = aws.probe(
-        "ecr", "describe-images", "--repository-name", repository, "--image-ids", image_id,
+def parse_image(details: str) -> tuple[str, str]:
+    digest, media_type = details.split()
+    return validated(DIGEST, digest, "image digest"), media_type
+
+
+def image_for_commit(commit: str) -> tuple[str, str] | None:
+    details = aws_probe(
+        "ecr", "describe-images", "--repository-name", REPOSITORY,
+        "--image-ids", f"imageTag={commit}",
         "--query", "imageDetails[0].[imageDigest,imageManifestMediaType]",
     )  # fmt: skip
-    if details is None:
-        return None
-    digest, media_type = details.split()
-    return digest, media_type
+    return parse_image(details) if details else None
 
 
-def build_and_push(aws: Aws, repository: str, repo_uri: str, commit: str) -> tuple[str, str]:
+def image_for_digest(requested: str) -> tuple[str, str] | None:
+    # Match in Python so the requested digest never becomes a command argument.
+    listing = aws_probe(
+        "ecr", "describe-images", "--repository-name", REPOSITORY,
+        "--query", "imageDetails[].[imageDigest,imageManifestMediaType]",
+    )  # fmt: skip
+    for line in (listing or "").splitlines():
+        digest, media_type = parse_image(line)
+        if digest == requested:
+            return digest, media_type
+    return None
+
+
+def build_and_push(repo_uri: str, commit: str) -> tuple[str, str]:
     tag = f"{repo_uri}:{commit}"
-    if existing := image_details(aws, repository, f"imageTag={commit}"):
+    if existing := image_for_commit(commit):
         step(f"reusing the image already pushed for {commit}")
         return existing
     step(f"building the web image for {commit}")
@@ -142,7 +171,7 @@ def build_and_push(aws: Aws, repository: str, repo_uri: str, commit: str) -> tup
         "--label", f"org.opencontainers.image.revision={commit}", "--tag", tag, ".",
     )  # fmt: skip
     run("docker", "push", tag)
-    pushed = image_details(aws, repository, f"imageTag={commit}")
+    pushed = image_for_commit(commit)
     if pushed is None:
         raise SystemExit(f"{tag} was pushed but ECR does not list it.")
     return pushed
@@ -194,35 +223,34 @@ def write_summary(rows: dict[str, str]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--environment", required=True, choices=["e2", "e3"])
+    parser.add_argument("--environment", required=True, choices=sorted(FUNCTIONS))
     parser.add_argument("--image-digest", help="deploy this existing sha256 digest without a build")
-    parser.add_argument("--region", default=os.environ.get("AWS_REGION") or "us-west-2")
-    parser.add_argument("--repository", default="paisa360-api")
-    parser.add_argument("--function", help="Lambda function name (default paisa360-<env>-api)")
     options = parser.parse_args()
-    if options.image_digest and not re.fullmatch(r"sha256:[0-9a-f]{64}", options.image_digest):
-        raise SystemExit("--image-digest must look like sha256:<64 hex characters>.")
+    requested_digest: str | None = options.image_digest
+    if requested_digest:
+        validated(DIGEST, requested_digest, "--image-digest")
     environment: str = options.environment
-    function: str = options.function or f"paisa360-{environment}-api"
+    function = FUNCTIONS[environment]
     check_environment(environment)
 
-    aws = Aws(options.region)
-    account = aws("sts", "get-caller-identity", "--query", "Account")
-    registry = f"{account}.dkr.ecr.{options.region}.amazonaws.com"
-    repo_uri = f"{registry}/{options.repository}"
+    account = validated(
+        ACCOUNT_ID, aws("sts", "get-caller-identity", "--query", "Account"), "account"
+    )
+    registry = f"{account}.dkr.ecr.{REGION}.amazonaws.com"
+    repo_uri = f"{registry}/{REPOSITORY}"
     run(
         "docker", "login", "--username", "AWS", "--password-stdin", registry,
         stdin=aws("ecr", "get-login-password"),
     )  # fmt: skip
     try:
-        if options.image_digest:
+        if requested_digest:
             commit = "promoted digest, see its first release record"
-            found = image_details(aws, options.repository, f"imageDigest={options.image_digest}")
+            found = image_for_digest(requested_digest)
             if found is None:
-                raise SystemExit(f"{options.image_digest} is not in {options.repository}.")
+                raise SystemExit(f"{requested_digest} is not in {REPOSITORY}.")
         else:
             commit = source_commit()
-            found = build_and_push(aws, options.repository, repo_uri, commit)
+            found = build_and_push(repo_uri, commit)
         digest, media_type = found
         if media_type not in SINGLE_IMAGE_MANIFESTS:
             raise SystemExit(f"Lambda needs a single-platform image manifest, not {media_type}.")
@@ -238,7 +266,7 @@ def main() -> None:
         revision = current.splitlines()[-1] if current else "unknown"
         step(f"PASS database at {revision}")
 
-        if aws.probe("lambda", "get-function", "--function-name", function, "--query",
+        if aws_probe("lambda", "get-function", "--function-name", function, "--query",
                      "Configuration.FunctionName") is None:  # fmt: skip
             raise SystemExit(
                 f"Lambda function {function} does not exist yet. The image is pushed and the "
@@ -276,6 +304,7 @@ def main() -> None:
             "lambda", "get-function-url-config", "--function-name", function,
             "--query", "FunctionUrl",
         ).rstrip("/")  # fmt: skip
+        validated(FUNCTION_URL, url, "function URL")
         smoke_test(url)
         write_summary(
             {
