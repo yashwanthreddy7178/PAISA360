@@ -58,6 +58,22 @@ The check runs Alembic, calls the FastAPI token exchange with a synthetic owner 
 
 The **E1 integration (TC-ENV-002)** Actions workflow supports manual runs with the database and contract suites, and runs the integration check for relevant pull requests. Each run retains its log. An optional self-hosted Linux runner with Docker can execute the same command. E1 uses disposable synthetic data on either runner.
 
+## Production API image
+
+E2 and E3 run FastAPI from [api.Dockerfile](../infrastructure/docker/api.Dockerfile). The `web` target serves the API and the `release` target applies Alembic migrations. Both share the same installed layers. [PFA1-98](https://yashwanth91007178.atlassian.net/browse/PFA1-98)
+
+```powershell
+docker build -f infrastructure/docker/api.Dockerfile --target web -t paisa360-api .
+docker build -f infrastructure/docker/api.Dockerfile --target release -t paisa360-api-release .
+```
+
+- The build installs the hash-locked runtime dependencies and the API wheel. The base image is pinned by digest. Update that digest together with the Python runtime pin.
+- The `web` target listens on `$PORT` on all interfaces, defaulting to 8000. It runs as UID 10001, needs no writable filesystem, and stops cleanly within 25 seconds of SIGTERM. Uvicorn reads `WEB_CONCURRENCY` for the worker count and `FORWARDED_ALLOW_IPS` for trusted proxy addresses.
+- The `release` target runs `alembic upgrade head` with `MIGRATION_DATABASE_URL` and exits. The advisory lock in the migration environment serializes concurrent runs.
+- Heroku config vars are visible to every dyno of an app. The web command removes `MIGRATION_DATABASE_URL` from its environment before starting the server. Keep migration credentials limited to the migration owner role.
+
+Run `python scripts/check_api_image.py` with Docker running. It builds both targets, migrates a disposable PostgreSQL database twice with the release image under an arbitrary UID, and starts the web image with `APP_ENV=e2`, a non-default `PORT` and a read-only filesystem. A sibling container then checks readiness, an unknown session (401) and sign-out (204) through the documented runtime grants. The check also confirms the non-root user, the absence of the migration credential in the server process, and a clean SIGTERM exit. Credentials are generated for each run. The runner removes its containers, network and images on exit, or keeps the web image with `--keep-image`. The **API image (PFA1-98)** workflow runs the same check on relevant pull requests and retains its log.
+
 ## Hosted owner sessions
 
 For E2 staging, set `APP_ENV=e2`, the staging `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `PAISA360_OWNER_ID`, and the TLS-verified runtime `DATABASE_URL`. Leave `PAISA360_SESSION_DB` unset. E3 uses the same storage mechanism with its own configuration. When switching an existing host from SQLite, sign in again to create a PostgreSQL session.
