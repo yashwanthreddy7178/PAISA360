@@ -1,9 +1,10 @@
-"""Verify the production API image under Heroku-like conditions (PFA1-98).
+"""Verify the production API image under hosted-platform conditions (PFA1-98).
 
 Builds the web and release targets, migrates a disposable PostgreSQL database
 with the release image, and runs the web image on an assigned PORT with a
-read-only filesystem and E2 settings. All credentials are synthetic and
-generated per run. The runner removes its containers, network and images on exit.
+read-only filesystem and E2 settings, as AWS Lambda and other container hosts
+do. All credentials are synthetic and generated per run. The runner removes its
+containers, network and images on exit.
 """
 
 from __future__ import annotations
@@ -21,6 +22,8 @@ DOCKERFILE = "infrastructure/docker/api.Dockerfile"
 DATABASE = "paisa360_check"
 PORT = "5123"
 ARBITRARY_USER = "54321:54321"
+LAMBDA_ADAPTER = "/opt/extensions/lambda-adapter"
+SUPABASE_CA = "/app/certs/supabase-root-2021-ca.crt"
 
 # Runs in a container that shares the web container's network namespace.
 PROBE = """
@@ -141,6 +144,12 @@ def main() -> None:
         if user.split(":")[0] in {"", "0", "root"}:
             raise SystemExit(f"Image user must be non-root, found {user!r}.")
         step(f"PASS image runs as non-root user {user}")
+        # Lambda starts the adapter from /opt/extensions; verify-full TLS needs the CA.
+        docker(
+            "run", "--rm", "--entrypoint", "sh", web_image, "-c",
+            f"test -x {LAMBDA_ADAPTER} && test -s {SUPABASE_CA}",
+        )  # fmt: skip
+        step("PASS Lambda Web Adapter and Supabase root CA are present")
 
         docker("network", "create", "--internal", network, capture=True)
         docker(

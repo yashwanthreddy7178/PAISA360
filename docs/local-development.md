@@ -69,10 +69,19 @@ docker build -f infrastructure/docker/api.Dockerfile --target release -t paisa36
 
 - The build installs the hash-locked runtime dependencies and the API wheel. The base image is pinned by digest. Update that digest together with the Python runtime pin.
 - The `web` target listens on `$PORT` on all interfaces, defaulting to 8000. It runs as UID 10001, needs no writable filesystem, and stops cleanly within 25 seconds of SIGTERM. Uvicorn reads `WEB_CONCURRENCY` for the worker count and `FORWARDED_ALLOW_IPS` for trusted proxy addresses.
-- The `release` target runs `alembic upgrade head` with `MIGRATION_DATABASE_URL` and exits. The advisory lock in the migration environment serializes concurrent runs.
-- Heroku config vars are visible to every dyno of an app. The web command removes `MIGRATION_DATABASE_URL` from its environment before starting the server. Keep migration credentials limited to the migration owner role.
+- E2 and E3 run the `web` target on AWS Lambda. The image includes the Lambda Web Adapter (pinned by digest), which forwards requests to the same port and waits for `/health/live`. The adapter does nothing outside Lambda.
+- The image includes Supabase's public root CA at `/app/certs/supabase-root-2021-ca.crt` for `sslmode=verify-full` connections.
+- The `release` target runs `alembic upgrade head` with `MIGRATION_DATABASE_URL` and exits. The advisory lock in the migration environment serializes concurrent runs. The web command also removes `MIGRATION_DATABASE_URL` before starting the server, for platforms that share one environment between processes.
 
-Run `python scripts/check_api_image.py` with Docker running. It builds both targets, migrates a disposable PostgreSQL database twice with the release image under an arbitrary UID, and starts the web image with `APP_ENV=e2`, a non-default `PORT` and a read-only filesystem. A probe in the web container's network namespace checks readiness, an unknown session (401) and sign-out (204) through the documented runtime grants. The check also confirms that the server listens on all interfaces, the non-root user, the absence of the migration credential in the server process, and a clean SIGTERM exit. Credentials are generated for each run. The runner removes its containers, network and images on exit, or keeps the web image with `--keep-image`. The **API image (PFA1-98)** workflow runs the same check on relevant pull requests and retains its log.
+Run `python scripts/check_api_image.py` with Docker running. It builds both targets, migrates a disposable PostgreSQL database twice with the release image under an arbitrary UID, and starts the web image with `APP_ENV=e2`, a non-default `PORT` and a read-only filesystem. A probe in the web container's network namespace checks readiness, an unknown session (401) and sign-out (204) through the documented runtime grants. The check also confirms the following:
+
+- the server listens on all interfaces
+- the image runs as a non-root user
+- the server process does not hold the migration credential
+- SIGTERM exits cleanly
+- the Lambda adapter and CA are present
+
+Credentials are generated for each run. The runner removes its containers, network and images on exit, or keeps the web image with `--keep-image`. The **API image (PFA1-98)** workflow runs the same check on relevant pull requests and retains its log. Deployment to E2 is described in [Hosted environments](hosted-environments.md).
 
 ## Hosted owner sessions
 

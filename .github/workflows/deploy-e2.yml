@@ -1,0 +1,65 @@
+name: Deploy E2 (PFA1-90)
+
+# Builds the API image once, migrates the staging database from that image,
+# deploys the same digest to the E2 Lambda function and smoke-tests it.
+# Pushes deploy only after the repository variable E2_DEPLOY_ENABLED is true.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['release/**']
+    paths:
+      - 'apps/api/**'
+      - 'infrastructure/docker/api.Dockerfile'
+      - 'infrastructure/certs/**'
+      - '.dockerignore'
+      - 'scripts/deploy_api_lambda.py'
+      - '.github/workflows/deploy-e2.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-e2
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.E2_DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    environment: e2
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version-file: .python-version
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: paisa360-e2-${{ github.run_id }}
+          aws-region: us-west-2
+      - name: Build, migrate, deploy and smoke-test
+        shell: bash
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          PAISA360_OWNER_ID: ${{ secrets.PAISA360_OWNER_ID }}
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+          PLAID_CLIENT_ID: ${{ secrets.PLAID_CLIENT_ID }}
+          PLAID_SECRET: ${{ secrets.PLAID_SECRET }}
+          PLAID_TOKEN_ACTIVE_KEY: ${{ secrets.PLAID_TOKEN_ACTIVE_KEY }}
+          PLAID_TOKEN_KEYS: ${{ secrets.PLAID_TOKEN_KEYS }}
+          PLAID_REDIRECT_URI: ${{ vars.PLAID_REDIRECT_URI }}
+          PLAID_WEBHOOK_URL: ${{ vars.PLAID_WEBHOOK_URL }}
+        run: python scripts/deploy_api_lambda.py --environment e2 2>&1 | tee deploy-e2.log
+      - name: Retain the release record
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: deploy-e2-${{ github.run_id }}-${{ github.run_attempt }}
+          path: deploy-e2.log

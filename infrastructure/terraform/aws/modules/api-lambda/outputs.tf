@@ -1,0 +1,9 @@
+output "deploy_role_arn" {
+  description = "Role for this environment's GitHub deploy job."
+  value       = aws_iam_role.deploy.arn
+}
+
+output "function_url" {
+  description = "HTTPS endpoint, or null until the function exists."
+  value       = local.create ? aws_lambda_function_url.api[0].function_url : null
+}
