@@ -133,7 +133,7 @@ Migrations only move forward. If a release included a migration, fix forward ins
 
 ## Cost
 
-For one user, Lambda requests stay within the Lambda free tier, and ECR storage and logs cost cents a month. The budget alert reports spend before credits, so a runaway cost shows up even while credits pay for it.
+For one user, Lambda requests stay within the Lambda free tier, and ECR storage and logs cost cents a month. The function has 2048 MB of memory because Lambda allocates CPU in proportion to memory. With a full vCPU, the API starts in about half the time it takes at 1024 MB, so the first request after an idle period is faster. The budget alert reports spend before credits, so a runaway cost shows up even while credits pay for it.
 
 ## Security notes
 
