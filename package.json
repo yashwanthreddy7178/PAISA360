@@ -2,8 +2,8 @@
   "name": "paisa360",
   "private": true,
   "engines": {
-    "node": "24.22.3",
-    "npm": "11.19.1"
+    "node": "24.x",
+    "npm": "11.x"
   },
   "workspaces": [
     "apps/web",
