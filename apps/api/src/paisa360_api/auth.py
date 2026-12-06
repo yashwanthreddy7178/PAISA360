@@ -37,7 +37,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.pool import NullPool
 from starlette.concurrency import run_in_threadpool
 
-from paisa360_api.persistence.database import runtime_database_url
+from paisa360_api.persistence.database import runtime_connect_args, runtime_database_url
 
 SESSION_SECONDS = 1800
 NO_STORE = {"Cache-Control": "no-store"}
@@ -73,7 +73,12 @@ class OwnerAuth:
 
     def __post_init__(self) -> None:
         if self.store_path is None:
-            engine = create_engine(runtime_database_url(), pool_pre_ping=True, hide_parameters=True)
+            engine = create_engine(
+                runtime_database_url(),
+                connect_args=runtime_connect_args(),
+                pool_pre_ping=True,
+                hide_parameters=True,
+            )
         else:
             engine = create_engine(
                 URL.create("sqlite", database=self.store_path),
