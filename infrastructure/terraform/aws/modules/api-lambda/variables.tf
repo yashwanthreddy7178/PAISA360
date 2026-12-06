@@ -31,9 +31,9 @@ variable "allow_image_push" {
 }
 
 variable "memory_mb" {
-  description = "Lambda memory. More memory also gives more CPU, which shortens cold starts."
+  description = "Lambda memory. CPU scales with memory up to one vCPU at 1769 MB. Importing the API takes about 3 s on one vCPU and 6 s at 1024 MB, and Lambda allows 10 s for startup."
   type        = number
-  default     = 1024
+  default     = 2048
 }
 
 variable "timeout_seconds" {
