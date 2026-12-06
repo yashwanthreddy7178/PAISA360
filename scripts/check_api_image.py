@@ -22,7 +22,7 @@ DATABASE = "paisa360_check"
 PORT = "5123"
 ARBITRARY_USER = "54321:54321"
 
-# Runs inside a sibling container, so it also proves the server binds 0.0.0.0.
+# Runs in a container that shares the web container's network namespace.
 PROBE = """
 import json, sys, time, urllib.error, urllib.request
 
@@ -155,7 +155,7 @@ def main() -> None:
         psql(db, f"CREATE ROLE paisa360_runtime LOGIN PASSWORD '{runtime_password}';")
 
         release = (
-            "run", "--rm", "--network", network, "--read-only", "--tmpfs", "/tmp",
+            "run", "--rm", "--network", network, "--read-only",
             "--user", ARBITRARY_USER, "-e", "MIGRATION_DATABASE_URL", release_image,
         )  # fmt: skip
         step("running the release task twice")
@@ -181,7 +181,7 @@ def main() -> None:
 
         step(f"starting the web image with APP_ENV=e2 and PORT={PORT}")
         docker(
-            "run", "-d", "--name", web, "--network", network, "--read-only", "--tmpfs", "/tmp",
+            "run", "-d", "--name", web, "--network", network, "--read-only",
             "-e", f"PORT={PORT}", "-e", "APP_ENV=e2", "-e", "PLAID_ENV=sandbox",
             "-e", "ENABLE_PLAID_LIVE=false",
             "-e", "SUPABASE_URL=https://synthetic-project.supabase.invalid",
@@ -191,12 +191,19 @@ def main() -> None:
             web_image,
             env=secret_env, capture=True,
         )  # fmt: skip
+        # The probe shares the web container's network namespace and uses loopback.
         docker(
-            "run", "-i", "--rm", "--network", network, web_image,
-            "python", "-", f"http://{web}:{PORT}",
+            "run", "-i", "--rm", "--network", f"container:{web}", web_image,
+            "python", "-", f"http://127.0.0.1:{PORT}",
             stdin=PROBE,
         )  # fmt: skip
-        step(f"PASS readiness and session store reached over the network on port {PORT}")
+        # The platform router reaches the dyno on its external interface, so the
+        # server must listen on 0.0.0.0. Read the socket table rather than connect.
+        sockets = docker("exec", web, "cat", "/proc/net/tcp", capture=True).splitlines()[1:]
+        listen = f"00000000:{int(PORT):04X}"
+        if not any(row.split()[1] == listen and row.split()[3] == "0A" for row in sockets):
+            raise SystemExit(f"The web process is not listening on 0.0.0.0:{PORT}.")
+        step(f"PASS readiness and session store, listening on 0.0.0.0:{PORT}")
 
         uid = docker("exec", web, "id", "-u", capture=True)
         if uid == "0":
