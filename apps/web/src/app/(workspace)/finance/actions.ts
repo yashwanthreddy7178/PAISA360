@@ -8,35 +8,16 @@ export async function updateFinance(
   form: FormData,
 ): Promise<string> {
   const field = (key: string) => String(form.get(key) ?? "").trim();
-  let path: string;
-  let data: object;
   // Transactions, categories, rules and splits are recorded on the Transactions page,
-  // and payroll and receipts on the Income page.
-  switch (field("operation")) {
-    case "budget":
-      path = "budgets";
-      data = {
-        category_id: field("category_id"),
-        month: `${field("month")}-01`,
-        currency: field("currency"),
-        planned: field("planned"),
-        rollover: field("rollover") === "yes",
-      };
-      break;
-    case "bill":
-      path = "recurring-expenses/decision";
-      data = {
-        account_id: field("account_id"),
-        merchant: field("merchant"),
-        dismissed: field("decision") === "dismiss",
-      };
-      break;
-    default:
-      return "Choose a supported action.";
-  }
-  const response = await financeRequest(path, {
+  // payroll on the Income page and budget targets on the Budgets page.
+  if (field("operation") !== "bill") return "Choose a supported action.";
+  const response = await financeRequest("recurring-expenses/decision", {
     method: "PUT",
-    body: JSON.stringify(data),
+    body: JSON.stringify({
+      account_id: field("account_id"),
+      merchant: field("merchant"),
+      dismissed: field("decision") === "dismiss",
+    }),
   });
   if (response?.ok) {
     revalidatePath("/finance");

@@ -203,6 +203,24 @@ def main() -> None:
             expected += 8
         assert Decimal(budgets[0]["actual"]) == expected
         assert Decimal(budgets[0]["carried"]) > 0
+        # PFA1-129: setting the same category, month and currency again changes the
+        # target instead of adding a second one.
+        changed = {
+            "category_id": second,
+            "month": str(target_month),
+            "currency": "USD",
+            "planned": "150",
+            "rollover": False,
+        }
+        call("PUT", "budgets", json=changed)
+        [revised] = call("GET", "budgets", params={"month": str(target_month)}).json()
+        assert Decimal(revised["planned"]) == 150 and revised["rollover"] is False
+        assert Decimal(revised["carried"]) == 0 and Decimal(revised["actual"]) == expected
+        call("PUT", "budgets", 422, json={**changed, "category_id": first, "month": "x"})
+        income_category = call(
+            "POST", "categories", 201, json={"name": "Synthetic bonus", "kind": "income"}
+        ).json()["id"]
+        call("PUT", "budgets", 422, json={**changed, "category_id": income_category})
 
         [suggestion] = call("GET", "recurring-expenses/suggestions").json()
         review = {"account_id": account, "merchant": suggestion["merchant"]}
