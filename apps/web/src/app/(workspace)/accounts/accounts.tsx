@@ -1,32 +1,61 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { EmptyState } from "../../../components/ui/feedback";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+} from "react";
+import { EmptyState, ErrorState } from "../../../components/ui/feedback";
 import { Button, TextField } from "../../../components/ui/form";
 import { Money } from "../../../components/ui/money";
-import { sampleAccounts, type Account } from "./account-fixture";
+import {
+  type AccountSummary,
+  type ActionResult,
+  type FieldErrors,
+  accountMetrics,
+  accountNote,
+  failureMessages,
+  groupByCountry,
+  needsReconnect,
+  parseManualAccount,
+  parseName,
+} from "./account-view";
+import {
+  archiveManualAccount,
+  createManualAccount,
+  renameManualAccount,
+} from "./actions";
 
 type DialogAction =
-  { kind: "add" } | { kind: "edit" | "archive"; account: Account };
-
-const statusLabels: Record<Account["state"], string> = {
-  manual: "Manual",
-  synced: "Synced today",
-  "sync-failed": "Sync failed",
-  disconnected: "Disconnected",
-};
+  { kind: "add" } | { kind: "edit" | "archive"; account: AccountSummary };
 
 const titles: Record<DialogAction["kind"], string> = {
   add: "Add manual account",
-  edit: "Edit manual account",
+  edit: "Rename manual account",
   archive: "Archive account",
 };
 
-const decimalPattern = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
+// A failed or interrupted action resolves to a result, so the dialog keeps the input.
+async function attempt(
+  save: () => Promise<ActionResult>,
+): Promise<ActionResult> {
+  try {
+    return await save();
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+}
 
-export function Accounts() {
-  const [accounts, setAccounts] = useState(sampleAccounts);
+export function Accounts({
+  accounts,
+  today,
+}: {
+  accounts: AccountSummary[] | null;
+  today: string;
+}) {
   const [action, setAction] = useState<DialogAction | null>(null);
   const [notice, setNotice] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -36,31 +65,14 @@ export function Accounts() {
     if (action && !dialog.current?.open) dialog.current?.showModal();
   }, [action]);
 
-  function open(nextAction: DialogAction) {
-    setAction(nextAction);
-  }
-
   function finish(message: string) {
     setNotice(message);
     dialog.current?.close();
-  }
-
-  function save(account: Account) {
-    setAccounts((current) =>
-      action?.kind === "edit"
-        ? current.map((item) => (item.id === account.id ? account : item))
-        : [...current, account],
-    );
-    finish(action?.kind === "edit" ? "Account updated." : "Account added.");
-  }
-
-  function archive(account: Account) {
-    setAccounts((current) => current.filter(({ id }) => id !== account.id));
-    finish("Account archived.");
     addButton.current?.focus();
   }
 
   const close = () => dialog.current?.close();
+  const metrics = accountMetrics(accounts ?? []);
 
   return (
     <div className="accounts-screen">
@@ -79,50 +91,37 @@ export function Accounts() {
         </div>
       </header>
 
-      <dl className="accounts-metrics" aria-label="Account summary">
-        <div>
-          <dt>Available cash</dt>
-          <dd>
-            <Money amount="8450.00" currency="USD" showCurrencyCode={false} />
-          </dd>
-          <dd>USD equivalent</dd>
-        </div>
-        <div>
-          <dt>Linked institutions</dt>
-          <dd>
-            {
-              new Set(
-                accounts
-                  .filter(
-                    (account) =>
-                      account.institution && account.state !== "disconnected",
-                  )
-                  .map((account) => account.institution),
-              ).size
-            }
-          </dd>
-          <dd>Plaid · Sandbox</dd>
-        </div>
-        <div>
-          <dt>Manual accounts</dt>
-          <dd>
-            {accounts.filter((account) => account.state === "manual").length}
-          </dd>
-        </div>
-      </dl>
+      {accounts === null ? (
+        <ErrorState
+          title="Accounts are unavailable"
+          message="Reload the page to try again. Your accounts are unchanged."
+        />
+      ) : (
+        <>
+          <dl className="accounts-metrics" aria-label="Account summary">
+            <div>
+              <dt>Active accounts</dt>
+              <dd>{metrics.total}</dd>
+            </div>
+            <div>
+              <dt>Linked institutions</dt>
+              <dd>{metrics.institutions}</dd>
+              <dd>Through Plaid</dd>
+            </div>
+            <div>
+              <dt>Need attention</dt>
+              <dd>{metrics.attention}</dd>
+              <dd>Stale, missing or disconnected</dd>
+            </div>
+          </dl>
 
-      <p className="accounts-notice" role="status">
-        {notice}
-      </p>
+          <p className="accounts-notice" role="status">
+            {notice}
+          </p>
 
-      {accounts.length ? (
-        <div className="accounts-groups">
-          {(["United States", "India"] as const).map((country) => {
-            const group = accounts.filter(({ currency }) =>
-              country === "India" ? currency === "INR" : currency === "USD",
-            );
-            return (
-              group.length > 0 && (
+          {accounts.length ? (
+            <div className="accounts-groups">
+              {groupByCountry(accounts).map(({ country, accounts: group }) => (
                 <section
                   key={country}
                   className="accounts-country"
@@ -131,56 +130,11 @@ export function Accounts() {
                   <h2>{country}</h2>
                   <ul>
                     {group.map((account) => (
-                      <li key={account.id} className="accounts-row">
-                        <div>
-                          <h3>{account.name}</h3>
-                          <p
-                            className={
-                              account.state === "sync-failed"
-                                ? "accounts-note accounts-failed"
-                                : "accounts-note"
-                            }
-                          >
-                            {account.state === "manual"
-                              ? (account.detail ?? "Manual")
-                              : (account.detail ?? "Plaid · Sandbox")}
-                            {account.state !== "manual" &&
-                              ` · ${statusLabels[account.state]}`}
-                          </p>
-                        </div>
-                        <strong className="accounts-balance">
-                          <Money
-                            amount={account.balance}
-                            currency={account.currency}
-                            showCurrencyCode={false}
-                          />
-                        </strong>
-                        {account.state === "manual" && (
-                          <details className="accounts-row-menu">
-                            <summary aria-label={`Actions for ${account.name}`}>
-                              ···
-                            </summary>
-                            <div className="accounts-row-options">
-                              <Button
-                                className="accounts-secondary"
-                                aria-label={`Edit ${account.name}`}
-                                onClick={() => open({ kind: "edit", account })}
-                              >
-                                Edit
-                              </Button>
-                              <Button
-                                className="accounts-secondary"
-                                aria-label={`Archive ${account.name}`}
-                                onClick={() =>
-                                  open({ kind: "archive", account })
-                                }
-                              >
-                                Archive
-                              </Button>
-                            </div>
-                          </details>
-                        )}
-                      </li>
+                      <AccountRow
+                        key={account.id}
+                        account={account}
+                        onAction={setAction}
+                      />
                     ))}
                   </ul>
                   {country === "India" && (
@@ -189,27 +143,27 @@ export function Accounts() {
                     </p>
                   )}
                 </section>
-              )
-            );
-          })}
-        </div>
-      ) : (
-        <EmptyState
-          title="No active accounts"
-          message="Add a manual account to get started."
-        />
-      )}
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              title="No active accounts"
+              message="Connect a bank or add a manual account to get started."
+            />
+          )}
 
-      <div className="accounts-footer">
-        <Button
-          className="accounts-secondary"
-          id="add-manual-account"
-          ref={addButton}
-          onClick={() => open({ kind: "add" })}
-        >
-          Add manual account
-        </Button>
-      </div>
+          <div className="accounts-footer">
+            <Button
+              className="accounts-secondary"
+              id="add-manual-account"
+              ref={addButton}
+              onClick={() => setAction({ kind: "add" })}
+            >
+              Add manual account
+            </Button>
+          </div>
+        </>
+      )}
       <dialog
         ref={dialog}
         className="accounts-dialog"
@@ -219,27 +173,20 @@ export function Accounts() {
         {action && (
           <>
             <h2 id="account-dialog-title">{titles[action.kind]}</h2>
-            {action.kind === "add" || action.kind === "edit" ? (
-              <AccountForm
-                account={"account" in action ? action.account : undefined}
-                onSave={save}
+            {action.kind === "add" ? (
+              <AddAccountForm today={today} onDone={finish} onCancel={close} />
+            ) : action.kind === "edit" ? (
+              <RenameAccountForm
+                account={action.account}
+                onDone={finish}
                 onCancel={close}
               />
             ) : (
-              <div className="accounts-form">
-                <p>
-                  Archive {action.account.name} and remove it from active
-                  accounts?
-                </p>
-                <div className="accounts-actions">
-                  <Button className="accounts-secondary" onClick={close}>
-                    Cancel
-                  </Button>
-                  <Button onClick={() => archive(action.account)}>
-                    Archive account
-                  </Button>
-                </div>
-              </div>
+              <ArchiveAccount
+                account={action.account}
+                onDone={finish}
+                onCancel={close}
+              />
             )}
           </>
         )}
@@ -248,83 +195,290 @@ export function Accounts() {
   );
 }
 
-function AccountForm({
+function AccountRow({
   account,
-  onSave,
-  onCancel,
+  onAction,
 }: {
-  account?: Account;
-  onSave: (account: Account) => void;
-  onCancel: () => void;
+  account: AccountSummary;
+  onAction: (action: DialogAction) => void;
 }) {
-  const [errors, setErrors] = useState<{ name?: string; balance?: string }>({});
-  const nameInput = useRef<HTMLInputElement>(null);
-  const balanceInput = useRef<HTMLInputElement>(null);
+  const note = accountNote(account);
+  return (
+    <li className="accounts-row">
+      <div>
+        <h3>{account.name}</h3>
+        <p
+          className={
+            note.attention ? "accounts-note accounts-failed" : "accounts-note"
+          }
+        >
+          {note.text}
+        </p>
+        {needsReconnect(account) && (
+          <Link
+            href="/accounts/connect"
+            className="accounts-reconnect"
+            aria-label={`Reconnect ${account.institution ?? account.name}`}
+          >
+            Reconnect
+          </Link>
+        )}
+      </div>
+      <strong className="accounts-balance">
+        <Money
+          amount={account.balance.amount}
+          currency={account.currency}
+          showCurrencyCode={false}
+        />
+      </strong>
+      {account.source === "manual" && (
+        <details className="accounts-row-menu">
+          <summary aria-label={`Actions for ${account.name}`}>···</summary>
+          <div className="accounts-row-options">
+            <Button
+              className="accounts-secondary"
+              aria-label={`Rename ${account.name}`}
+              onClick={() => onAction({ kind: "edit", account })}
+            >
+              Rename
+            </Button>
+            <Button
+              className="accounts-secondary"
+              aria-label={`Archive ${account.name}`}
+              onClick={() => onAction({ kind: "archive", account })}
+            >
+              Archive
+            </Button>
+          </div>
+        </details>
+      )}
+    </li>
+  );
+}
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const name = String(form.get("name") ?? "").trim();
-    const currency = form.get("currency") === "INR" ? "INR" : "USD";
-    const balance = String(form.get("balance") ?? "").trim();
-    const nameError = name ? undefined : "Enter an account name.";
-    const balanceError =
-      balance && !decimalPattern.test(balance)
-        ? "Use a decimal amount such as 125.00."
-        : undefined;
-    if (nameError || balanceError) {
-      setErrors({ name: nameError, balance: balanceError });
-      (nameError ? nameInput : balanceInput).current?.focus();
-      return;
-    }
-    onSave({
-      id: account?.id ?? crypto.randomUUID(),
-      name,
-      currency,
-      balance: balance || null,
-      state: "manual",
+type FormProps = {
+  onDone: (message: string) => void;
+  onCancel: () => void;
+};
+
+function useSave(onDone: (message: string) => void) {
+  const [pending, startTransition] = useTransition();
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [failure, setFailure] = useState("");
+
+  function save(run: () => Promise<ActionResult>, message: string) {
+    setFailure("");
+    startTransition(async () => {
+      const result = await attempt(run);
+      if (result.ok) {
+        onDone(message);
+        return;
+      }
+      setErrors(result.errors ?? {});
+      setFailure(failureMessages[result.reason]);
     });
   }
 
+  return { pending, errors, setErrors, failure, save };
+}
+
+function Failure({ message }: { message: string }) {
+  return message ? (
+    <p className="accounts-failed" role="alert">
+      {message}
+    </p>
+  ) : null;
+}
+
+function AddAccountForm({
+  today,
+  onDone,
+  onCancel,
+}: FormProps & { today: string }) {
+  const { pending, errors, setErrors, failure, save } = useSave(onDone);
+  const form = useRef<HTMLFormElement>(null);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const input = {
+      name: data.get("name"),
+      kind: data.get("kind"),
+      currency: data.get("currency"),
+      openingBalance: data.get("openingBalance"),
+      openedOn: data.get("openedOn"),
+    };
+    const parsed = parseManualAccount(input, today);
+    if (!parsed.ok) {
+      setErrors(parsed.errors);
+      const first = Object.keys(parsed.errors)[0];
+      form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+      return;
+    }
+    setErrors({});
+    save(() => createManualAccount(parsed.input), "Account added.");
+  }
+
   return (
-    <form className="accounts-form" onSubmit={submit} noValidate>
+    <form
+      ref={form}
+      className="accounts-form"
+      onSubmit={submit}
+      noValidate
+      aria-busy={pending}
+    >
       <TextField
-        ref={nameInput}
         name="name"
         label="Account name"
-        defaultValue={account?.name}
         error={errors.name}
         required
-        maxLength={60}
+        maxLength={200}
       />
+      <div className="ui-field">
+        <label htmlFor="account-kind">Type</label>
+        <select
+          id="account-kind"
+          className="ui-input"
+          name="kind"
+          defaultValue="asset"
+        >
+          <option value="asset">Asset, such as cash or savings</option>
+          <option value="liability">Liability, such as a loan or card</option>
+        </select>
+      </div>
       <div className="ui-field">
         <label htmlFor="account-currency">Currency</label>
         <select
           id="account-currency"
           className="ui-input"
           name="currency"
-          defaultValue={account?.currency ?? "USD"}
+          defaultValue="USD"
         >
           <option value="USD">USD</option>
           <option value="INR">INR</option>
         </select>
       </div>
       <TextField
-        ref={balanceInput}
-        name="balance"
-        label="Balance (optional)"
-        defaultValue={account?.balance ?? ""}
+        name="openingBalance"
+        label="Opening balance"
         inputMode="decimal"
         maxLength={30}
-        error={errors.balance}
-        hint="Leave blank when the balance is unavailable."
+        required
+        error={errors.openingBalance}
+        hint="For a liability, enter the amount owed as a positive number."
       />
+      <div className="ui-field">
+        <label htmlFor="account-opened-on">Opened on</label>
+        <input
+          id="account-opened-on"
+          className="ui-input"
+          name="openedOn"
+          type="date"
+          max={today}
+          defaultValue={today}
+          required
+          aria-invalid={errors.openedOn ? true : undefined}
+          aria-describedby={
+            errors.openedOn ? "account-opened-on-error" : undefined
+          }
+        />
+        {errors.openedOn && (
+          <p id="account-opened-on-error" className="ui-field-error">
+            {errors.openedOn}
+          </p>
+        )}
+      </div>
+      <Failure message={failure} />
       <div className="accounts-actions">
         <Button className="accounts-secondary" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit">Save account</Button>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving…" : "Save account"}
+        </Button>
       </div>
     </form>
+  );
+}
+
+function RenameAccountForm({
+  account,
+  onDone,
+  onCancel,
+}: FormProps & { account: AccountSummary }) {
+  const { pending, errors, setErrors, failure, save } = useSave(onDone);
+  const nameInput = useRef<HTMLInputElement>(null);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const parsed = parseName(new FormData(event.currentTarget).get("name"));
+    if (!parsed.ok) {
+      setErrors(parsed.errors);
+      nameInput.current?.focus();
+      return;
+    }
+    setErrors({});
+    save(
+      () => renameManualAccount(account.id, parsed.name),
+      "Account renamed.",
+    );
+  }
+
+  return (
+    <form
+      className="accounts-form"
+      onSubmit={submit}
+      noValidate
+      aria-busy={pending}
+    >
+      <TextField
+        ref={nameInput}
+        name="name"
+        label="Account name"
+        defaultValue={account.name}
+        error={errors.name}
+        required
+        maxLength={200}
+      />
+      <Failure message={failure} />
+      <div className="accounts-actions">
+        <Button className="accounts-secondary" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving…" : "Save name"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function ArchiveAccount({
+  account,
+  onDone,
+  onCancel,
+}: FormProps & { account: AccountSummary }) {
+  const { pending, failure, save } = useSave(onDone);
+  return (
+    <div className="accounts-form" aria-busy={pending}>
+      <p>
+        Archive {account.name} and remove it from active accounts? Its history
+        stays in your reports.
+      </p>
+      <Failure message={failure} />
+      <div className="accounts-actions">
+        <Button className="accounts-secondary" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button
+          disabled={pending}
+          onClick={() =>
+            save(() => archiveManualAccount(account.id), "Account archived.")
+          }
+        >
+          {pending ? "Archiving…" : "Archive account"}
+        </Button>
+      </div>
+    </div>
   );
 }

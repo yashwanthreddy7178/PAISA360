@@ -5,9 +5,10 @@ import { test } from "node:test";
 const output = new URL("../../apps/web/.next/server/app/", import.meta.url);
 
 test("workspace pages declare an install manifest and accessible document metadata", async () => {
+  // accounts.test.mjs checks the same metadata on the server-rendered Accounts page.
   for (const page of [
     "index",
-    "accounts",
+    "overview",
     "transactions",
     "accounts/connect",
   ]) {

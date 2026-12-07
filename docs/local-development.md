@@ -298,7 +298,7 @@ After `npm run build`, run `node --test tests/web/dashboard.test.mjs` to check b
 
 ## Accounts preview
 
-Open `/accounts` to add, edit, and archive synthetic manual accounts. Changes stay in memory for the current visit. Use fictional names and balances. Manual persistence depends on [PFA1-62](https://yashwanth91007178.atlassian.net/browse/PFA1-62). **Connect account** opens `/accounts/connect`. With the Sandbox backend configured, choose **Continue with Plaid** and select a test institution. A successful exchange saves the connection and queues import. Cancelling Link returns to the connection screen.
+`/accounts` lists the owner's active accounts from `GET /api/v1/accounts`, grouped by country. Linked accounts show their institution, connection status and balance date, and a **Reconnect** link when the connection needs repair or is disconnected. Manual accounts can be added, renamed and archived; the page saves through the manual-account API and reloads its data in the same response. A failed save keeps the dialog open with what you typed, and an unavailable API shows an error without signing you out. Use fictional names and balances. **Connect account** opens `/accounts/connect`. With the Sandbox backend configured, choose **Continue with Plaid** and select a test institution. A successful exchange saves the connection and queues import. Cancelling Link returns to the connection screen.
 
 Use a desktop browser and a Sandbox institution such as First Platypus Bank to test the complete flow. The browser holds Link and public tokens in memory for the current attempt. OAuth redirects that replace the page require a resume flow.
 
