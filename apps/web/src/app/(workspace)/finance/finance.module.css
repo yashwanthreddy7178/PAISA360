@@ -74,7 +74,3 @@
   font-weight: 650;
   cursor: pointer;
 }
-
-.repeating button + button {
-  margin-inline-start: 0.5rem;
-}

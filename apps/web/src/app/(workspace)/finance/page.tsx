@@ -2,14 +2,13 @@ import type { components } from "@paisa360/api-client";
 import Link from "next/link";
 import { FeatureHeader } from "../feature-screen";
 import { readFinance } from "./finance-api";
-import { FinanceForm, RepeatingAmounts } from "./finance-form";
+import { FinanceForm } from "./finance-form";
 import styles from "./finance.module.css";
 
 export const metadata = { title: "Financial workspace | Paisa360" };
 
 type Schema = components["schemas"];
 type Category = Schema["CategoryView"];
-type Account = Schema["ManualAccount"];
 type Filters = Record<string, string | string[] | undefined>;
 
 const money = (amount: string | null | undefined, currency: string) =>
@@ -53,24 +52,6 @@ function Currency({ value = "USD" }: { value?: string }) {
   );
 }
 
-function Accounts({ accounts }: { accounts: Account[] }) {
-  return (
-    <label>
-      Account
-      <select name="account_id" required>
-        <option value="">Choose an account</option>
-        {accounts
-          .filter((account) => !account.archived_on)
-          .map((account) => (
-            <option key={account.id} value={account.id}>
-              {account.name} ({account.currency})
-            </option>
-          ))}
-      </select>
-    </label>
-  );
-}
-
 function Categories({
   categories,
   name = "category_id",
@@ -108,94 +89,32 @@ export default async function FinancePage({
   const today = new Date().toISOString().slice(0, 10);
   const month =
     typeof query.month === "string" ? query.month : today.slice(0, 7);
-  const [accounts, categories, payroll, budgets, suggestions] =
-    await Promise.all([
-      readFinance<Account[]>("manual-accounts?limit=100"),
-      readFinance<Category[]>("categories"),
-      readFinance<Schema["PayrollView"][]>("payroll"),
-      readFinance<Schema["BudgetActual"][]>(
-        `budgets?${new URLSearchParams({ month: `${month}-01` })}`,
-      ),
-      readFinance<Schema["Suggestion"][]>("recurring-expenses/suggestions"),
-    ]);
+  const [categories, budgets, suggestions] = await Promise.all([
+    readFinance<Category[]>("categories"),
+    readFinance<Schema["BudgetActual"][]>(
+      `budgets?${new URLSearchParams({ month: `${month}-01` })}`,
+    ),
+    readFinance<Schema["Suggestion"][]>("recurring-expenses/suggestions"),
+  ]);
   const expenses =
     categories?.filter((category) => category.kind === "expense") ?? [];
   return (
     <div className={styles.screen}>
       <FeatureHeader
         title="Financial workspace"
-        description="Record payroll, budgets and recurring bills."
+        description="Record budgets and recurring bills."
       />
       <p>
         Balances, accounts and reports are on the <Link href="/">Overview</Link>
         , <Link href="/accounts">Accounts</Link> and{" "}
         <Link href="/reports">Reports</Link> pages. Record, categorize and split
-        transactions on the <Link href="/transactions">Transactions</Link> page.
+        transactions on the <Link href="/transactions">Transactions</Link> page,
+        and pay on the <Link href="/income">Income</Link> page.
       </p>
       <nav aria-label="Financial workspace sections" className={styles.links}>
-        <a href="#payroll">Payroll</a>
         <a href="#budgets">Budgets</a>
         <a href="#bills">Bills</a>
       </nav>
-      <section id="payroll" className={styles.panel}>
-        <h2>Payroll</h2>
-        {payroll && accounts ? (
-          <>
-            <FinanceForm operation="payroll" label="Record expected payroll">
-              <Accounts
-                accounts={accounts.filter(
-                  (account) => account.kind === "asset",
-                )}
-              />
-              <Input
-                label="Pay period starts"
-                name="period_start"
-                type="date"
-              />
-              <Input label="Pay period ends" name="period_end" type="date" />
-              <Input label="Expected date" name="expected_on" type="date" />
-              <Input label="Gross pay" name="gross" />
-              <RepeatingAmounts label="Deductions" />
-              <Input label="Net pay" name="net" />
-            </FinanceForm>
-            {payroll.map((item) => (
-              <details key={item.id}>
-                <summary>
-                  {money(item.net, item.currency)} ·{" "}
-                  {item.received_on
-                    ? `Received ${item.received_on}`
-                    : `Expected ${item.expected_on}`}
-                </summary>
-                <p>
-                  {item.period_start} to {item.period_end} · Gross{" "}
-                  {money(item.gross, item.currency)}
-                </p>
-                <ul>
-                  {item.deductions.map((deduction, index) => (
-                    <li key={index}>
-                      {deduction.name} ·{" "}
-                      {money(deduction.amount, item.currency)}
-                    </li>
-                  ))}
-                </ul>
-                {!item.received_on && (
-                  <FinanceForm operation="receipt" label="Record receipt">
-                    <input type="hidden" name="id" value={item.id} />
-                    <Input
-                      label="Received date"
-                      name="received_on"
-                      value={today}
-                      type="date"
-                    />
-                  </FinanceForm>
-                )}
-              </details>
-            ))}
-          </>
-        ) : (
-          <p>Payroll is temporarily unavailable.</p>
-        )}
-      </section>
       <section id="budgets" className={styles.panel}>
         <h2>Monthly budgets</h2>
         <form action="/finance#budgets" className={styles.form}>

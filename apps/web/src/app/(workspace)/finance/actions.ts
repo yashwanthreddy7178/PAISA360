@@ -8,41 +8,13 @@ export async function updateFinance(
   form: FormData,
 ): Promise<string> {
   const field = (key: string) => String(form.get(key) ?? "").trim();
-  const entries = (key: string) =>
-    form.getAll(key).map((item) => String(item).trim());
-  const lines = () => {
-    const amounts = entries("line_amount");
-    return entries("line_key")
-      .map((key, index) => ({ key, amount: amounts[index] ?? "" }))
-      .filter(({ key, amount }) => key || amount);
-  };
-  const id = field("id");
   let path: string;
-  let method = "POST";
   let data: object;
-  if (id && !/^[a-f0-9-]{36}$/i.test(id)) return "Choose a valid record.";
-  // Transactions, categories, rules and splits are recorded on the Transactions page.
+  // Transactions, categories, rules and splits are recorded on the Transactions page,
+  // and payroll and receipts on the Income page.
   switch (field("operation")) {
-    case "payroll":
-      path = "payroll";
-      data = {
-        account_id: field("account_id"),
-        period_start: field("period_start"),
-        period_end: field("period_end"),
-        expected_on: field("expected_on"),
-        gross: field("gross"),
-        net: field("net"),
-        deductions: lines().map(({ key, amount }) => ({ name: key, amount })),
-      };
-      break;
-    case "receipt":
-      path = `payroll/${id}/receipt`;
-      method = "PUT";
-      data = { received_on: field("received_on") };
-      break;
     case "budget":
       path = "budgets";
-      method = "PUT";
       data = {
         category_id: field("category_id"),
         month: `${field("month")}-01`,
@@ -53,7 +25,6 @@ export async function updateFinance(
       break;
     case "bill":
       path = "recurring-expenses/decision";
-      method = "PUT";
       data = {
         account_id: field("account_id"),
         merchant: field("merchant"),
@@ -64,7 +35,7 @@ export async function updateFinance(
       return "Choose a supported action.";
   }
   const response = await financeRequest(path, {
-    method,
+    method: "PUT",
     body: JSON.stringify(data),
   });
   if (response?.ok) {

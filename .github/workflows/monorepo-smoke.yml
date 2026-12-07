@@ -127,6 +127,16 @@ jobs:
           name: debts-${{ github.sha }}
           path: debts.tap
           if-no-files-found: ignore
+      - name: Verify payroll entry on the Income page (PFA1-128)
+        run: node --test tests/web/income.test.mjs | tee income.tap
+        shell: bash
+      - name: Upload income results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: income-${{ github.sha }}
+          path: income.tap
+          if-no-files-found: ignore
       - name: Verify PWA metadata and navigation landmarks (PFA1-31)
         run: node --test tests/web/pwa.test.mjs | tee pwa.tap
         shell: bash
