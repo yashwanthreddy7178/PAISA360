@@ -44,7 +44,7 @@ PowerShell accepts the same target names through `python scripts/dev.py <target>
 | `seed` | Run the synthetic seed command in E0. The [fixture](../tests/fixtures/finance-seed.json) is available for tests. Database seeding requires migrations and the persistence module tracked in [PFA1-23](https://yashwanth91007178.atlassian.net/browse/PFA1-23). |
 | `build` | Produce the Next.js production build and FastAPI wheel locally. |
 
-A clean checkout needs only Docker Compose to run `docker compose up --build --wait`. The optional [.env.example](../.env.example) lists the supported overrides. Redis is private to the Compose network. PostgreSQL listens only on a Unix socket shared with the API and migration containers. Peer authentication maps the migration process to postgres and the API process to e0_api. Existing E0 volumes use the same socket configuration when Compose recreates the containers. The PostgreSQL volume survives ordinary stops. The synthetic runtime login supports the readiness probe. Authenticated testing requires the separate owner configuration below.
+A clean checkout needs only Docker Compose to run `docker compose up --build --wait`. The optional [.env.example](../.env.example) lists the supported overrides. Redis is private to the Compose network. PostgreSQL listens only on a Unix socket shared with the API and migration containers. Peer authentication maps the migration process to postgres and the API process to e0_api. Existing E0 volumes use the same socket configuration when Compose recreates the containers. The PostgreSQL volume survives ordinary stops. The synthetic runtime login is a member of `paisa360_api`, so the API reaches the tables through the same grants as a hosted environment. For a volume created before revision `0018_api_role`, run `GRANT paisa360_api TO e0_api;` once as `postgres` after migrating. Authenticated testing requires the separate owner configuration below.
 
 Open the web app at `http://127.0.0.1:3000/`. The API listens on `http://127.0.0.1:8000/`. Both ports are published to loopback. Application source is mounted read-only and both development servers watch for changes. Keep real financial data and credentials out of E0.
 
@@ -81,19 +81,37 @@ Run `python scripts/check_api_image.py` with Docker running. It builds both targ
 - SIGTERM exits cleanly
 - the Lambda adapter and CA are present
 
-Credentials are generated for each run. The runner removes its containers, network and images on exit, or keeps the web image with `--keep-image`. The **API image (PFA1-98)** workflow runs the same check on relevant pull requests and retains its log. Deployment to E2 is described in [Hosted environments](hosted-environments.md).
+Credentials are generated for each run. The runner removes its containers, network and images on exit, or keeps the web image with `--keep-image`. Deployment to E2 is described in [Hosted environments](hosted-environments.md).
+
+### Reproducible builds
+
+Run `python scripts/check_reproducible_image.py` on a clean checkout. It builds the `web` target twice without the build cache and compares the two images: every file's path, type, permissions, owner and SHA-256, and the configuration that controls how the image runs. It fails on any difference and lists the paths that differ.
+
+The check ignores file times. Docker records when each layer was built, so two builds never have the same image ID. The base images are pinned by digest and every dependency by hash, so a build at the same commit installs the same files whenever it runs. The image that the workflow scans therefore has the same contents as the image that Deploy E2 builds from that commit.
+
+### SBOM and security scan
+
+[scan_api_image.py](../scripts/scan_api_image.py) scans an image with [Trivy](https://github.com/aquasecurity/trivy). It writes a CycloneDX SBOM of the Debian and Python packages and a report of vulnerabilities and secrets. It fails if the image contains any secret, or a critical vulnerability that has a fix. The job summary counts the findings by severity, without details.
+
+The scan runs in two places:
+
+- The **API image (PFA1-98)** workflow runs it on pull requests that change the API or the image, after the reproducible-build check and `check_api_image.py`, so problems show up before merge.
+- Every deploy scans the exact digest it is about to deploy, before migrations. A failed scan stops the deploy before the database or Lambda changes. This also covers E3 promotions of an older digest, because vulnerabilities are published after an image is built.
+
+Both keep the SBOM, the full report and the logs as the run's artifacts.
+
+CI installs Trivy with the [setup-trivy](../.github/actions/setup-trivy/action.yml) action, from an immutable release checked against a pinned SHA-256. Trivy's own release channels were compromised in March 2026 ([GHSA-69fq-xp46-6x23](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23)), so CI never installs `latest`. Update `TRIVY_VERSION` and `TRIVY_SHA256` in that action together.
+
+The vulnerability gate covers only critical findings for now. The base image has high-severity Debian findings that a base image refresh will fix. [PFA1-97](https://yashwanth91007178.atlassian.net/browse/PFA1-97) raises the gate to high severity after that refresh.
 
 ## Hosted owner sessions
 
 For E2 staging, set `APP_ENV=e2`, the staging `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `PAISA360_OWNER_ID`, and the TLS-verified runtime `DATABASE_URL`. Leave `PAISA360_SESSION_DB` unset. E3 uses the same storage mechanism with its own configuration. When switching an existing host from SQLite, sign in again to create a PostgreSQL session.
 
-Apply Alembic revision `0017_owner_sessions` using migration credentials. Keep `paisa360_auth` private. As the migration owner, provision the dedicated API database role once for each environment. Substitute the actual API runtime role for `paisa360_runtime` in the example below. Use a role distinct from the migration owner and the Supabase API roles.
+Apply the Alembic migrations using migration credentials. Keep `paisa360_auth` private. Revision `0018_api_role` creates the `paisa360_api` role, which holds the API's table privileges and row-level security policies. As the migration owner, grant it once for each environment to the API's login role. Substitute that role for `paisa360_runtime` below. Use a role distinct from the migration owner and the Supabase API roles.
 
 ```sql
-GRANT USAGE ON SCHEMA paisa360_auth TO paisa360_runtime;
-GRANT SELECT, INSERT, DELETE ON paisa360_auth.owner_sessions TO paisa360_runtime;
-CREATE POLICY runtime_sessions ON paisa360_auth.owner_sessions
-    TO paisa360_runtime USING (true) WITH CHECK (true);
+GRANT paisa360_api TO paisa360_runtime;
 ```
 
 The owner must exist in the staging project's Supabase Auth user table. Sign-in, rotation and sign-out use the runtime connection and take effect on every instance. The database validation workflow exercises those routes against a disposable database with a restricted role and a synthetic provider response.
@@ -109,13 +127,13 @@ After the local setup, run `python scripts/dev.py migrate` from the repository r
 .venv/Scripts/python.exe -m alembic -c apps/api/alembic.ini upgrade head --sql
 ```
 
-Set `DATABASE_URL` to enable the SQLAlchemy unit of work and database readiness probe in the default FastAPI startup. Keep migration credentials and runtime credentials separate. Provision runtime access with the policies required by the authenticated API before using the repositories in a hosted environment. The SQLAlchemy mappings describe columns and types, and the Alembic revisions own DDL, grants and constraints.
+Set `DATABASE_URL` to enable the SQLAlchemy unit of work and database readiness probe in the default FastAPI startup. Keep migration credentials and runtime credentials separate. Grant `paisa360_api` to the runtime role, as described in [Hosted owner sessions](#hosted-owner-sessions), before using the repositories in a hosted environment. The SQLAlchemy mappings describe columns and types, and the Alembic revisions own DDL, grants and constraints.
 
 Native Windows processes that use async psycopg need an asyncio selector event loop. The migration check selects it explicitly.
 
 Run `python scripts/check_migrations.py` from the activated venv with `MIGRATION_DATABASE_URL` pointing to a disposable, empty PostgreSQL cluster and a database named `paisa360_migration_test`. The check installs a minimal Auth fixture, verifies the ORM projections against the migrated tables, checks an upgrade rerun with a persisted synthetic account, and executes the ownership and provider constraint tests. [Migration CI](../.github/workflows/database-migrations.yml) uploads the log as `database-migrations-<sha>`.
 
-For the complete suite, start Docker and run `python scripts/check_database.py` from the activated venv. Testcontainers creates two disposable PostgreSQL 17 databases with synthetic fixtures. One exercises a direct upgrade from an empty application schema. The other upgrades populated earlier revisions, checks invalid owner references and duplicate provider IDs, and confirms that two overlapping inserts leave exactly one committed row. The repository, ledger, reconciliation and balance checks run on the upgraded database. CI runs this same command and uploads the evidence log. [PFA1-46](https://yashwanth91007178.atlassian.net/browse/PFA1-46)
+For the complete suite, start Docker and run `python scripts/check_database.py` from the activated venv. Testcontainers creates two disposable PostgreSQL 17 databases with synthetic fixtures. One exercises a direct upgrade from an empty application schema. The other upgrades populated earlier revisions, checks invalid owner references and duplicate provider IDs, and confirms that two overlapping inserts leave exactly one committed row. Both databases confirm that `paisa360_api` has privileges and a policy on every application table. The session, repository, ledger, reconciliation, balance and finance checks then connect as a runtime role whose only privileges come from `paisa360_api`, as in a hosted environment. CI runs this same command and uploads the evidence log. [PFA1-46](https://yashwanth91007178.atlassian.net/browse/PFA1-46)
 
 On the same test database, run `python scripts/check_repositories.py` for TC-BE-002 and TC-BE-005. The check uses synthetic identities through FastAPI and verifies owner-scoped reads, cross-owner update rejection, and shared account, journal and outbox rollback. The migration workflow runs both checks. [PFA1-42](https://yashwanth91007178.atlassian.net/browse/PFA1-42)
 
@@ -335,6 +353,8 @@ From the repository root, run the one-shot worker with the same Sandbox credenti
 ```powershell
 & .venv/Scripts/python.exe -m paisa360_api.persistence.plaid_initial_sync --limit 20
 ```
+
+In E2 and E3, a scheduled Lambda function runs the same work every minute. See [hosted environments](hosted-environments.md#add-the-plaid-worker-to-an-existing-environment).
 
 The worker processes due account-import jobs using `/accounts/get`. It imports accounts with supported ISO currencies and preserves a reported zero. An unavailable current balance stays missing. If Plaid omits the balance update time, Paisa360 records the fetch time and marks the balance stale. Failed jobs retry on later worker runs and are marked dead-letter after four attempts. The same command consumes initial transaction sync and verified webhook jobs.
 

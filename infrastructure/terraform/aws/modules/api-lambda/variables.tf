@@ -42,6 +42,18 @@ variable "timeout_seconds" {
   default     = 30
 }
 
+variable "worker_timeout_seconds" {
+  description = "Lambda timeout for one worker run. A run that times out rolls back its current job, and the next run retries it."
+  type        = number
+  default     = 300
+}
+
+variable "worker_schedule" {
+  description = "How often EventBridge Scheduler runs the worker. After Plaid Link, accounts appear within about this interval."
+  type        = string
+  default     = "rate(1 minute)"
+}
+
 variable "log_retention_days" {
   description = "CloudWatch log retention."
   type        = number

@@ -7,6 +7,7 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 
 from paisa360_api.main import create_app
 
@@ -82,3 +83,27 @@ class ApiErrorsTest(unittest.TestCase):
                     self.assertEqual(body["correlationId"], response.headers["X-Correlation-ID"])
                     self.assertEqual(UUID(body["correlationId"]).version, 4)
             self.assertEqual(cases[-1][0].headers["WWW-Authenticate"], "Bearer")
+
+    def test_server_errors_are_answered_inside_the_app(self) -> None:
+        # Behind the Lambda Web Adapter, an error that escapes the app closes the connection
+        # the adapter reuses, and the next request on that instance fails.
+        with patch.dict(os.environ, {}, clear=True):
+            app = create_app()
+
+        @app.get("/synthetic")
+        def synthetic(kind: str) -> None:
+            if kind == "database":
+                raise OperationalError("SELECT 1", {}, Exception("synthetic-private-value"))
+            raise RuntimeError("synthetic-private-value")
+
+        # The client re-raises any error that escapes the app.
+        with TestClient(app) as client, self.assertLogs("paisa360_api.errors", "WARNING"):
+            database = client.get("/synthetic?kind=database")
+            unhandled = client.get("/synthetic?kind=bug")
+        self.assertEqual(database.status_code, 503)
+        self.assertEqual(database.json()["code"], "DATABASE_UNAVAILABLE")
+        self.assertEqual(database.headers["Retry-After"], "1")
+        self.assertEqual(unhandled.status_code, 500)
+        self.assertEqual(unhandled.json()["code"], "INTERNAL_SERVER_ERROR")
+        for response in (database, unhandled):
+            self.assertNotIn("synthetic-private-value", response.text)

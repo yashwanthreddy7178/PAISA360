@@ -41,9 +41,17 @@ def runtime_database_url() -> URL:
     return _postgres_url("DATABASE_URL")
 
 
+def runtime_connect_args() -> dict[str, object]:
+    # Hosted environments reach PostgreSQL through Supabase's transaction pooler, which can
+    # run each transaction on a different server connection. A statement psycopg prepared
+    # on one connection doesn't exist on the next, so don't prepare any.
+    return {"prepare_threshold": None}
+
+
 def runtime_engine() -> AsyncEngine:
     return create_async_engine(
         runtime_database_url(),
+        connect_args=runtime_connect_args(),
         hide_parameters=True,
         pool_pre_ping=True,
     )

@@ -21,6 +21,14 @@ OWNER = UUID("10000000-0000-4000-8000-000000000041")
 LEGACY_ACCOUNT = UUID(int=4101)
 LEGACY_OBSERVATION = UUID(int=4102)
 LEGACY_TRANSACTION = UUID(int=4103)
+# Stands in for the hosted runtime login. It holds no privileges except paisa360_api.
+RUNTIME_ROLE = "paisa360_runtime"
+
+
+def runtime_url(target: str) -> str:
+    """Connect to the disposable database as the runtime role, as a hosted API does."""
+    url = make_url(target).update_query_dict({"options": f"-c role={RUNTIME_ROLE}"})
+    return url.render_as_string(hide_password=False)
 
 
 async def check_sessions() -> UUID:
@@ -53,6 +61,42 @@ def check_orm_schema(connection: Connection) -> None:
             raise AssertionError(f"ORM and database columns differ for {table.name}.")
 
 
+def check_api_role(connection: Connection) -> None:
+    """Every table needs RLS, the API role's privileges and its policy, or the API fails there."""
+    unreachable = (
+        connection.exec_driver_sql("""
+        SELECT n.nspname || '.' || c.relname
+        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname IN ('paisa360', 'paisa360_auth') AND c.relkind IN ('r', 'p')
+            AND NOT (
+                c.relrowsecurity
+                AND has_table_privilege('paisa360_api', c.oid, 'SELECT')
+                AND has_table_privilege('paisa360_api', c.oid, 'INSERT')
+                AND EXISTS (
+                    SELECT FROM pg_policies p
+                    WHERE p.schemaname = n.nspname AND p.tablename = c.relname
+                        AND 'paisa360_api' = ANY (p.roles)
+                )
+            )
+        ORDER BY 1
+    """)
+        .scalars()
+        .all()
+    )
+    if unreachable:
+        raise AssertionError(f"Grant paisa360_api access and add its policy: {unreachable}.")
+    if connection.exec_driver_sql(
+        "SELECT has_table_privilege('paisa360_api', 'paisa360.audit_logs', 'UPDATE, DELETE')"
+    ).scalar_one():
+        raise AssertionError("The API role can rewrite audit records.")
+
+
+def provision_runtime(connection: Connection) -> None:
+    """Make the one-time grant each environment makes (docs/hosted-environments.md)."""
+    connection.exec_driver_sql(f"CREATE ROLE {RUNTIME_ROLE} NOLOGIN")
+    connection.exec_driver_sql(f"GRANT paisa360_api TO {RUNTIME_ROLE}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -77,8 +121,10 @@ def main() -> None:
 
         if args.empty:
             command.upgrade(config, "head")
-            with engine.connect() as connection:
+            with engine.begin() as connection:
                 check_orm_schema(connection)
+                check_api_role(connection)
+                provision_runtime(connection)
                 version = connection.exec_driver_sql(
                     "SELECT version_num FROM paisa360_migrations.alembic_version"
                 ).scalar_one()
@@ -86,7 +132,7 @@ def main() -> None:
                     raise AssertionError(f"Unexpected migration revision {version}.")
                 if connection.exec_driver_sql("SELECT count(*) FROM paisa360.users").scalar_one():
                     raise AssertionError("An empty upgrade unexpectedly created application users.")
-            print("PASS TC-DB-001 direct empty-database upgrade to head and ORM parity")
+            print("PASS TC-DB-001 direct empty-database upgrade to head, ORM parity and API grants")
             return
 
         command.upgrade(config, "0001_core_schema")
@@ -168,6 +214,11 @@ def main() -> None:
             if name != "Synthetic migration account":
                 raise AssertionError("Rerunning the upgrade altered the synthetic account.")
         print("PASS TC-DB-001 re-upgrade preserves existing data and records the revision")
+
+        with engine.begin() as connection:
+            check_api_role(connection)
+            provision_runtime(connection)
+        print("PASS paisa360_api has privileges and a policy on every application table")
 
         with engine.connect() as connection:
             checks = (ROOT / "tests/db/schema-design-checks.sql").read_text(encoding="utf-8")

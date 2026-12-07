@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -38,6 +39,7 @@ from paisa360_api.persistence.plaid_connections import (
 from paisa360_api.persistence.plaid_exchange import PlaidExchange, PlaidExchangeConflict, PlaidItem
 
 router = APIRouter(prefix="/plaid")
+logger = logging.getLogger(__name__)
 
 
 class PlaidLinkToken(BaseModel):
@@ -190,8 +192,18 @@ async def connection_errors() -> AsyncIterator[None]:
         raise HTTPException(status_code=409) from None
     except ApiException, HTTPError, KeyError, ValueError:
         raise HTTPException(status_code=502) from None
-    except SQLAlchemyError:
+    except SQLAlchemyError as error:
+        log_database_error(error)
         raise HTTPException(status_code=503) from None
+
+
+def log_database_error(error: SQLAlchemyError) -> None:
+    # A missing owner row or grant also lands here, so name the database error. Log only its
+    # class and SQLSTATE: the message can quote stored values.
+    sqlstate = getattr(getattr(error, "orig", None), "sqlstate", None)
+    logger.warning(
+        "Plaid database write failed with %s (SQLSTATE %s).", type(error).__name__, sqlstate
+    )
 
 
 @router.get(
@@ -298,7 +310,8 @@ async def exchange_plaid_public_token(
         raise HTTPException(status_code=409) from None
     except ApiException, HTTPError, KeyError, ValueError:
         raise HTTPException(status_code=502) from None
-    except SQLAlchemyError:
+    except SQLAlchemyError as error:
+        log_database_error(error)
         raise HTTPException(status_code=503) from None
     response.headers.update(NO_STORE)
     return PlaidExchangeResult(connection_id=connection_id)

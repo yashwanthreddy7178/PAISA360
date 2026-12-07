@@ -10,11 +10,13 @@ from unittest.mock import Mock, patch
 from uuid import UUID
 
 import httpx
+from check_migrations import runtime_url
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.pool import NullPool
 
 from paisa360_api.dependencies import AuthenticatedOwner, UnitOfWorkDependency, require_owner
 from paisa360_api.main import create_app
@@ -25,7 +27,7 @@ from paisa360_api.modules.accounts.infrastructure.repository import SqlAccountRe
 from paisa360_api.modules.jobs.domain.job import PLAID_TRANSACTION_SYNC, Job
 from paisa360_api.modules.jobs.infrastructure.outbox import SqlOutboxWriter
 from paisa360_api.modules.ledger.domain.entities import JournalEntry, Posting
-from paisa360_api.persistence.database import runtime_engine, session_factory
+from paisa360_api.persistence.database import migration_engine, runtime_engine, session_factory
 from paisa360_api.persistence.export import financial_record_reader
 from paisa360_api.persistence.models import (
     Account as AccountRow,
@@ -475,10 +477,15 @@ async def verify() -> None:
     engine = runtime_engine()
     sessions = session_factory(engine)
     try:
-        async with engine.begin() as connection:
-            await connection.exec_driver_sql(
-                "INSERT INTO auth.users (id) VALUES (%s), (%s)", (OWNER, OTHER)
-            )
+        # Supabase Auth owns its users table, so the runtime role cannot seed it.
+        admin = migration_engine(poolclass=NullPool)
+        try:
+            with admin.begin() as connection:
+                connection.exec_driver_sql(
+                    "INSERT INTO auth.users (id) VALUES (%s), (%s)", (OWNER, OTHER)
+                )
+        finally:
+            admin.dispose()
         async with sessions.begin() as session:
             session.add_all([User(id=OWNER), User(id=OTHER)])
             await session.flush()
@@ -589,5 +596,5 @@ if __name__ == "__main__":
     target = os.environ["MIGRATION_DATABASE_URL"]
     if make_url(target).database != "paisa360_migration_test":
         raise ValueError("Use the disposable paisa360_migration_test database.")
-    os.environ["DATABASE_URL"] = target
+    os.environ["DATABASE_URL"] = runtime_url(target)
     asyncio.run(verify(), loop_factory=asyncio.SelectorEventLoop)

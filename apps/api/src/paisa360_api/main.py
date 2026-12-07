@@ -1,3 +1,4 @@
+import logging
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -41,6 +42,8 @@ from paisa360_api.reporting import router as reporting_router
 from paisa360_api.statement_imports import router as statement_import_router
 from paisa360_api.transaction_management import router as transaction_router
 
+logger = logging.getLogger(__name__)
+
 
 class Liveness(BaseModel):
     status: Literal["ok"]
@@ -81,7 +84,11 @@ async def database_lifespan(application: FastAPI) -> AsyncIterator[None]:
             try:
                 cipher = PlaidTokenCipher.from_env()
             except ValueError:
-                pass
+                # Exchange and connection routes answer 503 until the key ring is fixed.
+                logger.warning(
+                    "Plaid Link is configured, but PLAID_TOKEN_ACTIVE_KEY or PLAID_TOKEN_KEYS "
+                    "is invalid, so accounts can't be linked."
+                )
             else:
                 application.state.plaid_connections = PlaidConnections(sessions, cipher)
                 application.state.plaid_exchange = PlaidExchange(
