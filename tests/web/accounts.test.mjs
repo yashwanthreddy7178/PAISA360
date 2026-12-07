@@ -1,8 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { createServer } from "node:http";
 import { after, before, test } from "node:test";
-import { setTimeout as wait } from "node:timers/promises";
 import {
   accountMetrics,
   accountNote,
@@ -12,6 +9,7 @@ import {
   parseName,
   resultFor,
 } from "../../apps/web/src/app/(workspace)/accounts/account-view.ts";
+import { renderPage, sendJson, startApp } from "./support/app-server.mjs";
 
 const TODAY = "2026-12-07";
 const valid = {
@@ -170,11 +168,7 @@ test("TC-FE-002 accounts group by country and count what needs attention", () =>
 
 // The rendering tests run the built app against a synthetic API. The session token
 // chooses the scenario.
-const sessionCookie = "__Host-paisa360-session";
 const pages = new Map();
-let api;
-let web;
-let base;
 
 function synthetic(token, after) {
   if (token === "down") return null;
@@ -190,20 +184,23 @@ function synthetic(token, after) {
     return rows.slice(start, start + 100);
   }
   return [
-    summary({ name: "Manual checking", balance: { amount: "1234.56" } }),
+    summary({
+      name: "Manual checking",
+      balance: { amount: "1234.56000000" },
+    }),
     summary({
       id: "00000000-0000-4000-8000-000000000002",
       name: "Home loan",
       currency: "INR",
       kind: "liability",
-      balance: { amount: "50000.00" },
+      balance: { amount: "50000.00000000" },
     }),
     plaid("Plaid checking", "connected", {
-      amount: "980.10",
+      amount: "980.10000000",
       effective_at: "2026-12-07T01:30:00Z",
     }),
     plaid("Plaid savings card", "repair_required", {
-      amount: "75.00",
+      amount: "75.00000000",
       effective_at: "2026-12-01T00:00:00Z",
       status: "stale",
     }),
@@ -214,82 +211,27 @@ function synthetic(token, after) {
   ];
 }
 
-async function freePort() {
-  const server = createServer();
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
-  await new Promise((resolve) => server.close(resolve));
-  return port;
-}
+let app;
 
 before(async () => {
-  api = createServer((request, response) => {
-    const url = new URL(request.url, "http://api.test");
-    const token = (request.headers.authorization ?? "").replace(/^Bearer /, "");
-    if (url.pathname === "/api/v1/auth/session") {
-      response.writeHead(token ? 204 : 401).end();
+  app = await startApp((url, token, request, response) => {
+    if (url.pathname !== "/api/v1/accounts" || request.method !== "GET") {
+      response.writeHead(404).end();
       return;
     }
-    if (url.pathname === "/api/v1/accounts" && request.method === "GET") {
-      pages.set(token, [...(pages.get(token) ?? []), url.search]);
-      const rows = synthetic(token, url.searchParams.get("after"));
-      if (rows === null) {
-        response.writeHead(503).end();
-        return;
-      }
-      response.writeHead(200, { "Content-Type": "application/json" });
-      response.end(JSON.stringify(rows));
-      return;
-    }
-    response.writeHead(404).end();
+    pages.set(token, [...(pages.get(token) ?? []), url.search]);
+    const rows = synthetic(token, url.searchParams.get("after"));
+    if (rows === null) response.writeHead(503).end();
+    else sendJson(response, rows);
   });
-  await new Promise((resolve) => api.listen(0, "127.0.0.1", resolve));
-  const port = await freePort();
-  base = `http://localhost:${port}`;
-  web = spawn(
-    process.execPath,
-    [
-      new URL(
-        "../../node_modules/next/dist/bin/next",
-        import.meta.url,
-      ).pathname.replace(/^\/([A-Za-z]:)/, "$1"),
-      "start",
-      "-p",
-      String(port),
-    ],
-    {
-      cwd: new URL("../../apps/web/", import.meta.url),
-      env: {
-        ...process.env,
-        PAISA360_API_ORIGIN: `http://127.0.0.1:${api.address().port}`,
-        PAISA360_WEB_ORIGIN: base,
-      },
-      stdio: "ignore",
-    },
-  );
-  for (let attempt = 0; attempt < 120; attempt++) {
-    try {
-      if ((await fetch(`${base}/signin`)).ok) return;
-    } catch {
-      // Not listening yet.
-    }
-    await wait(500);
-  }
-  throw new Error("The web app did not start within 60 seconds.");
 });
 
-after(() => {
-  web?.kill();
-  api?.close();
-});
+after(() => app?.stop());
 
 async function accountsPage(token) {
-  const response = await fetch(`${base}/accounts`, {
-    headers: { Cookie: `${sessionCookie}=${token}` },
-    redirect: "manual",
-  });
-  assert.equal(response.status, 200);
-  return response.text();
+  const { status, html } = await renderPage(app.base, "/accounts", token);
+  assert.equal(status, 200);
+  return html;
 }
 
 test("TC-FE-002 the page lists manual and linked accounts from the API", async () => {

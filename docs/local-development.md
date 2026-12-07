@@ -371,6 +371,16 @@ A manual account's balance is its ledger total today, so it has no report times.
 
 `GET /api/v1/accounts/{account_id}` returns one account, archived or not. `PATCH /api/v1/accounts/{account_id}` with `{"name": "…"}` renames it and returns it. A manual account's ledger name changes with it. Another owner's account returns 404. Run `python scripts/check_account_list.py` against a migrated disposable database, as `check_database.py` does, to verify these rules.
 
+### List and summarize transactions
+
+`GET /api/v1/transactions` returns transactions newest first, ordered by effective date and then ID. Page with `limit` (1–100, default 25) and `after`, the last ID of the previous page. A cursor that isn't one of the owner's transactions returns 422. Optional filters combine:
+
+- `month`, such as `2026-11`, or `start` and `end`, both inclusive dates. A month can't be combined with `start` or `end`.
+- `account_id`: activity on the account, including transfers into it.
+- `category_id`: a split transaction matches when one of its splits is in the category, and an unsplit transaction matches its own category. This is how budgets and reports count activity, so a split replaces the transaction's original category.
+
+`GET /api/v1/transactions/summary` takes the same filters and returns income, spending and the number of transactions for each month and currency, oldest month first. Totals stay in their own currency, so no exchange rate is needed. Transfers are left out. Split transactions count by allocation, so with a category filter only the matching splits are added. Another owner's account or category IDs return no data. Run `python scripts/check_transaction_filters.py` against a migrated disposable database to verify these rules.
+
 ### Sync Plaid transactions
 
 After account import, run Transactions Sync for the owner and connection UUIDs with the same Sandbox and database configuration.
@@ -411,7 +421,7 @@ After `npm run build`, run `node --test tests/web/accounts.test.mjs` to verify t
 
 ## Transactions
 
-Open `/transactions` for monthly totals and transaction activity. Use the account, month, category, and search controls to narrow the list. Filter values are kept in the URL so a reload preserves them. The monthly cards show the full month across all accounts. Entries and totals currently come from fixed synthetic records. The transaction API is needed for cursor pagination, saved edits, categories, split validation, and API error handling.
+Open `/transactions` for a month's transactions and totals. The page renders on the server from `GET /api/v1/transactions` and `GET /api/v1/transactions/summary`. It opens on the latest month with income or spending. Choose an account, month or category to narrow the list; the filters are kept in the URL, so a reload or a shared link keeps them. The cards show income, spending and the number of transactions for the filtered month in each currency, with transfers excluded. Spending shows as negative and income and refunds as positive. Transactions load 50 at a time, newest first; **Next page** follows the API cursor and **Back to newest** returns to the first page. Account names include archived accounts, so older transactions still show where they came from. Edit, categorize and split transactions on the Financial workspace page through **Manage posted transactions**.
 
 After `npm run build`, run `node --test tests/web/transactions.test.mjs` for the filter and render checks. The smoke workflow uploads results for [PFA1-29](https://yashwanth91007178.atlassian.net/browse/PFA1-29).
 

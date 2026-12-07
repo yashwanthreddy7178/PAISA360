@@ -202,11 +202,37 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Transactions */
+        /**
+         * List Transactions
+         * @description Newest first: by effective date, then ID, both descending.
+         */
         get: operations["listTransactions"];
         put?: never;
         /** Record Manual Transaction */
         post: operations["recordManualTransaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transactions/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Summarize Transactions
+         * @description Monthly income and spending in each currency, oldest month first.
+         *
+         *     Split transactions count by allocation, as in budgets and reports, so a category
+         *     filter counts only the matching splits.
+         */
+        get: operations["summarizeTransactions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1952,6 +1978,21 @@ export interface components {
         ConnectionStatus: "connected" | "repair_required" | "disconnected";
         /** @enum {string} */
         BalanceStatus: "fresh" | "stale" | "missing";
+        /**
+         * MonthlyActivity
+         * @description Income and spending for one month in one currency. Transfers are left out.
+         */
+        MonthlyActivity: {
+            /** Month */
+            month: string;
+            currency: components["schemas"]["Currency"];
+            /** Income */
+            income: string;
+            /** Expenses */
+            expenses: string;
+            /** Transactions */
+            transactions: number;
+        };
     };
     responses: {
         /** @description The request could not be completed. */
@@ -2402,7 +2443,18 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description The last transaction ID of the previous page. */
                 after?: string | null;
+                /** @description A calendar month, such as 2026-11. Not combined with start or end. */
+                month?: string | null;
+                /** @description First effective date, inclusive. */
+                start?: string | null;
+                /** @description Last effective date, inclusive. */
+                end?: string | null;
+                /** @description Activity on this account, including transfers into it. */
+                account_id?: string | null;
+                /** @description Activity in this category, including split allocations. */
+                category_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -2451,6 +2503,40 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    summarizeTransactions: {
+        parameters: {
+            query?: {
+                /** @description A calendar month, such as 2026-11. Not combined with start or end. */
+                month?: string | null;
+                /** @description First effective date, inclusive. */
+                start?: string | null;
+                /** @description Last effective date, inclusive. */
+                end?: string | null;
+                /** @description Activity on this account, including transfers into it. */
+                account_id?: string | null;
+                /** @description Activity in this category, including split allocations. */
+                category_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyActivity"][];
+                };
+            };
+            401: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

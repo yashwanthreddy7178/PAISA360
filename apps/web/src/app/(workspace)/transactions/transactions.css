@@ -111,3 +111,21 @@
     gap: 8px;
   }
 }
+
+.transactions-note {
+  color: var(--workspace-muted);
+  font-size: 13px;
+}
+
+.transactions-paging {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.transactions-filters .transactions-apply {
+  min-height: 40px;
+  font-size: 13px;
+}

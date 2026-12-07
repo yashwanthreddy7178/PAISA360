@@ -1,10 +1,50 @@
 import Link from "next/link";
+import { readAccounts } from "../accounts/account-data";
+import { todayUtc } from "../accounts/account-view";
+import { readFinance } from "../finance/finance-api";
 import { TransactionActivity } from "./transaction-activity";
+import { TransactionFilters } from "./transaction-filters";
+import {
+  type Category,
+  type MonthlyActivity,
+  type Transaction,
+  defaultMonth,
+  monthOptions,
+  readFilters,
+  summaryQuery,
+  transactionQuery,
+} from "./transaction-view";
 import "./transactions.css";
 
 export const metadata = { title: "Transactions | Paisa360" };
 
-export default function TransactionsPage() {
+export default async function TransactionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  // Archived accounts are included so older transactions still show their account.
+  const [params, accounts, categories, months] = await Promise.all([
+    searchParams,
+    readAccounts({ includeArchived: true }),
+    readFinance<Category[]>("categories"),
+    readFinance<MonthlyActivity[]>("transactions/summary"),
+  ]);
+  const today = todayUtc();
+  const filters = readFilters(params, defaultMonth(months ?? [], today));
+  const [transactions, summary] = await Promise.all([
+    readFinance<Transaction[]>(`transactions?${transactionQuery(filters)}`),
+    readFinance<MonthlyActivity[]>(
+      `transactions/summary?${summaryQuery(filters)}`,
+    ),
+  ]);
+  const accountOptions = [...(accounts ?? [])]
+    .sort((a, b) => a.name.localeCompare(b.name, "en"))
+    .map(({ id, name, archived_on }) => ({
+      id,
+      name: archived_on ? `${name} (archived)` : name,
+    }));
+
   return (
     <div className="transactions">
       <header className="transactions-header">
@@ -17,7 +57,26 @@ export default function TransactionsPage() {
         </Link>
       </header>
 
-      <TransactionActivity />
+      <TransactionFilters
+        filters={filters}
+        months={monthOptions(months ?? [], filters.month, today)}
+        accounts={accountOptions}
+        categories={Array.isArray(categories) ? categories : []}
+      />
+
+      <TransactionActivity
+        filters={filters}
+        transactions={Array.isArray(transactions) ? transactions : null}
+        summary={Array.isArray(summary) ? summary : null}
+        accounts={new Map(accountOptions.map(({ id, name }) => [id, name]))}
+        categories={
+          new Map(
+            (Array.isArray(categories) ? categories : []).map(
+              ({ id, name }) => [id, name],
+            ),
+          )
+        }
+      />
     </div>
   );
 }

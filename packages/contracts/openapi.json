@@ -865,8 +865,105 @@
                   "type": "null"
                 }
               ],
+              "description": "The last transaction ID of the previous page.",
               "title": "After"
-            }
+            },
+            "description": "The last transaction ID of the previous page."
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A calendar month, such as 2026-11. Not combined with start or end.",
+              "title": "Month"
+            },
+            "description": "A calendar month, such as 2026-11. Not combined with start or end."
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First effective date, inclusive.",
+              "title": "Start"
+            },
+            "description": "First effective date, inclusive."
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last effective date, inclusive.",
+              "title": "End"
+            },
+            "description": "Last effective date, inclusive."
+          },
+          {
+            "name": "account_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Activity on this account, including transfers into it.",
+              "title": "Account Id"
+            },
+            "description": "Activity on this account, including transfers into it."
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Activity in this category, including split allocations.",
+              "title": "Category Id"
+            },
+            "description": "Activity in this category, including split allocations."
           }
         ],
         "responses": {
@@ -894,6 +991,141 @@
             "$ref": "#/components/responses/Problem"
           },
           "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "description": "Newest first: by effective date, then ID, both descending."
+      }
+    },
+    "/api/v1/transactions/summary": {
+      "get": {
+        "summary": "Summarize Transactions",
+        "description": "Monthly income and spending in each currency, oldest month first.\n\nSplit transactions count by allocation, as in budgets and reports, so a category\nfilter counts only the matching splits.",
+        "operationId": "summarizeTransactions",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A calendar month, such as 2026-11. Not combined with start or end.",
+              "title": "Month"
+            },
+            "description": "A calendar month, such as 2026-11. Not combined with start or end."
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First effective date, inclusive.",
+              "title": "Start"
+            },
+            "description": "First effective date, inclusive."
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last effective date, inclusive.",
+              "title": "End"
+            },
+            "description": "Last effective date, inclusive."
+          },
+          {
+            "name": "account_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Activity on this account, including transfers into it.",
+              "title": "Account Id"
+            },
+            "description": "Activity on this account, including transfers into it."
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Activity in this category, including split allocations.",
+              "title": "Category Id"
+            },
+            "description": "Activity in this category, including split allocations."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MonthlyActivity"
+                  },
+                  "title": "Response Summarizetransactions"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
             "$ref": "#/components/responses/Problem"
           },
           "503": {
@@ -5585,6 +5817,34 @@
       "BalanceStatus": {
         "type": "string",
         "enum": ["fresh", "stale", "missing"]
+      },
+      "MonthlyActivity": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}$",
+            "title": "Month"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "income": {
+            "type": "string",
+            "title": "Income"
+          },
+          "expenses": {
+            "type": "string",
+            "title": "Expenses"
+          },
+          "transactions": {
+            "type": "integer",
+            "title": "Transactions"
+          }
+        },
+        "type": "object",
+        "required": ["month", "currency", "income", "expenses", "transactions"],
+        "title": "MonthlyActivity",
+        "description": "Income and spending for one month in one currency. Transfers are left out."
       }
     },
     "responses": {
