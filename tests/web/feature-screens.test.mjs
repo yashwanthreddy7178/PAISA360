@@ -75,6 +75,7 @@ test("each supplied design has a rendered route with its principal sections", as
     // other page tests render them against a synthetic API.
     const dynamic = [
       "budgets",
+      "debts",
       "income",
       "investments",
       "goals",
@@ -115,15 +116,6 @@ test("the account connection screen offers Plaid and manual entry", async () => 
   );
   assert.ok(plaidButton);
   assert.doesNotMatch(plaidButton[1], /\bdisabled\b/);
-});
-
-test("the debt screen offers manual tracking while Plaid imports are off", async () => {
-  const html = await readFile(new URL("debts.html", output), "utf8");
-  assert.ok(html.includes("Plaid liability details are unavailable."));
-  assert.match(
-    html,
-    /href="\/accounts#add-manual-account"[^>]*>Add a manual account<\/a>/,
-  );
 });
 
 // Workspace pages show only what the API returns. These patterns catch the forms the

@@ -163,7 +163,8 @@ def parse_schedule(text: str, currency: str) -> SchedulePreview:
 async def schedule_for_owner(
     data: ScheduleInput, owner: UUID, session: FinancialSession, *, lock: bool
 ) -> SchedulePreview:
-    query = select(Debt).filter_by(id=data.debt_id, owner_id=owner)
+    # A closed debt keeps its schedules but takes no new ones.
+    query = select(Debt).filter_by(id=data.debt_id, owner_id=owner, closed_on=None)
     debt = await session.scalar(query)
     if debt is None:
         raise HTTPException(status_code=404)

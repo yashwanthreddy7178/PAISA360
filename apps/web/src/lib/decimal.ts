@@ -62,6 +62,26 @@ export function compareDecimal(left: string, right: string) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+/** The same amount without trailing fractional zeros: "0.09500000" becomes "0.095". */
+export function trimDecimal(value: string) {
+  const { negative, whole, fraction } = parts(value);
+  const kept = fraction.replace(/0+$/, "");
+  const sign = negative && /[1-9]/.test(whole + kept) ? "-" : "";
+  return `${sign}${whole.replace(/^0+(?=\d)/, "")}${kept ? `.${kept}` : ""}`;
+}
+
+/**
+ * `value` times ten to the power `places`, exactly. Shift by 2 to turn a rate such as
+ * "0.095" into the percentage "9.5", and by -2 to turn it back.
+ */
+export function shiftDecimal(value: string, places: number) {
+  const { negative, whole, fraction } = parts(value);
+  const scale = fraction.length - places;
+  const digits = `${whole}${fraction}${"0".repeat(Math.max(0, -scale))}`;
+  const units = BigInt(digits);
+  return trimDecimal(format(negative ? -units : units, Math.max(0, scale)));
+}
+
 /**
  * `part` as a percentage of `whole`, rounded half away from zero to `places` decimal
  * places. Null when `whole` is zero.

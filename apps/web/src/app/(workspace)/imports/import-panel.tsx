@@ -185,7 +185,10 @@ export function ImportPanel({
                 first.
               </>
             ) : (
-              "Repayment schedules attach to a stored debt, and there are none yet."
+              <>
+                Repayment schedules attach to a stored debt.{" "}
+                <Link href="/debts#add-debt">Add a debt</Link> first.
+              </>
             )}
           </p>
         ) : (

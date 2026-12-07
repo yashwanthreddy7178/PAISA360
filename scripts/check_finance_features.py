@@ -308,19 +308,23 @@ def main() -> None:
         )
         assert Decimal(rupee_line["valued_amount"]) == Decimal("1.35")
 
-        debt = uuid4()
-        with engine.begin() as connection:
-            connection.execute(
-                text("""
-                    INSERT INTO paisa360.debts
-                        (id, owner_id, name, currency, original_principal, minimum_payment, term_months, originated_on)
-                    VALUES (:debt, :owner, 'Synthetic education loan', 'INR', 75, 100, 1, :day)
-                """),
-                {"debt": debt, "owner": owner, "day": start},
-            )
-        assert call("GET", "debts").json() == [
-            {"id": str(debt), "name": "Synthetic education loan", "currency": "INR"}
-        ]
+        debt = call(
+            "POST",
+            "debts",
+            201,
+            json={
+                "name": "Synthetic education loan",
+                "currency": "INR",
+                "original_principal": "75",
+                "minimum_payment": "100",
+                "term_months": 1,
+                "originated_on": str(start),
+                "annual_rate": "0",
+            },
+        ).json()["id"]
+        assert [
+            (item["id"], item["name"], item["currency"]) for item in call("GET", "debts").json()
+        ] == [(debt, "Synthetic education loan", "INR")]
         others = client.get("debts", headers={"Authorization": "other"})
         assert others.status_code == 200 and others.json() == []
         schedule = {

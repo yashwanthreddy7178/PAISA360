@@ -591,9 +591,53 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Debts */
+        /**
+         * List Debts
+         * @description List the owner's debts by name. Closed debts are left out unless requested.
+         */
         get: operations["listDebts"];
         put?: never;
+        /** Create Debt */
+        post: operations["createDebt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/debts/{debt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Debt
+         * @description Rename a debt, change its minimum payment, or close or reopen it.
+         */
+        patch: operations["updateDebt"];
+        trace?: never;
+    };
+    "/api/v1/debts/{debt_id}/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record Debt Rate
+         * @description Record the annual rate from a date on. Recording the same date again replaces it.
+         */
+        put: operations["recordDebtRate"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2021,6 +2065,95 @@ export interface components {
             name: string;
             currency: components["schemas"]["Currency"];
         };
+        /** StoredDebt */
+        StoredDebt: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            currency: components["schemas"]["Currency"];
+            /** Original Principal */
+            original_principal: string;
+            /** Minimum Payment */
+            minimum_payment: string;
+            /** Term Months */
+            term_months: number;
+            /**
+             * Originated On
+             * Format: date
+             */
+            originated_on: string;
+            /** Account Id */
+            account_id: string | null;
+            /** Closed On */
+            closed_on: string | null;
+            /**
+             * Annual Rate
+             * @description The rate in effect today, if any.
+             */
+            annual_rate: string | null;
+            /** Rates */
+            rates: components["schemas"]["StoredDebtRate"][];
+        };
+        /** StoredDebtRate */
+        StoredDebtRate: {
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /** Annual Rate */
+            annual_rate: string;
+        };
+        /** DebtCreate */
+        DebtCreate: {
+            /** Name */
+            name: string;
+            currency: components["schemas"]["Currency"];
+            /** Original Principal */
+            original_principal: string;
+            /** Minimum Payment */
+            minimum_payment: string;
+            /** Term Months */
+            term_months: number;
+            /**
+             * Originated On
+             * Format: date
+             */
+            originated_on: string;
+            /**
+             * Annual Rate
+             * @description The rate from the origination date.
+             */
+            annual_rate: string;
+            /**
+             * Account Id
+             * @description An open liability account in the debt's currency.
+             */
+            account_id?: string | null;
+        };
+        /** DebtUpdate */
+        DebtUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Minimum Payment */
+            minimum_payment?: string | null;
+            /** Closed */
+            closed?: boolean | null;
+        };
+        /** DebtRateChange */
+        DebtRateChange: {
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /** Annual Rate */
+            annual_rate: string;
+        };
     };
     responses: {
         /** @description The request could not be completed. */
@@ -3167,7 +3300,9 @@ export interface operations {
     };
     listDebts: {
         parameters: {
-            query?: never;
+            query?: {
+                include_closed?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3180,10 +3315,98 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DebtSummary"][];
+                    "application/json": components["schemas"]["StoredDebt"][];
                 };
             };
             401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    createDebt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebtCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredDebt"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    updateDebt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                debt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebtUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredDebt"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    recordDebtRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                debt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebtRateChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredDebt"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };
     };

@@ -434,7 +434,7 @@ After `npm run build`, run `node --test tests/web/transactions.test.mjs` for the
 
 ## Workspace feature screens
 
-The workspace includes Budgets, Debts, Income, Investments, Goals, Bills, Reports, Documents, AI Assistant, Settings, and Connect account. Budgets, Income, Reports, Documents, Investments, Goals, and Bills read owner data through FastAPI and render on the server for each request. Documents previews and confirms statement and loan schedule imports, as described in [FX valuation and file imports](fx-and-imports.md). Apply the Alembic head to a local synthetic database to exercise these screens.
+The workspace includes Budgets, Debts, Income, Investments, Goals, Bills, Reports, Documents, AI Assistant, Settings, and Connect account. Budgets, Debts, Income, Reports, Documents, Investments, Goals, and Bills read owner data through FastAPI and render on the server for each request. Documents previews and confirms statement and loan schedule imports, as described in [FX valuation and file imports](fx-and-imports.md). Apply the Alembic head to a local synthetic database to exercise these screens.
 
 - Budgets shows one month from `GET /api/v1/budgets?month=`; the month links move between months and keep the choice in the URL. Each currency has planned (with any rollover carried from last month), spent and remaining amounts. Each category shows spending against its available amount, and **Upcoming budget review** lists the categories over budget and those at 80% or more. Set budgets on the Financial workspace page.
 - Income lists every pay period from `GET /api/v1/payroll` with its net, gross and deductions. Each currency shows net pay received this month, the next expected paycheck and the total not yet received. A paycheck past its expected date without a receipt is marked overdue.
@@ -450,6 +450,22 @@ Each screen has a route folder with its own `page.tsx` and stylesheet. Keep scre
 Workspace pages show only figures that come from the API. Every page that loads owner data has an unavailable state, from the shared `ErrorState`, and an empty state, from `EmptyState`. An unavailable API never signs the owner out. Settings describes how currencies and dates work today; saved preferences need an API first. The AI Assistant controls stay disabled until the assistant exists.
 
 After `npm run build`, run `node --test tests/web/feature-screens.test.mjs` to verify that each of the eleven routes exists and the static ones render. It also fails if a workspace source file has a sample-data name, imports one, or writes an amount into the code, such as `$3,500` or `amount: "12350.00"`. Run `node --test tests/web/finance-screens.test.mjs` to render Budgets, Income and Reports against a synthetic API. The smoke workflow uploads both results.
+
+### Stored debts
+
+The Debts page lists the owner's debts from `GET /api/v1/debts?include_closed=true`. Each row shows the term, start date, amount borrowed, minimum payment, the annual rate in effect today and any linked account. **Add a debt** asks for the name, currency, amount borrowed, minimum monthly payment, term in months (1 to 600), start date and annual rate. The start date can't be in the future. The rate is entered as a percentage and sent to `POST /api/v1/debts` as a decimal fraction, so 9.5% is stored as `0.095`. A debt can link to an open manual or linked liability account in its own currency.
+
+From each row's menu you can:
+
+- **Edit** the name and minimum payment (`PATCH /api/v1/debts/{id}`).
+- Record a **Rate change** from a date (`PUT /api/v1/debts/{id}/rates`). Saving the same date again replaces that rate, and a rate can't start before the debt did.
+- **Close** the debt.
+
+A debt is never deleted. Closing keeps its rates and imported schedules. It removes the debt from the active list and from the Documents page, and blocks rate changes until it is reopened from **Closed debts**. Each change is recorded in the audit log. Amounts and rates come back as fixed-point decimal strings, so a stored zero is `0.00000000`. Revision `0019_debt_closing` adds `debts.closed_on`.
+
+In the forecast, **Fill in from a stored debt** copies the name, currency, amount borrowed, minimum payment and rate history. When the debt is linked to an account that has a balance, the lender balance and its date are filled in too. Enter the next due date and any EMI or fee yourself.
+
+`python scripts/check_database.py` runs `check_debts.py` against migrated PostgreSQL. After `npm run build`, run `node --test tests/web/debts.test.mjs` to check the page, its validation and its server actions against a synthetic API. The smoke workflow uploads the results.
 
 ## Install and accessibility checks
 

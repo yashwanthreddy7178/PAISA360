@@ -1,23 +1,92 @@
 "use client";
 
 import type { components } from "@paisa360/api-client";
-import { useRef, useState, useTransition, type SubmitEvent } from "react";
+import {
+  Fragment,
+  useRef,
+  useState,
+  useTransition,
+  type SubmitEvent,
+} from "react";
 import { Button, TextField } from "../../../components/ui/form";
 import { forecastDebt } from "./actions";
+import type { ForecastPrefill } from "./debt-view";
 import styles from "./debts.module.css";
 
 type Result = components["schemas"]["ScenarioResult"];
 type Debt = components["schemas"]["DebtInput"];
 type Forecast = components["schemas"]["Forecast"];
 
-function DebtFields({ id, remove }: { id: number; remove?: () => void }) {
+function DebtFields({
+  id,
+  prefills,
+  remove,
+}: {
+  id: number;
+  prefills: ForecastPrefill[];
+  remove?: () => void;
+}) {
+  const [chosen, setChosen] = useState<ForecastPrefill>();
   return (
     <fieldset className={styles.fields}>
       <legend>Debt {id}</legend>
-      <TextField label="Name" name={`${id}-name`} maxLength={120} required />
+      {prefills.length > 0 && (
+        <label className={styles.wide}>
+          Fill in from a stored debt
+          <select
+            className="ui-input"
+            value={chosen?.id ?? ""}
+            onChange={(event) =>
+              setChosen(
+                prefills.find((prefill) => prefill.id === event.target.value),
+              )
+            }
+          >
+            <option value="">Enter the details yourself</option>
+            {prefills.map((prefill) => (
+              <option key={prefill.id} value={prefill.id}>
+                {prefill.name} ({prefill.currency})
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {/* A new key remounts the fields, so they take the chosen debt's values. */}
+      <Fragment key={chosen?.id ?? "blank"}>
+        <DebtDetails id={id} prefill={chosen} />
+      </Fragment>
+      {remove && (
+        <Button onClick={remove} aria-label={`Remove debt ${id}`}>
+          Remove debt
+        </Button>
+      )}
+    </fieldset>
+  );
+}
+
+function DebtDetails({
+  id,
+  prefill,
+}: {
+  id: number;
+  prefill?: ForecastPrefill;
+}) {
+  return (
+    <>
+      <TextField
+        label="Name"
+        name={`${id}-name`}
+        maxLength={120}
+        defaultValue={prefill?.name}
+        required
+      />
       <label>
         Contractual currency
-        <select className="ui-input" name={`${id}-currency`}>
+        <select
+          className="ui-input"
+          name={`${id}-currency`}
+          defaultValue={prefill?.currency ?? "USD"}
+        >
           <option>USD</option>
           <option>INR</option>
         </select>
@@ -26,12 +95,14 @@ function DebtFields({ id, remove }: { id: number; remove?: () => void }) {
         label="Original principal"
         name={`${id}-principal`}
         inputMode="decimal"
+        defaultValue={prefill?.originalPrincipal}
         required
       />
       <TextField
         label="Lender balance"
         name={`${id}-balance`}
         inputMode="decimal"
+        defaultValue={prefill?.lenderBalance}
         required
       />
       <label>
@@ -40,6 +111,7 @@ function DebtFields({ id, remove }: { id: number; remove?: () => void }) {
           className="ui-input"
           name={`${id}-balance-date`}
           type="date"
+          defaultValue={prefill?.balanceDate}
           required
         />
       </label>
@@ -56,6 +128,7 @@ function DebtFields({ id, remove }: { id: number; remove?: () => void }) {
         label="Minimum payment"
         name={`${id}-minimum`}
         inputMode="decimal"
+        defaultValue={prefill?.minimumPayment}
       />
       <TextField
         label="Fixed installment (EMI)"
@@ -85,15 +158,11 @@ function DebtFields({ id, remove }: { id: number; remove?: () => void }) {
           className="ui-input"
           name={`${id}-rates`}
           aria-describedby={`debt-rate-help-${id}`}
+          defaultValue={prefill?.rates}
           rows={3}
         />
       </label>
-      {remove && (
-        <Button onClick={remove} aria-label={`Remove debt ${id}`}>
-          Remove debt
-        </Button>
-      )}
-    </fieldset>
+    </>
   );
 }
 
@@ -125,7 +194,7 @@ function toDebt(id: number, form: FormData): Debt {
   };
 }
 
-export function DebtForecast() {
+export function DebtForecast({ prefills }: { prefills: ForecastPrefill[] }) {
   const [ids, setIds] = useState([1]);
   const nextId = useRef(2);
   const [result, setResult] = useState<Result>();
@@ -215,6 +284,7 @@ export function DebtForecast() {
             <DebtFields
               key={id}
               id={id}
+              prefills={prefills}
               remove={
                 ids.length > 1
                   ? () => setIds(ids.filter((item) => item !== id))

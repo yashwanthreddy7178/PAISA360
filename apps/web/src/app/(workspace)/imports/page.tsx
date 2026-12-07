@@ -2,7 +2,7 @@ import { readAccounts } from "../accounts/account-data";
 import { FeatureHeader } from "../feature-screen";
 import { readFinance } from "../finance/finance-api";
 import { ImportPanel } from "./import-panel";
-import type { DebtSummary, Target } from "./import-view";
+import type { StoredDebt, Target } from "./import-view";
 import styles from "./imports.module.css";
 
 export const metadata = { title: "Documents | Paisa360" };
@@ -10,7 +10,8 @@ export const metadata = { title: "Documents | Paisa360" };
 export default async function ImportsPage() {
   const [accounts, debts] = await Promise.all([
     readAccounts(),
-    readFinance<DebtSummary[]>("debts"),
+    // Open debts only: a closed debt takes no new schedules.
+    readFinance<StoredDebt[]>("debts"),
   ]);
   // Statements import into active manual accounts; linked accounts sync from Plaid.
   const statementTargets: Target[] | null = accounts

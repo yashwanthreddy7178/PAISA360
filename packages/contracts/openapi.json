@@ -2154,23 +2154,195 @@
     "/api/v1/debts": {
       "get": {
         "summary": "List Debts",
+        "description": "List the owner's debts by name. Closed debts are left out unless requested.",
         "operationId": "listDebts",
+        "parameters": [
+          {
+            "name": "include_closed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Closed"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/DebtSummary"
-                  },
                   "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoredDebt"
+                  },
                   "title": "Response Listdebts"
                 }
               }
             }
           },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
           "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Create Debt",
+        "operationId": "createDebt",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DebtCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredDebt"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/debts/{debt_id}": {
+      "patch": {
+        "summary": "Update Debt",
+        "description": "Rename a debt, change its minimum payment, or close or reopen it.",
+        "operationId": "updateDebt",
+        "parameters": [
+          {
+            "name": "debt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Debt Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DebtUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredDebt"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/debts/{debt_id}/rates": {
+      "put": {
+        "summary": "Record Debt Rate",
+        "description": "Record the annual rate from a date on. Recording the same date again replaces it.",
+        "operationId": "recordDebtRate",
+        "parameters": [
+          {
+            "name": "debt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Debt Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DebtRateChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredDebt"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
             "$ref": "#/components/responses/Problem"
           },
           "503": {
@@ -5897,6 +6069,239 @@
         "type": "object",
         "required": ["id", "name", "currency"],
         "title": "DebtSummary"
+      },
+      "StoredDebt": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "original_principal": {
+            "type": "string",
+            "title": "Original Principal"
+          },
+          "minimum_payment": {
+            "type": "string",
+            "title": "Minimum Payment"
+          },
+          "term_months": {
+            "type": "integer",
+            "title": "Term Months"
+          },
+          "originated_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Originated On"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "closed_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed On"
+          },
+          "annual_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Rate",
+            "description": "The rate in effect today, if any."
+          },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/StoredDebtRate"
+            },
+            "type": "array",
+            "title": "Rates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "currency",
+          "original_principal",
+          "minimum_payment",
+          "term_months",
+          "originated_on",
+          "account_id",
+          "closed_on",
+          "annual_rate",
+          "rates"
+        ],
+        "title": "StoredDebt"
+      },
+      "StoredDebtRate": {
+        "properties": {
+          "effective_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective From"
+          },
+          "annual_rate": {
+            "type": "string",
+            "title": "Annual Rate"
+          }
+        },
+        "type": "object",
+        "required": ["effective_from", "annual_rate"],
+        "title": "StoredDebtRate"
+      },
+      "DebtCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "original_principal": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Original Principal"
+          },
+          "minimum_payment": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$",
+            "title": "Minimum Payment"
+          },
+          "term_months": {
+            "type": "integer",
+            "maximum": 600.0,
+            "minimum": 1.0,
+            "title": "Term Months"
+          },
+          "originated_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Originated On"
+          },
+          "annual_rate": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]{0,3})(?:\\.[0-9]{1,8})?$",
+            "title": "Annual Rate",
+            "description": "The rate from the origination date."
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id",
+            "description": "An open liability account in the debt's currency."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "currency",
+          "original_principal",
+          "minimum_payment",
+          "term_months",
+          "originated_on",
+          "annual_rate"
+        ],
+        "title": "DebtCreate"
+      },
+      "DebtUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "minimum_payment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,8})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Payment"
+          },
+          "closed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DebtUpdate"
+      },
+      "DebtRateChange": {
+        "properties": {
+          "effective_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective From"
+          },
+          "annual_rate": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]{0,3})(?:\\.[0-9]{1,8})?$",
+            "title": "Annual Rate"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["effective_from", "annual_rate"],
+        "title": "DebtRateChange"
       }
     },
     "responses": {

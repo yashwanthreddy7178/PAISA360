@@ -4,7 +4,7 @@ import type { components } from "@paisa360/api-client";
 
 export type StatementPreview = components["schemas"]["Preview"];
 export type SchedulePreview = components["schemas"]["SchedulePreview"];
-export type DebtSummary = components["schemas"]["DebtSummary"];
+export type StoredDebt = components["schemas"]["StoredDebt"];
 export type ImportKind = "statement" | "schedule";
 export type Target = { id: string; name: string; currency: string };
 

@@ -216,6 +216,7 @@ class Debt(OwnedRecord, Base):
     minimum_payment: Mapped[Decimal] = mapped_column(Numeric(24, 8))
     term_months: Mapped[int] = mapped_column(Integer)
     originated_on: Mapped[date] = mapped_column(Date)
+    closed_on: Mapped[date | None] = mapped_column(Date)
 
 
 class DebtRate(OwnedRecord, Base):

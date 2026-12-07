@@ -21,7 +21,7 @@ EXPORT_FIELDS = {
     "ledger_accounts": "id account_id currency name kind",
     "journal_entries": "id transaction_id reverses_entry_id replaces_entry_id fx_rate_id effective_date recorded_at",
     "journal_postings": "id entry_id ledger_account_id currency amount",
-    "debts": "id account_id name currency original_principal minimum_payment term_months originated_on",
+    "debts": "id account_id name currency original_principal minimum_payment term_months originated_on closed_on",
     "rate_history": "id debt_id effective_from annual_rate",
     "debt_payments": "id debt_id entry_id effective_date currency amount",
     "budgets": "id category_id period_start currency planned_amount",
