@@ -333,6 +333,8 @@ From the repository root, run the one-shot worker with the same Sandbox credenti
 & .venv/Scripts/python.exe -m paisa360_api.persistence.plaid_initial_sync --limit 20
 ```
 
+In E2 and E3, a scheduled Lambda function runs the same work every minute. See [hosted environments](hosted-environments.md#add-the-plaid-worker-to-an-existing-environment).
+
 The worker processes due account-import jobs using `/accounts/get`. It imports accounts with supported ISO currencies and preserves a reported zero. An unavailable current balance stays missing. If Plaid omits the balance update time, Paisa360 records the fetch time and marks the balance stale. Failed jobs retry on later worker runs and are marked dead-letter after four attempts. The same command consumes initial transaction sync and verified webhook jobs.
 
 ### Sync Plaid transactions
