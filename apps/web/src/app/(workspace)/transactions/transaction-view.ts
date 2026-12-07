@@ -100,16 +100,18 @@ export function monthOptions(
   selected: string,
   today: string,
 ) {
-  return [
-    ...new Set([
-      ...months.map(({ month }) => month),
-      selected,
-      today.slice(0, 7),
-    ]),
-  ]
-    .sort()
-    .reverse()
-    .map((month) => ({ month, label: monthLabel(month) }));
+  return (
+    [
+      ...new Set([
+        ...months.map(({ month }) => month),
+        selected,
+        today.slice(0, 7),
+      ]),
+    ]
+      // YYYY-MM strings sort by date when compared as text.
+      .sort((a, b) => (a < b ? 1 : a > b ? -1 : 0))
+      .map((month) => ({ month, label: monthLabel(month) }))
+  );
 }
 
 function negate(amount: string) {

@@ -7,6 +7,14 @@ const currencyFormat = {
   INR: new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }),
 };
 
+// Drop trailing zeros past two places. A loop, so long input can't make a regular
+// expression backtrack.
+function centsOrMore(fraction: string) {
+  let end = fraction.length;
+  while (end > 2 && fraction[end - 1] === "0") end--;
+  return fraction.slice(0, end).padEnd(2, "0");
+}
+
 export function Money({
   amount,
   currency,
@@ -32,9 +40,7 @@ export function Money({
   const formatted = currencyFormat[currency]
     .formatToParts(integer)
     .map((part) =>
-      part.type === "fraction"
-        ? fraction.replace(/0+$/, "").padEnd(2, "0")
-        : part.value,
+      part.type === "fraction" ? centsOrMore(fraction) : part.value,
     )
     .join("");
 
