@@ -318,6 +318,11 @@ def main() -> None:
                 """),
                 {"debt": debt, "owner": owner, "day": start},
             )
+        assert call("GET", "debts").json() == [
+            {"id": str(debt), "name": "Synthetic education loan", "currency": "INR"}
+        ]
+        others = client.get("debts", headers={"Authorization": "other"})
+        assert others.status_code == 200 and others.json() == []
         schedule = {
             "debt_id": str(debt),
             "filename": "synthetic.csv",

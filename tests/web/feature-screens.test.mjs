@@ -79,6 +79,7 @@ test("each supplied design has a rendered route with its principal sections", as
       "goals",
       "bills",
       "reports",
+      "imports",
     ];
     if (dynamic.includes(route)) {
       const manifest = JSON.parse(

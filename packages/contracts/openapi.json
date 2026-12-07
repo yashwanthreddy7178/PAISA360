@@ -2151,6 +2151,39 @@
         }
       }
     },
+    "/api/v1/debts": {
+      "get": {
+        "summary": "List Debts",
+        "operationId": "listDebts",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DebtSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Listdebts"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ]
+      }
+    },
     "/api/v1/debts/scenarios": {
       "post": {
         "summary": "Debt Scenario",
@@ -5845,6 +5878,25 @@
         "required": ["month", "currency", "income", "expenses", "transactions"],
         "title": "MonthlyActivity",
         "description": "Income and spending for one month in one currency. Transfers are left out."
+      },
+      "DebtSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "currency"],
+        "title": "DebtSummary"
       }
     },
     "responses": {

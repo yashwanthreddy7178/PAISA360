@@ -29,6 +29,7 @@ test("each workspace destination is rendered with the matching current link", as
       "budgets",
       "income",
       "reports",
+      "imports",
       "investments",
       "goals",
       "bills",

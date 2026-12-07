@@ -434,7 +434,7 @@ After `npm run build`, run `node --test tests/web/transactions.test.mjs` for the
 
 ## Workspace feature screens
 
-The workspace includes Budgets, Debts, Income, Investments, Goals, Bills, Reports, Documents, AI Assistant, Settings, and Connect account. Budgets, Income, Reports, Investments, Goals, and Bills read owner data through FastAPI and render on the server for each request. Apply the Alembic head to a local synthetic database to exercise these screens.
+The workspace includes Budgets, Debts, Income, Investments, Goals, Bills, Reports, Documents, AI Assistant, Settings, and Connect account. Budgets, Income, Reports, Documents, Investments, Goals, and Bills read owner data through FastAPI and render on the server for each request. Documents previews and confirms statement and loan schedule imports, as described in [FX valuation and file imports](fx-and-imports.md). Apply the Alembic head to a local synthetic database to exercise these screens.
 
 - Budgets shows one month from `GET /api/v1/budgets?month=`; the month links move between months and keep the choice in the URL. Each currency has planned (with any rollover carried from last month), spent and remaining amounts. Each category shows spending against its available amount, and **Upcoming budget review** lists the categories over budget and those at 80% or more. Set budgets on the Financial workspace page.
 - Income lists every pay period from `GET /api/v1/payroll` with its net, gross and deductions. Each currency shows net pay received this month, the next expected paycheck and the total not yet received. A paycheck past its expected date without a receipt is marked overdue.
