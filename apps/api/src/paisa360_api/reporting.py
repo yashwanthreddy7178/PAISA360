@@ -13,7 +13,7 @@ from paisa360_api.budgets import activity_allocations
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.financial import PRIVATE, serialize_csv
 from paisa360_api.manual_accounts import balances
-from paisa360_api.modules.accounts.domain.balances import PLAID_CACHED_BALANCE_SOURCE
+from paisa360_api.modules.accounts.domain.balances import BALANCE_MAX_AGE, reported_status
 from paisa360_api.modules.accounts.domain.money import Money
 from paisa360_api.modules.accounts.infrastructure.balances import SqlBalanceRepository
 from paisa360_api.modules.ledger.domain.entities import Currency
@@ -171,14 +171,7 @@ async def net_worth(
                 report = snapshot.report
                 amount, source = report.amount, report.source
                 effective, observed = report.effective_at, report.observed_at
-                status = (
-                    "stale"
-                    if (
-                        source == PLAID_CACHED_BALANCE_SOURCE
-                        or cutoff - effective > timedelta(days=2)
-                    )
-                    else "fresh"
-                )
+                status = reported_status(source, effective, cutoff)
         valued, quote = (
             await valuation.value(amount, account.currency, day)
             if amount is not None
@@ -187,7 +180,7 @@ async def net_worth(
         if (
             status == "fresh"
             and quote is not None
-            and cutoff - quote.effective_at > timedelta(days=2)
+            and cutoff - quote.effective_at > BALANCE_MAX_AGE
         ):
             status = "stale"
         if valued is None or kind not in ("asset", "liability"):

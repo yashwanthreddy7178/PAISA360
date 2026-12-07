@@ -16,6 +16,8 @@ from paisa360_api.persistence.models import Consent, Institution, ProviderConnec
 from paisa360_api.persistence.plaid_credentials import PlaidCredentialStore
 from paisa360_api.plaid_token_crypto import PlaidTokenCipher
 
+type ConnectionStatus = Literal["connected", "repair_required", "disconnected"]
+
 
 class PlaidConnectionUnavailable(LookupError):
     pass
@@ -29,8 +31,18 @@ class PlaidRepairIncomplete(ValueError):
 class PlaidConnectionSummary:
     connection_id: UUID
     institution: str
-    status: Literal["connected", "repair_required", "disconnected"]
+    status: ConnectionStatus
     consent_expires_at: datetime | None
+
+
+def connection_status(connection: ProviderConnection, now: datetime) -> ConnectionStatus:
+    """A disconnect wins. Otherwise a flagged repair or an expired consent needs repair."""
+    expiry = connection.plaid_consent_expires_at
+    if connection.disconnected_at is not None:
+        return "disconnected"
+    if connection.plaid_repair_required or (expiry is not None and expiry <= now):
+        return "repair_required"
+    return "connected"
 
 
 class PlaidConnections:
@@ -55,13 +67,14 @@ class PlaidConnections:
             now = datetime.now(UTC)
             summaries = []
             for connection, name in rows:
-                expiry = connection.plaid_consent_expires_at
-                status: Literal["connected", "repair_required", "disconnected"] = "connected"
-                if connection.disconnected_at is not None:
-                    status = "disconnected"
-                elif connection.plaid_repair_required or (expiry is not None and expiry <= now):
-                    status = "repair_required"
-                summaries.append(PlaidConnectionSummary(connection.id, name, status, expiry))
+                summaries.append(
+                    PlaidConnectionSummary(
+                        connection.id,
+                        name,
+                        connection_status(connection, now),
+                        connection.plaid_consent_expires_at,
+                    )
+                )
             return summaries
 
     async def _lock(

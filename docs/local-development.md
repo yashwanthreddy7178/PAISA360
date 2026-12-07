@@ -358,6 +358,19 @@ In E2 and E3, a scheduled Lambda function runs the same work every minute. See [
 
 The worker processes due account-import jobs using `/accounts/get`. It imports accounts with supported ISO currencies and preserves a reported zero. An unavailable current balance stays missing. If Plaid omits the balance update time, Paisa360 records the fetch time and marks the balance stale. Failed jobs retry on later worker runs and are marked dead-letter after four attempts. The same command consumes initial transaction sync and verified webhook jobs.
 
+### List accounts
+
+`GET /api/v1/accounts` lists the owner's manual and linked accounts by ID. Each account has:
+
+- `source`: `manual`, `plaid`, or `other` for accounts created by neither path
+- `kind`: `asset` or `liability`, or null when Plaid reports another type
+- for linked accounts, the `institution`, the `connection_id` and the `connection_status`: `connected`, `repair_required` or `disconnected`, as in the Plaid connections list
+- `balance`: the latest balance with its `source`, report times and `status`
+
+A manual account's balance is its ledger total today, so it has no report times. A linked account's balance is its latest report. It is `stale` when Plaid served a cached value or the report is older than two days, and `missing` when nothing has been reported. Archived accounts are left out unless you pass `include_archived=true`. Page with `limit` (1–100, default 25) and `after`, the last ID of the previous page.
+
+`GET /api/v1/accounts/{account_id}` returns one account, archived or not. `PATCH /api/v1/accounts/{account_id}` with `{"name": "…"}` renames it and returns it. A manual account's ledger name changes with it. Another owner's account returns 404. Run `python scripts/check_account_list.py` against a migrated disposable database, as `check_database.py` does, to verify these rules.
+
 ### Sync Plaid transactions
 
 After account import, run Transactions Sync for the owner and connection UUIDs with the same Sandbox and database configuration.

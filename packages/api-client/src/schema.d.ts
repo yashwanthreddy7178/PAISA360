@@ -89,6 +89,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Accounts */
+        get: operations["listAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Account */
+        get: operations["getAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Account */
+        patch: operations["updateAccount"];
+        trace?: never;
+    };
     "/api/v1/manual-accounts": {
         parameters: {
             query?: never;
@@ -1867,6 +1902,56 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /**
+         * AccountBalance
+         * @description The latest balance. Manual accounts come from the ledger, linked ones from reports.
+         */
+        AccountBalance: {
+            /** Amount */
+            amount: string | null;
+            /** Source */
+            source: string;
+            /** Effective At */
+            effective_at: string | null;
+            /** Observed At */
+            observed_at: string | null;
+            status: components["schemas"]["BalanceStatus"];
+        };
+        /** AccountSummary */
+        AccountSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            currency: components["schemas"]["Currency"];
+            /** Kind */
+            kind: ("asset" | "liability") | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "manual" | "plaid" | "other";
+            /** Institution */
+            institution: string | null;
+            /** Connection Id */
+            connection_id: string | null;
+            connection_status: components["schemas"]["ConnectionStatus"] | null;
+            /** Archived On */
+            archived_on: string | null;
+            balance: components["schemas"]["AccountBalance"];
+        };
+        /** AccountUpdate */
+        AccountUpdate: {
+            /** Name */
+            name: string;
+        };
+        /** @enum {string} */
+        ConnectionStatus: "connected" | "repair_required" | "disconnected";
+        /** @enum {string} */
+        BalanceStatus: "fresh" | "stale" | "missing";
     };
     responses: {
         /** @description The request could not be completed. */
@@ -2028,6 +2113,89 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listAccounts: {
+        parameters: {
+            query?: {
+                limit?: number;
+                after?: string | null;
+                include_archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSummary"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSummary"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    updateAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSummary"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };
