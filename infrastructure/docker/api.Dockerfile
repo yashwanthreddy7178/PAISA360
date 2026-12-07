@@ -16,14 +16,21 @@ COPY apps/api/requirements.lock.txt /tmp/requirements.lock.txt
 RUN python -m venv /opt/paisa360 \
     && awk '{ sub(/\r$/, "") } /^setuptools==/ { found = 1 } found { print; if ($0 !~ /\\$/) exit }' \
         /tmp/requirements.lock.txt > /tmp/build-requirements.txt \
-    && /opt/paisa360/bin/pip install --require-hashes --only-binary :all: --no-deps \
+    && /opt/paisa360/bin/pip install --require-hashes --only-binary :all: --no-deps --no-compile \
         -r /tmp/build-requirements.txt \
     && /opt/paisa360/bin/pip install --require-hashes --only-binary :all: \
-        --no-binary plaid-python --no-deps --no-build-isolation -r /tmp/requirements.lock.txt
+        --no-binary plaid-python --no-deps --no-build-isolation --no-compile \
+        -r /tmp/requirements.lock.txt
 COPY apps/api/pyproject.toml /src/apps/api/
 COPY apps/api/src/paisa360_api /src/apps/api/src/paisa360_api
-RUN /opt/paisa360/bin/pip install --no-deps --no-build-isolation /src/apps/api \
-    && /opt/paisa360/bin/pip check
+# pip would record each source file's install time in its .pyc, so no two builds
+# would match. Compile once with hash-based .pyc instead: the same source always
+# gives the same bytes. "unchecked-hash" skips the source check at import, because
+# the image never changes. A fixed hash seed and one process keep the output stable.
+RUN /opt/paisa360/bin/pip install --no-deps --no-build-isolation --no-compile /src/apps/api \
+    && /opt/paisa360/bin/pip check \
+    && PYTHONHASHSEED=0 /opt/paisa360/bin/python -m compileall -q -f -j 1 \
+        --invalidation-mode unchecked-hash /opt/paisa360/lib
 
 FROM ${PYTHON_IMAGE} AS web
 # PORT is a default that hosting platforms may override. The Lambda Web Adapter
