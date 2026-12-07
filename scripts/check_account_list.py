@@ -4,6 +4,7 @@ import asyncio
 import os
 from datetime import UTC, datetime
 from decimal import Decimal
+from secrets import token_hex
 from typing import Any, cast
 from uuid import UUID, uuid4
 
@@ -17,10 +18,8 @@ from sqlalchemy.engine import Connection, make_url
 from paisa360_api.dependencies import ApiDependencies
 from paisa360_api.main import create_app, database_lifespan
 
-CREDENTIAL = "synthetic-account-list-credential"
 
-
-def connection(db: Connection, owner: UUID, institution: UUID, state: str) -> UUID:
+def connection(db: Connection, owner: UUID, institution: UUID, state: str, reference: str) -> UUID:
     return cast(
         UUID,
         db.execute(
@@ -28,7 +27,7 @@ def connection(db: Connection, owner: UUID, institution: UUID, state: str) -> UU
                 INSERT INTO paisa360.provider_connections
                     (owner_id, institution_id, provider, provider_environment, external_id,
                      credential_ref, plaid_repair_required, disconnected_at)
-                VALUES (:owner, :institution, 'plaid', 'sandbox', :external, :credential,
+                VALUES (:owner, :institution, 'plaid', 'sandbox', :external, :reference,
                         :repair, CASE WHEN :disconnected THEN now() END)
                 RETURNING id
             """),
@@ -36,7 +35,7 @@ def connection(db: Connection, owner: UUID, institution: UUID, state: str) -> UU
                 "owner": owner,
                 "institution": institution,
                 "external": f"item-{uuid4()}",
-                "credential": CREDENTIAL,
+                "reference": reference,
                 "repair": state == "repair_required",
                 "disconnected": state == "disconnected",
             },
@@ -83,6 +82,8 @@ def main() -> None:
     os.environ["DATABASE_URL"] = runtime_url(os.environ["MIGRATION_DATABASE_URL"])
     engine = create_engine(url.set(drivername="postgresql+psycopg"), hide_parameters=True)
     owner, other = uuid4(), uuid4()
+    # A random provider reference per run. The API must never return it.
+    reference = f"synthetic-{token_hex(8)}"
     with engine.begin() as db:
         for user in (owner, other):
             db.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), {"id": user})
@@ -97,9 +98,9 @@ def main() -> None:
             """),
             {"external": f"ins-{uuid4()}"},
         ).scalar_one()
-        connected = connection(db, owner, institution, "connected")
-        repair = connection(db, owner, institution, "repair_required")
-        gone = connection(db, owner, institution, "disconnected")
+        connected = connection(db, owner, institution, "connected", reference)
+        repair = connection(db, owner, institution, "repair_required", reference)
+        gone = connection(db, owner, institution, "disconnected", reference)
         fresh = linked(db, owner, connected, "Plaid checking", "asset")
         report(db, owner, fresh, "1234.56", "plaid", "1 hour")
         cached = linked(db, owner, connected, "Plaid card", "liability")
@@ -156,7 +157,7 @@ def main() -> None:
         listed = {row["id"]: row for row in response.json()}
         expected = {checking, card, *(str(i) for i in (fresh, cached, old, missing))}
         assert set(listed) == expected, sorted(row["name"] for row in listed.values())
-        for private in (str(owner), str(other), str(foreign), CREDENTIAL):
+        for private in (str(owner), str(other), str(foreign), reference):
             assert private not in response.text, private
         assert all("owner_id" not in row for row in listed.values())
 
