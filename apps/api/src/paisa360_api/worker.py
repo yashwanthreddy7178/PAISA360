@@ -44,9 +44,11 @@ async def process_due_jobs() -> Processed:
 
 
 def main() -> None:
+    # Only the Lambda Web Adapter calls the worker, from inside the same sandbox, and it
+    # connects to 127.0.0.1 by default. Nothing else needs to reach it.
     uvicorn.run(
         app,
-        host="0.0.0.0",
+        host="127.0.0.1",
         port=int(os.environ.get("PORT", "8000")),
         server_header=False,
         timeout_graceful_shutdown=25,
