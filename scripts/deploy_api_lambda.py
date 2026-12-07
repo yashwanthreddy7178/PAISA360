@@ -3,13 +3,15 @@
 Builds the web image once per commit and pushes it to Amazon ECR, or reuses an
 existing digest given with --image-digest. Applies Alembic migrations from that
 exact image with MIGRATION_DATABASE_URL, points the Lambda function at the
-digest and smoke-tests its function URL. Secrets come from the environment and
-are never printed. The migration credential never reaches Lambda.
+digest and smoke-tests its function URL. Then it points the scheduled Plaid
+worker at the same digest and runs it once. Secrets come from the environment
+and are never printed. The migration credential never reaches Lambda.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import re
@@ -28,10 +30,12 @@ DOCKERFILE = "infrastructure/docker/api.Dockerfile"
 REGION = "us-west-2"
 REPOSITORY = "paisa360-api"
 FUNCTIONS = {"e2": "paisa360-e2-api", "e3": "paisa360-e3-api"}
+WORKERS = {"e2": "paisa360-e2-worker", "e3": "paisa360-e3-worker"}
 ACCOUNT_ID = re.compile(r"[0-9]{12}")
 COMMIT = re.compile(r"[0-9a-f]{40}")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 FUNCTION_URL = re.compile(r"https://[a-z0-9]+\.lambda-url\.us-west-2\.on\.aws")
+PLAID_KEY_ID = re.compile(r"[a-zA-Z0-9_-]{1,32}")
 PYTHON = "/opt/paisa360/bin/python"
 SUPABASE_CA = "/app/certs/supabase-root-2021-ca.crt"
 REQUIRED = ("DATABASE_URL", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "PAISA360_OWNER_ID")
@@ -44,6 +48,14 @@ OPTIONAL = (
     "PLAID_TOKEN_ACTIVE_KEY",
     "PLAID_TOKEN_KEYS",
 )
+PLAID_CREDENTIALS = (
+    "PLAID_CLIENT_ID",
+    "PLAID_SECRET",
+    "PLAID_TOKEN_ACTIVE_KEY",
+    "PLAID_TOKEN_KEYS",
+)
+# The worker serves no browser requests, so it gets the database and Plaid only.
+WORKER_VARIABLES = ("APP_ENV", "PLAID_ENV", "ENABLE_PLAID_LIVE", "DATABASE_URL", *PLAID_CREDENTIALS)
 # Lambda rejects image indexes, including those that carry build attestations.
 SINGLE_IMAGE_MANIFESTS = {
     "application/vnd.docker.distribution.manifest.v2+json",
@@ -113,6 +125,38 @@ def check_environment(environment: str) -> None:
         raise SystemExit("DATABASE_URL must use Supabase's transaction pooler on port 6543.")
 
 
+def check_plaid() -> bool:
+    """Return whether Plaid is configured, and reject a partial or malformed configuration."""
+    present = [name for name in PLAID_CREDENTIALS if os.environ.get(name)]
+    if not present:
+        return False
+    if missing := [name for name in PLAID_CREDENTIALS if name not in present]:
+        # Without the key ring, Link opens but the API can't store the connection.
+        raise SystemExit(f"Plaid needs all of its credentials. Set {', '.join(missing)}.")
+    # The same rules as PlaidTokenCipher.from_env, checked before anything is deployed.
+    try:
+        keys = json.loads(os.environ["PLAID_TOKEN_KEYS"])
+        valid = (
+            isinstance(keys, dict)
+            and os.environ["PLAID_TOKEN_ACTIVE_KEY"] in keys
+            and all(
+                PLAID_KEY_ID.fullmatch(key_id)
+                and isinstance(key, str)
+                and len(base64.b64decode(key, altchars=b"-_", validate=True)) == 32
+                for key_id, key in keys.items()
+            )
+        )
+    except ValueError:
+        valid = False
+    if not valid:
+        raise SystemExit(
+            "PLAID_TOKEN_KEYS must be a JSON object that maps key IDs to base64-encoded "
+            '32-byte keys, such as {"e2-1": "<key>"}, and must include the key ID in '
+            "PLAID_TOKEN_ACTIVE_KEY."
+        )
+    return True
+
+
 def lambda_environment(environment: str) -> dict[str, str]:
     variables = {"APP_ENV": environment}
     if environment == "e2":
@@ -126,6 +170,16 @@ def lambda_environment(environment: str) -> dict[str, str]:
     variables |= {name: value for name in OPTIONAL if (value := os.environ.get(name))}
     assert "MIGRATION_DATABASE_URL" not in variables
     return variables
+
+
+def worker_environment(environment: str) -> dict[str, str]:
+    api = lambda_environment(environment)
+    variables = {name: api[name] for name in WORKER_VARIABLES}
+    # The adapter forwards scheduled events to /events and reports 5xx answers as failed runs.
+    return variables | {
+        "AWS_LWA_PASS_THROUGH_PATH": "/events",
+        "AWS_LWA_ERROR_STATUS_CODES": "500-599",
+    }
 
 
 def source_commit() -> str:
@@ -216,6 +270,66 @@ def smoke_test(base: str) -> None:
     step("PASS smoke test: ready 200, unknown session 401, sign-out 204")
 
 
+def function_exists(function: str) -> bool:
+    name = aws_probe(
+        "lambda", "get-function", "--function-name", function,
+        "--query", "Configuration.FunctionName",
+    )  # fmt: skip
+    return name is not None
+
+
+def update_function(function: str, variables: dict[str, str], image: str, digest: str) -> None:
+    step(f"updating {function} configuration and code")
+    handle, path = tempfile.mkstemp(suffix=".json")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as file:
+            payload = {"Variables": variables}
+            json.dump({"FunctionName": function, "Environment": payload}, file)
+        aws(
+            "lambda", "update-function-configuration", "--cli-input-json", f"file://{path}",
+            "--query", "LastUpdateStatus",
+        )  # fmt: skip
+    finally:
+        os.unlink(path)
+    aws("lambda", "wait", "function-updated-v2", "--function-name", function)
+    aws(
+        "lambda", "update-function-code", "--function-name", function, "--image-uri", image,
+        "--query", "LastUpdateStatus",
+    )  # fmt: skip
+    aws("lambda", "wait", "function-updated-v2", "--function-name", function)
+    resolved = aws(
+        "lambda", "get-function", "--function-name", function,
+        "--query", "Code.ResolvedImageUri",
+    )  # fmt: skip
+    if not resolved.endswith(digest):
+        raise SystemExit(f"{function} resolved {resolved}, expected {digest}.")
+    step(f"PASS {function} runs {digest}")
+
+
+def run_worker(function: str) -> None:
+    # Run once and wait, with the schedule's input. A failed run reports a function error.
+    # A run that the adapter didn't route to /events has no processed count.
+    handle, path = tempfile.mkstemp(suffix=".json")
+    os.close(handle)
+    try:
+        error = aws(
+            "lambda", "invoke", "--function-name", function,
+            "--cli-binary-format", "raw-in-base64-out", "--payload", "{}",
+            "--cli-read-timeout", "360", "--query", "FunctionError", path,
+        )  # fmt: skip
+        with open(path, encoding="utf-8") as file:
+            result = file.read()
+    finally:
+        os.unlink(path)
+    try:
+        processed = json.loads(result)["processed"]
+    except ValueError, TypeError, KeyError:
+        processed = None
+    if error not in {"", "None"} or not isinstance(processed, int):
+        raise SystemExit(f"{function} failed its run. Check its CloudWatch logs.")
+    step(f"PASS {function} ran and processed {processed} due Plaid jobs")
+
+
 def write_summary(rows: dict[str, str]) -> None:
     for name, value in rows.items():
         step(f"{name}: {value}")
@@ -236,7 +350,9 @@ def main() -> None:
         validated(DIGEST, requested_digest, "--image-digest")
     environment: str = options.environment
     function = FUNCTIONS[environment]
+    worker = WORKERS[environment]
     check_environment(environment)
+    plaid = check_plaid()
 
     account = validated(
         ACCOUNT_ID, aws("sts", "get-caller-identity", "--query", "Account"), "account"
@@ -271,39 +387,14 @@ def main() -> None:
         revision = current.splitlines()[-1] if current else "unknown"
         step(f"PASS database at {revision}")
 
-        if aws_probe("lambda", "get-function", "--function-name", function, "--query",
-                     "Configuration.FunctionName") is None:  # fmt: skip
+        if not function_exists(function):
             raise SystemExit(
                 f"Lambda function {function} does not exist yet. The image is pushed and the "
                 f"database is migrated. Create the function with api_image_uri {image} as "
                 "described in docs/hosted-environments.md, then run this deployment again."
             )
 
-        step(f"updating {function} configuration and code")
-        handle, path = tempfile.mkstemp(suffix=".json")
-        try:
-            with os.fdopen(handle, "w", encoding="utf-8") as file:
-                payload = {"Variables": lambda_environment(environment)}
-                json.dump({"FunctionName": function, "Environment": payload}, file)
-            aws(
-                "lambda", "update-function-configuration", "--cli-input-json", f"file://{path}",
-                "--query", "LastUpdateStatus",
-            )  # fmt: skip
-        finally:
-            os.unlink(path)
-        aws("lambda", "wait", "function-updated-v2", "--function-name", function)
-        aws(
-            "lambda", "update-function-code", "--function-name", function, "--image-uri", image,
-            "--query", "LastUpdateStatus",
-        )  # fmt: skip
-        aws("lambda", "wait", "function-updated-v2", "--function-name", function)
-        resolved = aws(
-            "lambda", "get-function", "--function-name", function,
-            "--query", "Code.ResolvedImageUri",
-        )  # fmt: skip
-        if not resolved.endswith(digest):
-            raise SystemExit(f"{function} resolved {resolved}, expected {digest}.")
-        step(f"PASS {function} runs {digest}")
+        update_function(function, lambda_environment(environment), image, digest)
 
         url = aws(
             "lambda", "get-function-url-config", "--function-name", function,
@@ -311,6 +402,17 @@ def main() -> None:
         ).rstrip("/")  # fmt: skip
         validated(FUNCTION_URL, url, "function URL")
         smoke_test(url)
+
+        worker_record = worker
+        if not function_exists(worker):
+            # Before Terraform creates the worker, this role can't read it either.
+            worker_record = "not created"
+            step(f"{worker} does not exist yet, so Plaid account imports and syncs wait.")
+        elif not plaid:
+            raise SystemExit(f"{worker} needs Plaid. Set {', '.join(PLAID_CREDENTIALS)}.")
+        else:
+            update_function(worker, worker_environment(environment), image, digest)
+            run_worker(worker)
         write_summary(
             {
                 "Environment": environment,
@@ -320,6 +422,7 @@ def main() -> None:
                 "Migration revision": revision,
                 "Lambda function": function,
                 "Function URL": url,
+                "Plaid worker": worker_record,
             }
         )
     finally:

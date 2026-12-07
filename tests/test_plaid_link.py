@@ -1,5 +1,6 @@
 """PFA1-53 coverage for owner-scoped Link token creation."""
 
+import base64
 import os
 import unittest
 from datetime import UTC, datetime, timedelta
@@ -109,6 +110,25 @@ class PlaidLinkTest(unittest.TestCase):
             ).status_code,
             503,
         )
+
+    def test_an_invalid_key_ring_is_logged_without_its_values(self) -> None:
+        # A bare key in place of the JSON key ring disables exchange. Say why in the logs.
+        key = base64.b64encode(os.urandom(32)).decode()
+        environment = {
+            "DATABASE_URL": "postgresql://synthetic:synthetic@127.0.0.1:1/paisa360",
+            "PLAID_TOKEN_ACTIVE_KEY": "e2-1",
+            "PLAID_TOKEN_KEYS": key,
+        }
+        url = "/api/v1/plaid/exchange-public-token"
+        with (
+            patch.dict(os.environ, environment),
+            self.assertLogs("paisa360_api.main", "WARNING") as logs,
+            TestClient(create_app()) as client,
+        ):
+            response = client.post(url, headers=self.headers, json={"public_token": "synthetic"})
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("PLAID_TOKEN_KEYS", logs.output[0])
+        self.assertNotIn(key, "\n".join(logs.output))
 
     def test_provider_exchange_uses_item_metadata_and_redacts_the_credential(self) -> None:
         with patch("paisa360_api.plaid_link.plaid_api.PlaidApi") as factory:

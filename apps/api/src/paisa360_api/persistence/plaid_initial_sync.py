@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -30,6 +31,8 @@ from paisa360_api.persistence.models import Account, OutboxMessage, ProviderConn
 from paisa360_api.persistence.plaid_credentials import PlaidCredentialStore
 from paisa360_api.persistence.plaid_transaction_sync import PlaidTransactions, PlaidTransactionSync
 from paisa360_api.plaid_token_crypto import PlaidTokenCipher
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -121,7 +124,15 @@ class PlaidInitialSync:
                         await self._import(session, job.owner_id, connection_id)
                     elif self._sync_transactions is not None:
                         await self._sync_transactions(job.owner_id, connection_id)
-            except Exception:  # noqa: BLE001 - isolate provider and persistence errors at the job boundary
+            except Exception as error:  # noqa: BLE001 - isolate provider and persistence errors at the job boundary
+                # Log only the error type. Messages can carry provider responses or SQL parameters.
+                logger.warning(
+                    "Plaid job %s (%s) failed with %s on attempt %d.",
+                    job.id,
+                    job.kind,
+                    type(error).__name__,
+                    attempts,
+                )
                 job.payload = {
                     **job.payload,
                     "status": "dead_letter" if attempts >= MAX_ATTEMPTS else "pending",

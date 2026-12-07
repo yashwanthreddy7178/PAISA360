@@ -12,3 +12,8 @@ output "function_urls" {
   description = "Set each, without the trailing slash, as PAISA360_API_ORIGIN in Vercel."
   value       = { for name, api in module.api : name => api.function_url }
 }
+
+output "worker_functions" {
+  description = "Scheduled Plaid workers. Each deploy updates and runs the matching worker."
+  value       = { for name, api in module.api : name => api.worker_function }
+}
