@@ -7,11 +7,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from secrets import token_hex, token_urlsafe
 from tempfile import mkstemp
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import UUID
 
 from fastapi.testclient import TestClient
 from plaid.exceptions import ApiException  # type: ignore[import-untyped]
+from sqlalchemy.exc import IntegrityError
 
 from paisa360_api.auth import OwnerAuth
 from paisa360_api.config import Settings
@@ -129,6 +130,27 @@ class PlaidLinkTest(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertIn("PLAID_TOKEN_KEYS", logs.output[0])
         self.assertNotIn(key, "\n".join(logs.output))
+
+    def test_a_failed_database_write_is_logged_by_type_without_its_message(self) -> None:
+        class ForeignKeyViolation(Exception):
+            sqlstate = "23503"
+
+        error = IntegrityError(
+            "INSERT", {}, ForeignKeyViolation("Key (owner_id)=(synthetic-owner) is not present")
+        )
+        exchange = Mock()
+        exchange.exchange = AsyncMock(side_effect=error)
+        app = create_app()
+        url = "/api/v1/plaid/exchange-public-token"
+        with (
+            self.assertLogs("paisa360_api.plaid_link", "WARNING") as logs,
+            TestClient(app) as client,
+        ):
+            app.state.plaid_exchange = exchange
+            response = client.post(url, headers=self.headers, json={"public_token": "synthetic"})
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("IntegrityError (SQLSTATE 23503)", logs.output[0])
+        self.assertNotIn("synthetic-owner", "\n".join(logs.output))
 
     def test_provider_exchange_uses_item_metadata_and_redacts_the_credential(self) -> None:
         with patch("paisa360_api.plaid_link.plaid_api.PlaidApi") as factory:
