@@ -1,0 +1,80 @@
+// Exact arithmetic on the API's decimal strings. Amounts are never rounded and never
+// pass through floating point. No runtime imports, so the web tests load it directly.
+
+const decimalPattern = /^(-?)([0-9]+)(?:\.([0-9]+))?$/;
+const ZERO = BigInt(0);
+
+function parts(value: string) {
+  const match = decimalPattern.exec(value);
+  if (!match) throw new Error(`Not a decimal amount: ${value}`);
+  return {
+    negative: match[1] === "-",
+    whole: match[2],
+    fraction: match[3] ?? "",
+  };
+}
+
+/** Scaled integers that share one number of decimal places. */
+function scaled(values: string[]) {
+  const parsed = values.map(parts);
+  const scale = Math.max(0, ...parsed.map(({ fraction }) => fraction.length));
+  return {
+    scale,
+    units: parsed.map(({ negative, whole, fraction }) => {
+      const units = BigInt(whole + fraction.padEnd(scale, "0"));
+      return negative ? -units : units;
+    }),
+  };
+}
+
+function format(total: bigint, scale: number) {
+  const negative = total < ZERO;
+  const digits = (negative ? -total : total)
+    .toString()
+    .padStart(scale + 1, "0");
+  const whole = digits.slice(0, digits.length - scale);
+  const fraction = scale ? `.${digits.slice(digits.length - scale)}` : "";
+  return `${negative ? "-" : ""}${whole}${fraction}`;
+}
+
+export function sumDecimals(values: string[]) {
+  const { scale, units } = scaled(values);
+  return format(
+    units.reduce((total, value) => total + value, ZERO),
+    scale,
+  );
+}
+
+export function negateDecimal(value: string) {
+  const { negative, whole, fraction } = parts(value);
+  return `${negative ? "" : "-"}${whole}${fraction ? `.${fraction}` : ""}`;
+}
+
+export function subtractDecimal(left: string, right: string) {
+  return sumDecimals([left, negateDecimal(right)]);
+}
+
+/** -1, 0 or 1, as `left` is less than, equal to or greater than `right`. */
+export function compareDecimal(left: string, right: string) {
+  const {
+    units: [a, b],
+  } = scaled([left, right]);
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * `part` as a percentage of `whole`, rounded half away from zero to `places` decimal
+ * places. Null when `whole` is zero.
+ */
+export function percentage(part: string, whole: string, places = 0) {
+  const {
+    units: [numerator, denominator],
+  } = scaled([part, whole]);
+  if (denominator === ZERO) return null;
+  const factor = BigInt(100 * 10 ** places);
+  const product = numerator * factor * BigInt(2);
+  const doubled = product / denominator;
+  const rounded =
+    (doubled + (doubled < ZERO ? BigInt(-1) : BigInt(1))) / BigInt(2);
+  return format(rounded, places);
+}

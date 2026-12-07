@@ -1,3 +1,9 @@
 .screen {
   --feature-summary-max: 780px;
 }
+
+.incomplete {
+  color: #9e3026;
+  font-size: 13px;
+  font-weight: 600;
+}

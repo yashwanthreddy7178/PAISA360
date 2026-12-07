@@ -434,7 +434,12 @@ After `npm run build`, run `node --test tests/web/transactions.test.mjs` for the
 
 ## Workspace feature screens
 
-The workspace includes Budgets, Debts, Income, Investments, Goals, Bills, Reports, Documents, AI Assistant, Settings, and Connect account. Investments, Goals, and Bills read owner data through FastAPI. Apply the Alembic head to a local synthetic database to exercise these screens.
+The workspace includes Budgets, Debts, Income, Investments, Goals, Bills, Reports, Documents, AI Assistant, Settings, and Connect account. Budgets, Income, Reports, Investments, Goals, and Bills read owner data through FastAPI and render on the server for each request. Apply the Alembic head to a local synthetic database to exercise these screens.
+
+- Budgets shows one month from `GET /api/v1/budgets?month=`; the month links move between months and keep the choice in the URL. Each currency has planned (with any rollover carried from last month), spent and remaining amounts. Each category shows spending against its available amount, and **Upcoming budget review** lists the categories over budget and those at 80% or more. Set budgets on the Financial workspace page.
+- Income lists every pay period from `GET /api/v1/payroll` with its net, gross and deductions. Each currency shows net pay received this month, the next expected paycheck and the total not yet received. A paycheck past its expected date without a receipt is marked overdue.
+- Reports shows one month in USD or INR from `GET /api/v1/reports/financial`: net cash flow, savings rate (net cash flow as a share of income, to one decimal place), net worth at the end of the month, and spending by category with each category's share. Missing exchange rates or an incomplete net worth are shown as unavailable and named, never as zero. **Export CSV** downloads the same report through `/finance/export`.
+- Amounts are added, compared and turned into percentages as exact decimals by `src/lib/decimal.ts`; nothing passes through floating point except progress-bar widths.
 
 - Investment sales record proceeds and disposed cost. Update the holding separately to reflect remaining quantity and basis. Simple gain combines realized gains, unrealized gains, and dividends. Simple return divides that gain by current plus disposed basis. Contributions are tracked separately. Prices older than seven days are flagged while their last recorded values remain visible. Current positions use current stored FX quotes and activity uses quotes available on its recorded date. Time-weighted return requires valuations at cash-flow boundaries.
 - Goal progress comes from dated contributions in the goal currency. A forecast assumes the stated monthly contribution starts one month after the current UTC date and repeats without growth or interest. Completion uses the first recorded date on which contributions reach the target.
@@ -442,7 +447,7 @@ The workspace includes Budgets, Debts, Income, Investments, Goals, Bills, Report
 
 Each screen has a route folder with its own `page.tsx` and stylesheet. Keep screen data and feature-specific components alongside their route. The shared feature screen components provide the common header, summary cards, and panels.
 
-After `npm run build`, run `node --test tests/web/feature-screens.test.mjs` to verify that each of the eleven routes renders. The smoke workflow uploads the results.
+After `npm run build`, run `node --test tests/web/feature-screens.test.mjs` to verify that each of the eleven routes exists and the static ones render, and `node --test tests/web/finance-screens.test.mjs` to render Budgets, Income and Reports against a synthetic API. The smoke workflow uploads both results.
 
 ## Install and accessibility checks
 

@@ -70,7 +70,17 @@ test("each workspace screen owns a page and stylesheet in its route folder", asy
 
 test("each supplied design has a rendered route with its principal sections", async () => {
   for (const [route, [title, ...sections]] of Object.entries(screens)) {
-    if (["investments", "goals", "bills"].includes(route)) {
+    // These pages load owner data per request. finance-screens.test.mjs and the
+    // other page tests render them against a synthetic API.
+    const dynamic = [
+      "budgets",
+      "income",
+      "investments",
+      "goals",
+      "bills",
+      "reports",
+    ];
+    if (dynamic.includes(route)) {
       const manifest = JSON.parse(
         await readFile(new URL("../app-paths-manifest.json", output), "utf8"),
       );

@@ -1,6 +1,9 @@
-// Rules for the Overview page. No runtime imports, so the server and the web tests load
-// the same code.
+// Rules for the Overview page. It imports only other plain modules by their .ts path,
+// so the server and the web tests load the same code.
 import type { components } from "@paisa360/api-client";
+import { subtractDecimal, sumDecimals } from "../../../../lib/decimal.ts";
+
+export { subtractDecimal, sumDecimals };
 
 export type Dashboard = components["schemas"]["Dashboard"];
 export type NetWorth = components["schemas"]["NetWorth"];
@@ -9,48 +12,10 @@ export type MonthlyActivity = components["schemas"]["MonthlyActivity"];
 export type Currency = Dashboard["report"]["currency"];
 
 export const CURRENCIES: Currency[] = ["USD", "INR"];
-const decimalPattern = /^(-?)([0-9]+)(?:\.([0-9]+))?$/;
-
 export function readCurrency(
   params: Record<string, string | string[] | undefined>,
 ): Currency {
   return params.currency === "INR" ? "INR" : "USD";
-}
-
-// Exact decimal arithmetic on the API's decimal strings. Amounts are never rounded.
-function parts(value: string) {
-  const match = decimalPattern.exec(value);
-  if (!match) throw new Error(`Not a decimal amount: ${value}`);
-  return {
-    negative: match[1] === "-",
-    whole: match[2],
-    fraction: match[3] ?? "",
-  };
-}
-
-const ZERO = BigInt(0);
-
-export function sumDecimals(values: string[]) {
-  const parsed = values.map(parts);
-  const scale = Math.max(0, ...parsed.map(({ fraction }) => fraction.length));
-  let total = ZERO;
-  for (const { negative, whole, fraction } of parsed) {
-    const units = BigInt(whole + fraction.padEnd(scale, "0"));
-    total += negative ? -units : units;
-  }
-  const negative = total < ZERO;
-  const digits = (negative ? -total : total)
-    .toString()
-    .padStart(scale + 1, "0");
-  const whole = digits.slice(0, digits.length - scale);
-  const fraction = scale ? `.${digits.slice(digits.length - scale)}` : "";
-  return `${negative ? "-" : ""}${whole}${fraction}`;
-}
-
-export function subtractDecimal(left: string, right: string) {
-  const { negative, whole, fraction } = parts(right);
-  const opposite = `${negative ? "" : "-"}${whole}${fraction ? `.${fraction}` : ""}`;
-  return sumDecimals([left, opposite]);
 }
 
 /** Income minus spending for the month so far, or null when either is unavailable. */
