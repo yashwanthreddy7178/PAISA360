@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { EmptyState, ErrorState } from "../../../components/ui/feedback";
 import { Money } from "../../../components/ui/money";
+import { RowActions } from "./transaction-editor";
 import {
   type Filters,
   type MonthlyActivity,
@@ -123,6 +124,7 @@ export function TransactionActivity({
                       showCurrencyCode={false}
                     />
                   </strong>
+                  <RowActions transaction={transaction} />
                 </li>
               );
             })}

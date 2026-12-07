@@ -974,7 +974,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/TransactionView"
+                    "$ref": "#/components/schemas/ListedTransaction"
                   },
                   "title": "Response Listtransactions"
                 }
@@ -6302,6 +6302,97 @@
         "type": "object",
         "required": ["effective_from", "annual_rate"],
         "title": "DebtRateChange"
+      },
+      "ListedTransaction": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "account_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Account Id"
+          },
+          "effective_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective Date"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["income", "expense", "transfer"],
+            "title": "Kind"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "merchant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merchant"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "category_overridden": {
+            "type": "boolean",
+            "title": "Category Overridden"
+          },
+          "observation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation Id"
+          },
+          "split": {
+            "type": "boolean",
+            "title": "Split",
+            "description": "Whether the amount is allocated across categories."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "account_id",
+          "effective_date",
+          "kind",
+          "amount",
+          "currency",
+          "merchant",
+          "category_id",
+          "category_overridden",
+          "observation_id",
+          "split"
+        ],
+        "title": "ListedTransaction",
+        "description": "A transaction in the list. TransactionView stays unchanged for the write endpoints."
       }
     },
     "responses": {

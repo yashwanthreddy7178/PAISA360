@@ -21,48 +21,8 @@ export async function updateFinance(
   let method = "POST";
   let data: object;
   if (id && !/^[a-f0-9-]{36}$/i.test(id)) return "Choose a valid record.";
+  // Transactions, categories, rules and splits are recorded on the Transactions page.
   switch (field("operation")) {
-    case "category":
-      path = "categories";
-      data = { name: field("name"), kind: field("kind") };
-      break;
-    case "rule":
-      path = "category-rules";
-      data = {
-        merchant: field("merchant"),
-        category_id: field("category_id"),
-        effective_from: field("effective_from"),
-        priority: Number(field("priority")),
-      };
-      break;
-    case "activity":
-      path = "transactions";
-      data = {
-        account_id: field("account_id"),
-        kind: field("kind"),
-        merchant: field("merchant"),
-        effective_date: field("effective_date"),
-        amount: field("amount"),
-        category_id: field("category_id") || null,
-      };
-      break;
-    case "override":
-      path = `transactions/${id}/category`;
-      method = "PUT";
-      data = { category_id: field("category_id") || null };
-      break;
-    case "split": {
-      path = `transactions/${id}/splits`;
-      method = "PUT";
-      const clear = field("clear") === "yes";
-      const allocations = clear
-        ? []
-        : lines().map(({ key, amount }) => ({ category_id: key, amount }));
-      if (!clear && allocations.length < 2)
-        return "Enter at least two allocations.";
-      data = { allocations };
-      break;
-    }
     case "payroll":
       path = "payroll";
       data = {

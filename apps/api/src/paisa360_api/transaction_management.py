@@ -88,6 +88,12 @@ class TransactionView(BaseModel):
     observation_id: UUID | None
 
 
+class ListedTransaction(TransactionView):
+    """A transaction in the list. TransactionView stays unchanged for the write endpoints."""
+
+    split: bool = Field(description="Whether the amount is allocated across categories.")
+
+
 class MonthlyActivity(BaseModel):
     """Income and spending for one month in one currency. Transfers are left out."""
 
@@ -322,9 +328,14 @@ async def list_transactions(
     after: Annotated[
         UUID | None, Query(description="The last transaction ID of the previous page.")
     ] = None,
-) -> list[TransactionView]:
+) -> list[ListedTransaction]:
     """Newest first: by effective date, then ID, both descending."""
-    query = apply_filters(select(Transaction).where(Transaction.owner_id == owner), filters)
+    query = apply_filters(
+        select(Transaction, split_link().exists().label("split")).where(
+            Transaction.owner_id == owner
+        ),
+        filters,
+    )
     if filters.category_id is not None:
         # As budgets and reports count it: a split transaction belongs to its split
         # categories, and an unsplit one to its own category.
@@ -348,10 +359,13 @@ async def list_transactions(
                 and_(Transaction.effective_date == cursor, Transaction.id < after),
             )
         )
-    rows = await session.scalars(
+    rows = await session.execute(
         query.order_by(Transaction.effective_date.desc(), Transaction.id.desc()).limit(limit)
     )
-    return [TransactionView.model_validate(row) for row in rows]
+    return [
+        ListedTransaction(**TransactionView.model_validate(row).model_dump(), split=split)
+        for row, split in rows
+    ]
 
 
 @router.get("/transactions/summary", operation_id="summarizeTransactions")

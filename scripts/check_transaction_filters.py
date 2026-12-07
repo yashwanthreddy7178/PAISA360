@@ -149,6 +149,8 @@ def main() -> None:
         ).json()
         order = [(row["effective_date"], row["id"]) for row in listed]
         assert order == sorted(order, reverse=True), "newest first, then ID descending"
+        # PFA1-127: the list says which transactions are split across categories.
+        assert {row["id"] for row in listed if row["split"]} == {split}
 
         def same(actual: list[str], *expected: str) -> None:
             assert set(actual) == set(expected) and len(actual) == len(expected), (
@@ -242,11 +244,22 @@ def main() -> None:
         assert summary(month=months[2]) == [(months[2], "USD", 0, Decimal("25.50"), 1)]
         assert summary(category_id=foreign_category) == []
         assert summary(who="other") == []
+
+        cleared = client.put(
+            f"transactions/{split}/splits",
+            headers={"Authorization": "owner"},
+            json={"allocations": []},
+        )
+        assert cleared.status_code == 200, cleared.text
+        unsplit = client.get(
+            "transactions", headers={"Authorization": "owner"}, params={"limit": 100}
+        ).json()
+        assert not any(row["split"] for row in unsplit)
     engine.dispose()
     print(
         "PASS transaction filters: month, date range, account (with incoming transfers) and "
         "category (by split allocation) filters, newest-first cursor paging, owner scope and "
-        "validation; monthly income and spending per currency, excluding transfers"
+        "validation; monthly income and spending per currency, excluding transfers; split flag"
     )
 
 

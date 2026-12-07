@@ -2,7 +2,7 @@
 // the web tests all load the same code.
 import type { components } from "@paisa360/api-client";
 
-export type Transaction = components["schemas"]["TransactionView"];
+export type Transaction = components["schemas"]["ListedTransaction"];
 export type MonthlyActivity = components["schemas"]["MonthlyActivity"];
 export type Category = components["schemas"]["CategoryView"];
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -140,8 +140,11 @@ export function describe(
     title: transaction.merchant ?? (transfer ? "Transfer" : "Transaction"),
     category: transfer
       ? "Transfer"
-      : ((transaction.category_id && categories.get(transaction.category_id)) ??
-        "Uncategorized"),
+      : transaction.split
+        ? "Split across categories"
+        : ((transaction.category_id &&
+            categories.get(transaction.category_id)) ??
+          "Uncategorized"),
     account: accounts.get(transaction.account_id) ?? "Unknown account",
     positive: !signedAmount(transaction).startsWith("-") && !transfer,
   };

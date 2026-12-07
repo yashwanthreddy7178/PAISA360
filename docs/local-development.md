@@ -141,7 +141,7 @@ Then run `python scripts/check_ledger.py` for TC-LED-001 through TC-LED-004. The
 
 ### Financial workspace
 
-After applying the Alembic head to a local database, sign in and open `/finance`. The page records transactions, categories, merchant rules, splits, payroll, budget targets and recurring-bill decisions for the authenticated owner. Balances, manual accounts and reports are on the Overview, Accounts and Reports pages. Each form will move to its own page, after which `/finance` goes away.
+After applying the Alembic head to a local database, sign in and open `/finance`. The page records payroll, budget targets and recurring-bill decisions for the authenticated owner. Transactions, categories, merchant rules and splits are on the [Transactions](#transactions) page. Balances, manual accounts and reports are on the Overview, Accounts and Reports pages. The remaining forms will move to their own pages, after which `/finance` goes away.
 
 - Manual accounts support USD and INR. Opening balances post against opening equity and retain their original date and value. An archived account keeps its balance and history and rejects new manual activity until restored.
 - Merchant rules match a case-folded label with normalized whitespace. The highest priority and latest effective start win, with the rule ID breaking ties. Explicit overrides survive later syncs. Split replacements validate category ownership, transaction direction, and the exact Decimal sum before replacing any allocations.
@@ -428,9 +428,18 @@ After `npm run build`, run `node --test tests/web/accounts.test.mjs` to verify t
 
 ## Transactions
 
-Open `/transactions` for a month's transactions and totals. The page renders on the server from `GET /api/v1/transactions` and `GET /api/v1/transactions/summary`. It opens on the latest month with income or spending. Choose an account, month or category to narrow the list; the filters are kept in the URL, so a reload or a shared link keeps them. The cards show income, spending and the number of transactions for the filtered month in each currency, with transfers excluded. Spending shows as negative and income and refunds as positive. Transactions load 50 at a time, newest first; **Next page** follows the API cursor and **Back to newest** returns to the first page. Account names include archived accounts, so older transactions still show where they came from. **Manage posted transactions** opens the Financial workspace page (`/finance#activity`), where you record, categorize and split them.
+Open `/transactions` for a month's transactions and totals. The page renders on the server from `GET /api/v1/transactions` and `GET /api/v1/transactions/summary`. It opens on the latest month with income or spending. Choose an account, month or category to narrow the list; the filters are kept in the URL, so a reload or a shared link keeps them. The cards show income, spending and the number of transactions for the filtered month in each currency, with transfers excluded. Spending shows as negative and income and refunds as positive. Transactions load 50 at a time, newest first; **Next page** follows the API cursor and **Back to newest** returns to the first page. Account names include archived accounts, so older transactions still show where they came from.
 
-After `npm run build`, run `node --test tests/web/transactions.test.mjs` for the filter and render checks. The smoke workflow uploads results for [PFA1-29](https://yashwanth91007178.atlassian.net/browse/PFA1-29).
+Changes are made on the same page, in a dialog, and the page reloads its data with the filters and page kept:
+
+- **Record transaction** posts income or spending on an active manual account (`POST /api/v1/transactions`). Linked accounts sync from Plaid. Without a chosen category, merchant rules decide.
+- **Add category** creates an income or spending category (`POST /api/v1/categories`). A name that already exists for that kind is refused.
+- **Add merchant rule** files a merchant's new transactions under a category from a date on (`POST /api/v1/category-rules`). The higher priority wins when rules overlap.
+- Each row's menu, except on transfers, offers **Category** (`PUT /api/v1/transactions/{id}/category`), which a later rule won't override. It also offers **Split** or **Edit split** (`PUT /api/v1/transactions/{id}/splits`). A split needs two or more categories of the transaction's kind, with amounts that keep its sign and add up exactly to it. The dialog shows what is left to allocate. **Remove split** clears it.
+
+The list marks split transactions from the `split` flag on `GET /api/v1/transactions`.
+
+After `npm run build`, run `node --test tests/web/transactions.test.mjs` for the filter, render and server action checks. `python scripts/check_database.py` checks the split flag in `check_transaction_filters.py`. The smoke workflow uploads results for [PFA1-29](https://yashwanth91007178.atlassian.net/browse/PFA1-29).
 
 ## Workspace feature screens
 

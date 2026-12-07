@@ -2154,6 +2154,48 @@ export interface components {
             /** Annual Rate */
             annual_rate: string;
         };
+        /**
+         * ListedTransaction
+         * @description A transaction in the list. TransactionView stays unchanged for the write endpoints.
+         */
+        ListedTransaction: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "income" | "expense" | "transfer";
+            /** Amount */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /** Merchant */
+            merchant: string | null;
+            /** Category Id */
+            category_id: string | null;
+            /** Category Overridden */
+            category_overridden: boolean;
+            /** Observation Id */
+            observation_id: string | null;
+            /**
+             * Split
+             * @description Whether the amount is allocated across categories.
+             */
+            split: boolean;
+        };
     };
     responses: {
         /** @description The request could not be completed. */
@@ -2629,7 +2671,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TransactionView"][];
+                    "application/json": components["schemas"]["ListedTransaction"][];
                 };
             };
             401: components["responses"]["Problem"];

@@ -1,5 +1,16 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
+import {
+  canSplit,
+  parseCategory,
+  parseCategoryChoice,
+  parseRule,
+  parseSplit,
+  parseTransaction,
+  remainingToSplit,
+  resultFor,
+} from "../../apps/web/src/app/(workspace)/transactions/transaction-edit.ts";
 import {
   defaultMonth,
   describe,
@@ -10,7 +21,12 @@ import {
   summaryQuery,
   transactionQuery,
 } from "../../apps/web/src/app/(workspace)/transactions/transaction-view.ts";
-import { renderPage, sendJson, startApp } from "./support/app-server.mjs";
+import {
+  renderPage,
+  sendJson,
+  sessionCookie,
+  startApp,
+} from "./support/app-server.mjs";
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const checking = id(1);
@@ -197,6 +213,15 @@ const november = [
     category_id: groceries,
   }),
   transaction({
+    id: id(106),
+    account_id: card,
+    effective_date: "2026-11-25",
+    amount: "120.00000000",
+    merchant: "Department store",
+    category_id: groceries,
+    split: true,
+  }),
+  transaction({
     id: id(102),
     effective_date: "2026-11-24",
     kind: "transfer",
@@ -274,16 +299,42 @@ function respond(url, token) {
   return undefined;
 }
 
+// Writes the server actions send, by session token. The token chooses the answer.
+const writes = new Map();
+const writeStatus = { conflict: 409, rejected: 422, unavailable: 503 };
+
 before(async () => {
   app = await startApp((url, token, request, response) => {
-    queries.set(token, [
-      ...(queries.get(token) ?? []),
-      `${url.pathname.replace("/api/v1/", "")}${url.search}`,
-    ]);
-    const body = respond(url, token);
-    if (body === undefined) response.writeHead(404).end();
-    else if (body === null) response.writeHead(503).end();
-    else sendJson(response, body);
+    let sent = "";
+    request.on("data", (chunk) => (sent += chunk));
+    request.on("end", () => {
+      const path = url.pathname.replace("/api/v1/", "");
+      if (request.method !== "GET") {
+        writes.set(token, [
+          ...(writes.get(token) ?? []),
+          `${request.method} ${path} ${sent}`,
+        ]);
+        const status = writeStatus[token];
+        if (status) return response.writeHead(status).end();
+        return sendJson(response, {}, request.method === "POST" ? 201 : 200);
+      }
+      queries.set(token, [
+        ...(queries.get(token) ?? []),
+        `${path}${url.search}`,
+      ]);
+      if (path === `transactions/${id(106)}/splits`) {
+        return sendJson(response, {
+          allocations: [
+            { category_id: groceries, amount: "80.00000000" },
+            { category_id: id(13), amount: "40.00000000" },
+          ],
+        });
+      }
+      const body = respond(url, token);
+      if (body === undefined) response.writeHead(404).end();
+      else if (body === null) response.writeHead(503).end();
+      else sendJson(response, body);
+    });
   });
 });
 
@@ -403,4 +454,351 @@ test("TC-FE-005 a month without activity says so", async () => {
   const html = await transactionsPage("empty");
   assert.match(html, /No transactions found/);
   assert.match(html, /No income or spending in [A-Z][a-z]+ \d{4}\./);
+});
+
+test("PFA1-127 new transactions, categories and rules are validated as the API validates them", () => {
+  const categories = [
+    { id: salary, name: "Salary", kind: "income" },
+    { id: groceries, name: "Groceries", kind: "expense" },
+  ];
+  const valid = {
+    accountId: checking,
+    kind: "expense",
+    merchant: " Corner shop ",
+    effectiveDate: "2026-12-01",
+    amount: "42.50",
+    categoryId: "",
+  };
+  assert.deepEqual(parseTransaction(valid, "2026-12-07", categories), {
+    ok: true,
+    value: { ...valid, merchant: "Corner shop", categoryId: null },
+  });
+  for (const [change, field] of [
+    [{ accountId: "../accounts" }, "accountId"],
+    [{ kind: "transfer" }, "kind"],
+    [{ merchant: " " }, "merchant"],
+    [{ merchant: "x".repeat(201) }, "merchant"],
+    [{ effectiveDate: "2026-12-08" }, "effectiveDate"],
+    [{ effectiveDate: "2026-02-30" }, "effectiveDate"],
+    [{ amount: "0" }, "amount"],
+    [{ amount: "-5" }, "amount"],
+    [{ amount: "1.123456789" }, "amount"],
+    [{ categoryId: salary }, "categoryId"],
+    [{ categoryId: id(99) }, "categoryId"],
+  ]) {
+    const result = parseTransaction(
+      { ...valid, ...change },
+      "2026-12-07",
+      categories,
+    );
+    assert.equal(result.ok, false, JSON.stringify(change));
+    assert.ok(result.errors[field], JSON.stringify(change));
+  }
+  assert.deepEqual(parseCategory({ name: " Pets ", kind: "expense" }), {
+    ok: true,
+    value: { name: "Pets", kind: "expense" },
+  });
+  assert.deepEqual(Object.keys(parseCategory({ name: "" }).errors), [
+    "name",
+    "kind",
+  ]);
+  assert.deepEqual(
+    parseRule(
+      {
+        merchant: "Corner shop",
+        categoryId: groceries,
+        effectiveFrom: "2026-12-01",
+        priority: "10",
+      },
+      categories,
+    ),
+    {
+      ok: true,
+      value: {
+        merchant: "Corner shop",
+        categoryId: groceries,
+        effectiveFrom: "2026-12-01",
+        priority: 10,
+      },
+    },
+  );
+  for (const priority of ["-1", "10001", "1.5", ""]) {
+    assert.ok(
+      parseRule(
+        {
+          merchant: "Shop",
+          categoryId: groceries,
+          effectiveFrom: "2026-12-01",
+          priority,
+        },
+        categories,
+      ).errors.priority,
+      priority,
+    );
+  }
+  assert.deepEqual(parseCategoryChoice("", { kind: "expense" }), {
+    ok: true,
+    value: null,
+  });
+  assert.equal(
+    parseCategoryChoice(salary, { kind: "expense" }, categories).ok,
+    false,
+  );
+  assert.equal(parseCategoryChoice(groceries, { kind: "transfer" }).ok, false);
+  assert.deepEqual(resultFor(409), { ok: false, reason: "invalid" });
+  assert.deepEqual(resultFor(null), { ok: false, reason: "unavailable" });
+});
+
+test("PFA1-127 splits add up exactly and keep the transaction's sign", () => {
+  const categories = [
+    { id: groceries, name: "Groceries", kind: "expense" },
+    { id: id(13), name: "Household", kind: "expense" },
+    { id: salary, name: "Salary", kind: "income" },
+  ];
+  const purchase = { kind: "expense", amount: "100.00000000" };
+  const lines = [
+    { categoryId: groceries, amount: "70.10" },
+    { categoryId: "", amount: "" },
+    { categoryId: id(13), amount: "29.9" },
+  ];
+  assert.deepEqual(parseSplit(lines, purchase, categories), {
+    ok: true,
+    value: [lines[0], lines[2]],
+  });
+  assert.equal(remainingToSplit(lines, "100"), "0.00");
+  assert.equal(
+    remainingToSplit(lines.slice(0, 1), "100.00000000"),
+    "29.90000000",
+  );
+  assert.equal(remainingToSplit([{ categoryId: "", amount: "x" }], "1"), null);
+  const short = parseSplit(
+    [lines[0], { categoryId: id(13), amount: "29.89" }],
+    purchase,
+    categories,
+  );
+  assert.match(short.errors.split, /add up/);
+  // Errors point at each line's place in the form, blank lines included.
+  const mixed = parseSplit(
+    [lines[0], lines[1], { categoryId: groceries, amount: "29.90" }],
+    purchase,
+    categories,
+  );
+  assert.match(mixed.errors["category-2"], /each category once/);
+  assert.ok(
+    parseSplit(
+      [lines[0], { categoryId: salary, amount: "29.9" }],
+      purchase,
+      categories,
+    ).errors["category-1"],
+  );
+  assert.match(parseSplit([lines[0]], purchase).errors.split, /2 to 50/);
+  const refund = { kind: "expense", amount: "-10.00000000" };
+  assert.equal(
+    parseSplit(
+      [
+        { categoryId: groceries, amount: "-6" },
+        { categoryId: id(13), amount: "-4" },
+      ],
+      refund,
+      categories,
+    ).ok,
+    true,
+  );
+  assert.match(
+    parseSplit(
+      [
+        { categoryId: groceries, amount: "6" },
+        { categoryId: id(13), amount: "-16" },
+      ],
+      refund,
+    ).errors["amount-0"],
+    /negative/,
+  );
+  assert.equal(canSplit({ kind: "transfer", amount: "5" }), false);
+  assert.equal(canSplit({ kind: "expense", amount: "0.00000000" }), false);
+  assert.equal(canSplit({ kind: "expense", amount: "0E-8" }), false);
+  assert.equal(canSplit(purchase), true);
+  assert.equal(
+    describe(
+      transaction({ split: true, category_id: groceries }),
+      new Map(),
+      new Map(),
+    ).category,
+    "Split across categories",
+  );
+});
+
+test("PFA1-127 the page records, categorizes and splits without leaving it", async () => {
+  const html = await transactionsPage("synthetic");
+  assert.doesNotMatch(html, /\/finance#activity|Manage posted transactions/);
+  assert.match(html, /<button[^>]*>Add category<\/button>/);
+  assert.match(html, /<button[^>]*>Add merchant rule<\/button>/);
+  assert.match(
+    html,
+    /<button[^>]*id="record-transaction"[^>]*>Record transaction<\/button>/,
+  );
+  assert.match(html, /<dialog[^>]*aria-labelledby="transaction-dialog-title"/);
+  assert.match(html, /aria-label="Actions for Grocery store"/);
+  assert.match(html, /aria-label="Split Grocery store"/);
+  assert.match(html, /aria-label="Change the category of Payroll deposit"/);
+  assert.match(html, /Department store<\/h3><p>Split across categories · /);
+  assert.match(
+    html,
+    /aria-label="Edit the split of Department store"[^>]*>Edit split</,
+  );
+  // Transfers have no category or split.
+  assert.doesNotMatch(html, /aria-label="Actions for this transaction"/);
+});
+
+async function callAction(name, token, args) {
+  const manifest = JSON.parse(
+    await readFile(
+      new URL(
+        "../../apps/web/.next/server/server-reference-manifest.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  const [actionId] = Object.entries(manifest.node).find(
+    ([, entry]) =>
+      entry.exportedName === name &&
+      entry.filename.replaceAll("\\", "/").endsWith("transactions/actions.ts"),
+  );
+  const response = await fetch(`${app.base}/transactions`, {
+    method: "POST",
+    headers: {
+      "Next-Action": actionId,
+      "Content-Type": "text/plain;charset=UTF-8",
+      Accept: "text/x-component",
+      Origin: app.base,
+      Cookie: `${sessionCookie}=${token}`,
+    },
+    body: JSON.stringify(args),
+  });
+  assert.equal(response.status, 200);
+  return response.text();
+}
+
+async function actionResult(name, token, args) {
+  const text = await callAction(name, token, args);
+  const found = text.match(/\{"ok":(?:true|false)[^\n]*?\}(?=\n|$)/)?.[0];
+  assert.ok(found, `${name} returned a result`);
+  return JSON.parse(found);
+}
+
+test("PFA1-127 each action sends the API what it expects", async () => {
+  const recorded = {
+    accountId: checking,
+    kind: "income",
+    merchant: "Refund from friend",
+    effectiveDate: "2026-11-02",
+    amount: "15",
+    categoryId: salary,
+  };
+  assert.deepEqual(
+    await actionResult("recordTransaction", "write", [recorded]),
+    { ok: true },
+  );
+  assert.deepEqual(
+    await actionResult("createCategory", "write", [
+      { name: "Pets", kind: "expense" },
+    ]),
+    { ok: true },
+  );
+  assert.deepEqual(
+    await actionResult("createRule", "write", [
+      {
+        merchant: "Corner shop",
+        categoryId: groceries,
+        effectiveFrom: "2026-11-01",
+        priority: "5",
+      },
+    ]),
+    { ok: true },
+  );
+  assert.deepEqual(
+    await actionResult("setCategory", "write", [id(104), "expense", groceries]),
+    { ok: true },
+  );
+  assert.deepEqual(
+    await actionResult("setCategory", "write", [id(104), "expense", ""]),
+    { ok: true },
+  );
+  assert.deepEqual(
+    await actionResult("saveSplit", "write", [
+      id(104),
+      { kind: "expense", amount: "82.40000000" },
+      [
+        { categoryId: groceries, amount: "60" },
+        { categoryId: id(13), amount: "22.40" },
+      ],
+    ]),
+    { ok: true },
+  );
+  assert.deepEqual(
+    await actionResult("saveSplit", "write", [
+      id(106),
+      { kind: "expense", amount: "120.00000000" },
+      [],
+    ]),
+    { ok: true },
+  );
+  assert.deepEqual(writes.get("write"), [
+    `POST transactions {"account_id":"${checking}","kind":"income","merchant":"Refund from friend","effective_date":"2026-11-02","amount":"15","category_id":"${salary}"}`,
+    'POST categories {"name":"Pets","kind":"expense"}',
+    `POST category-rules {"merchant":"Corner shop","category_id":"${groceries}","effective_from":"2026-11-01","priority":5}`,
+    `PUT transactions/${id(104)}/category {"category_id":"${groceries}"}`,
+    `PUT transactions/${id(104)}/category {"category_id":null}`,
+    `PUT transactions/${id(104)}/splits {"allocations":[{"category_id":"${groceries}","amount":"60"},{"category_id":"${id(13)}","amount":"22.40"}]}`,
+    `PUT transactions/${id(106)}/splits {"allocations":[]}`,
+  ]);
+  const stored = await callAction("readSplit", "write", [id(106)]);
+  assert.ok(
+    stored.includes(`"categoryId":"${groceries}","amount":"80.00000000"`),
+  );
+});
+
+test("PFA1-127 rejected and invalid input saves nothing and says why", async () => {
+  const invalid = await actionResult("saveSplit", "refused", [
+    id(104),
+    { kind: "expense", amount: "82.40000000" },
+    [
+      { categoryId: groceries, amount: "60" },
+      { categoryId: id(13), amount: "20" },
+    ],
+  ]);
+  assert.equal(invalid.reason, "invalid");
+  assert.match(invalid.errors.split, /add up/);
+  for (const [name, args] of [
+    ["recordTransaction", [{ accountId: checking, kind: "expense" }]],
+    ["setCategory", ["../transactions", "expense", groceries]],
+    ["setCategory", [id(102), "transfer", groceries]],
+    ["createRule", [{ merchant: "Shop", priority: "high" }]],
+  ]) {
+    assert.equal((await actionResult(name, "refused", args)).ok, false, name);
+  }
+  assert.equal(writes.get("refused"), undefined);
+
+  const category = { name: "Groceries", kind: "expense" };
+  assert.deepEqual(
+    await actionResult("createCategory", "conflict", [category]),
+    {
+      ok: false,
+      reason: "invalid",
+      errors: { name: "You already have a category with this name." },
+    },
+  );
+  assert.deepEqual(
+    await actionResult("setCategory", "rejected", [
+      id(104),
+      "expense",
+      groceries,
+    ]),
+    { ok: false, reason: "invalid" },
+  );
+  assert.deepEqual(
+    await actionResult("createCategory", "unavailable", [category]),
+    { ok: false, reason: "unavailable" },
+  );
 });

@@ -1,8 +1,12 @@
-import Link from "next/link";
 import { readAccounts } from "../accounts/account-data";
 import { todayUtc } from "../accounts/account-view";
 import { readFinance } from "../finance/finance-api";
 import { TransactionActivity } from "./transaction-activity";
+import {
+  EditorNotice,
+  HeaderActions,
+  TransactionEditor,
+} from "./transaction-editor";
 import { TransactionFilters } from "./transaction-filters";
 import {
   type Category,
@@ -45,38 +49,44 @@ export default async function TransactionsPage({
       name: archived_on ? `${name} (archived)` : name,
     }));
 
+  const categoryList = Array.isArray(categories) ? categories : [];
+  // New transactions go on active manual accounts; linked ones sync from Plaid.
+  const manualAccounts = [...(accounts ?? [])]
+    .filter(({ source, archived_on }) => source === "manual" && !archived_on)
+    .sort((a, b) => a.name.localeCompare(b.name, "en"))
+    .map(({ id, name, currency }) => ({ id, name, currency }));
+
   return (
-    <div className="transactions">
-      <header className="transactions-header">
-        <div className="workspace-page-header">
-          <h1 className="font-semibold">Transactions</h1>
-          <p>Review, categorize and reconcile financial activity</p>
-        </div>
-        <Link className="ui-button" href="/finance#activity">
-          Manage posted transactions
-        </Link>
-      </header>
+    <TransactionEditor
+      accounts={manualAccounts}
+      categories={categoryList}
+      today={today}
+    >
+      <div className="transactions">
+        <header className="transactions-header">
+          <div className="workspace-page-header">
+            <h1 className="font-semibold">Transactions</h1>
+            <p>Review, categorize and reconcile financial activity</p>
+          </div>
+          <HeaderActions />
+        </header>
+        <EditorNotice />
 
-      <TransactionFilters
-        filters={filters}
-        months={monthOptions(months ?? [], filters.month, today)}
-        accounts={accountOptions}
-        categories={Array.isArray(categories) ? categories : []}
-      />
+        <TransactionFilters
+          filters={filters}
+          months={monthOptions(months ?? [], filters.month, today)}
+          accounts={accountOptions}
+          categories={categoryList}
+        />
 
-      <TransactionActivity
-        filters={filters}
-        transactions={Array.isArray(transactions) ? transactions : null}
-        summary={Array.isArray(summary) ? summary : null}
-        accounts={new Map(accountOptions.map(({ id, name }) => [id, name]))}
-        categories={
-          new Map(
-            (Array.isArray(categories) ? categories : []).map(
-              ({ id, name }) => [id, name],
-            ),
-          )
-        }
-      />
-    </div>
+        <TransactionActivity
+          filters={filters}
+          transactions={Array.isArray(transactions) ? transactions : null}
+          summary={Array.isArray(summary) ? summary : null}
+          accounts={new Map(accountOptions.map(({ id, name }) => [id, name]))}
+          categories={new Map(categoryList.map(({ id, name }) => [id, name]))}
+        />
+      </div>
+    </TransactionEditor>
   );
 }
