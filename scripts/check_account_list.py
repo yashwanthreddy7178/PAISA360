@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import re
 from datetime import UTC, datetime
 from decimal import Decimal
 from secrets import token_hex
@@ -221,6 +222,28 @@ def main() -> None:
         assert Decimal(renamed["balance"]["amount"]) == 500
         assert call("GET", f"manual-accounts/{checking}").json()["name"] == "Everyday checking"
 
+        # PFA1-132: balances that sum to zero, or are reported as zero, are fixed-point.
+        wallet = manual("Manual wallet", "asset", "30")
+        spend = {
+            "account_id": wallet,
+            "effective_date": str(datetime.now(UTC).date()),
+            "kind": "expense",
+            "amount": "30",
+            "merchant": "Synthetic shop",
+        }
+        call("POST", "transactions", 201, json=spend)
+        with engine.begin() as db:
+            paid_off = linked(db, owner, connected, "Plaid paid-off card", "liability")
+            report(db, owner, paid_off, "0", "plaid", "1 hour")
+        assert call("GET", f"manual-accounts/{wallet}").json()["balance"] == "0.00000000"
+        assert call("GET", f"accounts/{wallet}").json()["balance"]["amount"] == "0.00000000"
+        zero_card = call("GET", f"accounts/{paid_off}").json()["balance"]["amount"]
+        assert zero_card == "0.00000000", zero_card
+        exponent = re.compile(r'"-?\d+(?:\.\d+)?[eE][+-]?\d+"')
+        for path in ("accounts", "manual-accounts", "transactions/summary"):
+            text_body = call("GET", path).text
+            assert not exponent.search(text_body), (path, exponent.search(text_body))
+
     with engine.begin() as db:
         ledger = db.execute(
             text("SELECT name FROM paisa360.ledger_accounts WHERE account_id = :id"),
@@ -235,7 +258,8 @@ def main() -> None:
     print(
         "PASS account list: manual and Plaid accounts with source, institution, connection "
         "status and latest balance; stale and missing balances marked; archived accounts "
-        "excluded by default; pagination, owner scope and rename verified"
+        "excluded by default; pagination, owner scope and rename verified; zero balances "
+        "sent in fixed-point notation"
     )
 
 

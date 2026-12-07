@@ -9,6 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.encoders import jsonable_encoder
 
+from paisa360_api.decimals import fixed_point
 from paisa360_api.dependencies import (
     ApiDependencies,
     AuthenticatedOwner,
@@ -29,7 +30,11 @@ async def read_owned_record(
     if record is None:
         raise HTTPException(status_code=404)
     response.headers.update(PRIVATE)
-    return record
+    # Untyped records skip DecimalText, so amounts are formatted here.
+    return {
+        key: fixed_point(value) if isinstance(value, Decimal) else value
+        for key, value in record.items()
+    }
 
 
 @router.get("/imports/{import_id}", operation_id="getImport")
@@ -48,7 +53,7 @@ async def get_connection(
 
 def csv_cell(value: object) -> object:
     if isinstance(value, Decimal):
-        return format(value, "f")
+        return fixed_point(value)
     if isinstance(value, (list, dict)):
         return json.dumps(jsonable_encoder(value), ensure_ascii=False)
     if isinstance(value, str) and (
@@ -92,7 +97,7 @@ async def export_financial_data(
         content = json.dumps(
             jsonable_encoder(
                 {"schema_version": 1, "exported_at": exported_at, "records": records},
-                custom_encoder={Decimal: lambda value: f"{value:f}"},
+                custom_encoder={Decimal: fixed_point},
             ),
             ensure_ascii=False,
         )

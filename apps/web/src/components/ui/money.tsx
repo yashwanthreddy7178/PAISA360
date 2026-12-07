@@ -1,3 +1,5 @@
+import { plainDecimal } from "../../lib/decimal.ts";
+
 type Currency = "USD" | "INR";
 
 const decimalString = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
@@ -16,7 +18,7 @@ function centsOrMore(fraction: string) {
 }
 
 export function Money({
-  amount,
+  amount: value,
   currency,
   showCurrencyCode = true,
 }: {
@@ -24,6 +26,7 @@ export function Money({
   currency: Currency;
   showCurrencyCode?: boolean;
 }) {
+  const amount = value == null ? value : plainDecimal(value);
   if (
     amount == null ||
     !decimalString.test(amount) ||

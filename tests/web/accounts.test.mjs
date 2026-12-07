@@ -173,6 +173,18 @@ const pages = new Map();
 function synthetic(token, after) {
   if (token === "down") return null;
   if (token === "empty") return [];
+  if (token === "zero") {
+    // A balance spent down to zero, as the API sends it now and as it did before PFA1-132.
+    return [
+      summary({ name: "Spent wallet", balance: { amount: "0.00000000" } }),
+      summary({
+        id: "00000000-0000-4000-8000-000000000002",
+        name: "Paid-off card",
+        kind: "liability",
+        balance: { amount: "0E-8" },
+      }),
+    ];
+  }
   if (token === "many") {
     const rows = Array.from({ length: 101 }, (_, index) =>
       summary({
@@ -293,4 +305,13 @@ test("TC-FE-002 an owner without accounts sees how to start", async () => {
   const html = await accountsPage("empty");
   assert.match(html, /No active accounts/);
   assert.match(html, /Add manual account/);
+});
+
+test("PFA1-132 a zero balance shows as zero, never as unavailable", async () => {
+  const html = await accountsPage("zero");
+  assert.match(html, /Spent wallet[\s\S]*?<span class="ui-money">\$0\.00 /);
+  assert.match(html, /Paid-off card[\s\S]*?<span class="ui-money">\$0\.00 /);
+  // What the owner sees. The client component's props still carry the API's value.
+  const visible = html.replace(/<script\b[\s\S]*?<\/script>/g, "");
+  assert.doesNotMatch(visible, /Unavailable|0E-8/);
 });

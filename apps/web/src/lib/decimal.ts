@@ -2,10 +2,30 @@
 // pass through floating point. No runtime imports, so the web tests load it directly.
 
 const decimalPattern = /^(-?)([0-9]+)(?:\.([0-9]+))?$/;
+// Only the form Python's str(Decimal) writes, such as "0E-8": other input stays invalid.
+const exponentPattern = /^(-?)([0-9]+)(?:\.([0-9]+))?E([+-][0-9]{1,3})$/;
 const ZERO = BigInt(0);
 
+/**
+ * The same value without an exponent: "0E-8" becomes "0.00000000" and "1E+2" becomes
+ * "100". Other strings are returned unchanged. API responses before PFA1-132 wrote some
+ * stored values, such as a zero balance, in exponent form.
+ */
+export function plainDecimal(value: string) {
+  const match = exponentPattern.exec(value);
+  if (!match) return value;
+  const [, sign, whole, fraction = "", exponent] = match;
+  const scale = fraction.length - Number(exponent);
+  const digits = `${whole}${fraction}`.replace(/^0+(?=\d)/, "");
+  if (scale <= 0) {
+    return `${sign}${digits === "0" ? "0" : `${digits}${"0".repeat(-scale)}`}`;
+  }
+  const padded = digits.padStart(scale + 1, "0");
+  return `${sign}${padded.slice(0, -scale)}.${padded.slice(-scale)}`;
+}
+
 function parts(value: string) {
-  const match = decimalPattern.exec(value);
+  const match = decimalPattern.exec(plainDecimal(value));
   if (!match) throw new Error(`Not a decimal amount: ${value}`);
   return {
     negative: match[1] === "-",

@@ -9,6 +9,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.manual_accounts import Amount
 from paisa360_api.modules.ledger.domain.entities import Currency
@@ -32,10 +33,10 @@ class BudgetActual(BaseModel):
     category: str
     currency: Currency
     month: date
-    planned: Decimal
-    actual: Decimal
-    carried: Decimal
-    variance: Decimal
+    planned: DecimalText
+    actual: DecimalText
+    carried: DecimalText
+    variance: DecimalText
     rollover: bool
 
 

@@ -10,6 +10,7 @@ from sqlalchemy import and_, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from paisa360_api.budgets import activity_allocations
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.financial import PRIVATE, serialize_csv
 from paisa360_api.manual_accounts import balances
@@ -38,7 +39,7 @@ class Quote(BaseModel):
     id: UUID
     base_currency: Currency
     quote_currency: Currency
-    rate: Decimal
+    rate: DecimalText
     source: str
     effective_at: datetime
 
@@ -48,21 +49,21 @@ class BalanceLine(BaseModel):
     name: str
     currency: Currency
     kind: str | None
-    amount: Decimal | None
+    amount: DecimalText | None
     source: str
     effective_at: datetime | None
     observed_at: datetime | None
     status: Literal["fresh", "stale", "missing"]
-    valued_amount: Decimal | None
+    valued_amount: DecimalText | None
     fx: Quote | None
 
 
 class NetWorth(BaseModel):
     as_of: date
     currency: Currency
-    assets: Decimal | None
-    liabilities: Decimal | None
-    net_worth: Decimal | None
+    assets: DecimalText | None
+    liabilities: DecimalText | None
+    net_worth: DecimalText | None
     complete: bool
     accounts: list[BalanceLine]
 
@@ -72,8 +73,8 @@ class ActivityTotal(BaseModel):
     category: str | None
     kind: str
     currency: Currency
-    amount: Decimal
-    valued_amount: Decimal | None
+    amount: DecimalText
+    valued_amount: DecimalText | None
     sources: list[str]
     quotes: list[Quote]
 
@@ -82,9 +83,9 @@ class Report(BaseModel):
     start: date
     end_exclusive: date
     currency: Currency
-    income: Decimal | None
-    expenses: Decimal | None
-    expected_payroll: dict[str, Decimal]
+    income: DecimalText | None
+    expenses: DecimalText | None
+    expected_payroll: dict[str, DecimalText]
     categories: list[ActivityTotal]
     opening_net_worth: NetWorth
     closing_net_worth: NetWorth

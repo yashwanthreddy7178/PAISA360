@@ -11,6 +11,7 @@ from sqlalchemy import and_, select
 from sqlalchemy import update as sql_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.manual_accounts import balances
 from paisa360_api.modules.accounts.domain.balances import BalanceStatus, reported_status
@@ -35,7 +36,7 @@ class AccountBalance(BaseModel):
     a cached value or the report is older than two days.
     """
 
-    amount: Decimal | None
+    amount: DecimalText | None
     source: str
     effective_at: datetime | None
     observed_at: datetime | None

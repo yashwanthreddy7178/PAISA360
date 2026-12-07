@@ -9,6 +9,7 @@ from pydantic import Field
 from paisa360_api.debt_accounts import AccrualBasis, DebtAccount, EffectiveRate
 from paisa360_api.debt_schedule import monthly_due_date
 from paisa360_api.debt_strategies import StrategyProjection, project_strategy
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner
 from paisa360_api.errors import problem_responses
 from paisa360_api.manual_accounts import Amount
@@ -69,10 +70,10 @@ class ScenarioInput(Input):
 @dataclass(frozen=True)
 class Totals:
     currency: Currency
-    payment: Decimal
-    interest: Decimal
-    fees: Decimal
-    principal: Decimal
+    payment: DecimalText
+    interest: DecimalText
+    fees: DecimalText
+    principal: DecimalText
 
 
 @dataclass(frozen=True)
@@ -84,10 +85,10 @@ class Forecast:
 @dataclass(frozen=True)
 class ScenarioResult:
     assumptions: ScenarioInput
-    monthly_budget: Decimal
+    monthly_budget: DecimalText
     avalanche: Forecast
     snowball: Forecast
-    avalanche_interest_savings_usd: Decimal | None
+    avalanche_interest_savings_usd: DecimalText | None
 
 
 def summarize(projection: StrategyProjection, debts: tuple[DebtAccount, ...]) -> Forecast:

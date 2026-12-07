@@ -12,6 +12,7 @@ import {
   subtractDecimal,
   sumDecimals,
 } from "../../apps/web/src/app/(workspace)/(overview)/overview/overview-view.ts";
+import { plainDecimal } from "../../apps/web/src/lib/decimal.ts";
 import { renderPage, sendJson, startApp } from "./support/app-server.mjs";
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -46,8 +47,30 @@ test("TC-FE-002 decimal arithmetic is exact and never rounds", () => {
     "9007199254740994.123456789",
   );
   assert.throws(() => sumDecimals(["1e3"]));
+  assert.throws(() => sumDecimals(["1,000"]));
   assert.equal(readCurrency({ currency: "INR" }), "INR");
   assert.equal(readCurrency({ currency: "EUR" }), "USD");
+});
+
+test("PFA1-132 values in exponent form from older API responses are read exactly", () => {
+  for (const [value, plain] of [
+    ["0E-8", "0.00000000"],
+    ["-0E-8", "-0.00000000"],
+    ["1E+2", "100"],
+    ["0E+2", "0"],
+    // Only Python's form is read: upper-case E with a sign.
+    ["1e3", "1e3"],
+    ["1E3", "1E3"],
+    ["1.5E-7", "0.00000015"],
+    ["1.25E+1", "12.5"],
+    ["12.50", "12.50"],
+    ["not a number", "not a number"],
+  ]) {
+    assert.equal(plainDecimal(value), plain, value);
+  }
+  assert.equal(sumDecimals(["0E-8", "12.5"]), "12.50000000");
+  assert.equal(subtractDecimal("100", "1E+2"), "0");
+  assert.throws(() => sumDecimals(["1E+1000"]));
 });
 
 test("TC-FE-002 savings and net worth completeness follow the API", () => {

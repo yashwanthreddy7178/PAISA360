@@ -11,6 +11,7 @@ from sqlalchemy import ColumnElement, Select, and_, delete, distinct, func, or_,
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.manual_accounts import Amount, Name, manual_accounts
 from paisa360_api.modules.ledger.domain.entities import Currency, JournalEntry, Posting
@@ -80,7 +81,7 @@ class TransactionView(BaseModel):
     account_id: UUID
     effective_date: date
     kind: Literal["income", "expense", "transfer"]
-    amount: Decimal
+    amount: DecimalText
     currency: Currency
     merchant: str | None
     category_id: UUID | None
@@ -99,8 +100,8 @@ class MonthlyActivity(BaseModel):
 
     month: Annotated[str, Field(pattern=r"^[0-9]{4}-[0-9]{2}$")]
     currency: Currency
-    income: Decimal
-    expenses: Decimal
+    income: DecimalText
+    expenses: DecimalText
     transactions: int
 
 

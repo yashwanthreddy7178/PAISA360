@@ -15,6 +15,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.errors import problem_responses
 from paisa360_api.financial import PRIVATE
@@ -38,24 +39,22 @@ TermMonths = Annotated[int, Field(strict=True, ge=1, le=600)]
 AuditAction = Literal["create", "rename", "minimum_payment", "close", "reopen", "rate"]
 
 
-# Amounts and rates are fixed-point decimal strings. Pydantic would write a stored zero,
-# Decimal("0E-8"), in exponent form, which clients can't read as an amount.
 class StoredDebtRate(BaseModel):
     effective_from: date
-    annual_rate: str
+    annual_rate: DecimalText
 
 
 class StoredDebt(BaseModel):
     id: UUID
     name: str
     currency: Currency
-    original_principal: str
-    minimum_payment: str
+    original_principal: DecimalText
+    minimum_payment: DecimalText
     term_months: int
     originated_on: date
     account_id: UUID | None
     closed_on: date | None
-    annual_rate: str | None = Field(description="The rate in effect today, if any.")
+    annual_rate: DecimalText | None = Field(description="The rate in effect today, if any.")
     rates: list[StoredDebtRate]
 
 
@@ -94,17 +93,15 @@ def view(debt: Debt, rates: list[DebtRate], on: date) -> StoredDebt:
         id=debt.id,
         name=debt.name,
         currency=cast(Currency, debt.currency),
-        original_principal=format(debt.original_principal, "f"),
-        minimum_payment=format(debt.minimum_payment, "f"),
+        original_principal=debt.original_principal,
+        minimum_payment=debt.minimum_payment,
         term_months=debt.term_months,
         originated_on=debt.originated_on,
         account_id=debt.account_id,
         closed_on=debt.closed_on,
-        annual_rate=format(in_effect[-1], "f") if in_effect else None,
+        annual_rate=in_effect[-1] if in_effect else None,
         rates=[
-            StoredDebtRate(
-                effective_from=rate.effective_from, annual_rate=format(rate.annual_rate, "f")
-            )
+            StoredDebtRate(effective_from=rate.effective_from, annual_rate=rate.annual_rate)
             for rate in ordered
         ],
     )

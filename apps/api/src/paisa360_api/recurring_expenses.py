@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.manual_accounts import Name
 from paisa360_api.modules.ledger.domain.entities import Currency
@@ -24,7 +25,7 @@ class Suggestion(BaseModel):
     account_id: UUID
     merchant: str
     currency: Currency
-    amount: Decimal
+    amount: DecimalText
     next_on: date
 
 

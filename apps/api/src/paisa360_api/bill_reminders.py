@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
 from paisa360_api.debt_schedule import calendar_month, monthly_due_date
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.financial import PRIVATE
 from paisa360_api.manual_accounts import Amount, Name
@@ -48,7 +49,7 @@ class BillView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     name: str
-    amount: Decimal
+    amount: DecimalText
     currency: Currency
     first_due_on: date
     recurrence: Recurrence
@@ -68,8 +69,8 @@ class BillOccurrence(BaseModel):
 class BillDashboard(BaseModel):
     schedules: list[BillView]
     occurrences: list[BillOccurrence]
-    upcoming_by_currency: dict[Currency, Decimal]
-    overdue_by_currency: dict[Currency, Decimal]
+    upcoming_by_currency: dict[Currency, DecimalText]
+    overdue_by_currency: dict[Currency, DecimalText]
 
 
 def due_dates(bill: BillView, end: date) -> list[date]:
