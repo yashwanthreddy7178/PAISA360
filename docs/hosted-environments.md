@@ -42,14 +42,16 @@ Pushes deploy automatically only when the repository variable `E2_DEPLOY_ENABLED
    CREATE ROLE paisa360_runtime LOGIN PASSWORD 'replace-with-a-long-random-password';
    ```
 
-3. Under **Connect > Session pooler**, copy the host. Build two connection strings that differ only in the user and password. Percent-encode special characters in passwords.
+3. Under **Connect**, copy the pooler host. Build two connection strings. Migrations use the session pooler on port 5432. The API uses the transaction pooler on port 6543. Percent-encode special characters in passwords.
 
    ```text
    MIGRATION_DATABASE_URL=postgresql://postgres.<project-ref>:<password>@<pooler-host>:5432/postgres?sslmode=verify-full&sslrootcert=/app/certs/supabase-root-2021-ca.crt
-   DATABASE_URL=postgresql://paisa360_runtime.<project-ref>:<password>@<pooler-host>:5432/postgres?sslmode=verify-full&sslrootcert=/app/certs/supabase-root-2021-ca.crt
+   DATABASE_URL=postgresql://paisa360_runtime.<project-ref>:<password>@<pooler-host>:6543/postgres?sslmode=verify-full&sslrootcert=/app/certs/supabase-root-2021-ca.crt
    ```
 
-   The image includes Supabase's public root CA at that path. The deploy script rejects URLs that do not verify TLS or that share one role.
+   Each Lambda instance keeps its connections while idle. On small compute sizes, the session pooler admits only 15 clients, so a burst of instances fills it and requests fail. The transaction pooler shares server connections between clients. The API keeps no session state and doesn't prepare statements, so it works through the transaction pooler.
+
+   The image includes Supabase's public root CA at that path. The deploy script rejects URLs that don't verify TLS, that share one role, or that send the API through the session pooler.
 
 ### 3. Terraform
 

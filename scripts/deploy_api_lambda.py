@@ -106,6 +106,11 @@ def check_environment(environment: str) -> None:
         users.add(parts.username)
     if len(users) != 2:
         raise SystemExit("DATABASE_URL and MIGRATION_DATABASE_URL must use different roles.")
+    runtime = urlsplit(os.environ["DATABASE_URL"])
+    if (runtime.hostname or "").endswith(".pooler.supabase.com") and runtime.port != 6543:
+        # Idle Lambda instances keep their connections. The session pooler admits only a few
+        # clients, while the transaction pooler shares server connections between them.
+        raise SystemExit("DATABASE_URL must use Supabase's transaction pooler on port 6543.")
 
 
 def lambda_environment(environment: str) -> dict[str, str]:
