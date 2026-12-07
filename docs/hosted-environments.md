@@ -18,12 +18,13 @@ E2 uses synthetic data and Plaid Sandbox only. The API refuses live Plaid settin
 1. A pull request into `release/**` runs the E1, database, contract, image and secret-scan checks.
 2. After the merge, **Deploy E2 (PFA1-90)** runs [deploy_api_lambda.py](../scripts/deploy_api_lambda.py). The script:
    1. Builds the `web` target once and pushes it to ECR, tagged with the commit. A rerun reuses the image already pushed for that commit.
-   2. Applies Alembic migrations from that same image. This runs on the Actions runner with `MIGRATION_DATABASE_URL`, so Lambda never receives the migration credential.
-   3. Updates the function's environment from the GitHub environment `e2`, then points the function at the image digest.
-   4. Smoke-tests the function URL. It expects readiness 200, an unknown session 401 and sign-out 204.
-   5. Points the Plaid worker at the same digest, gives it only the database and Plaid settings, and runs it once. The run must succeed and report how many jobs it processed.
-   6. Records the commit, image digest and migration revision in the job summary and keeps the log as an artifact.
-3. E3 will reuse that digest without rebuilding (`--image-digest`) after an explicit approval.
+   2. Scans that digest with Trivy, and stops on any secret or a critical vulnerability that has a fix. Nothing has changed at this point. The SBOM and the scan report are kept with the log.
+   3. Applies Alembic migrations from that same image. This runs on the Actions runner with `MIGRATION_DATABASE_URL`, so Lambda never receives the migration credential.
+   4. Updates the function's environment from the GitHub environment `e2`, then points the function at the image digest.
+   5. Smoke-tests the function URL. It expects readiness 200, an unknown session 401 and sign-out 204.
+   6. Points the Plaid worker at the same digest, gives it only the database and Plaid settings, and runs it once. The run must succeed and report how many jobs it processed.
+   7. Records the commit, image digest, scan result and migration revision in the job summary, and keeps the log, SBOM and scan report as artifacts.
+3. E3 will reuse that digest without rebuilding (`--image-digest`) after an explicit approval. The promotion scans the digest again, because vulnerabilities are published after an image is built.
 
 Pushes deploy automatically only when the repository variable `E2_DEPLOY_ENABLED` is `true`. You can run the workflow manually at any time.
 
@@ -170,6 +171,8 @@ Redeploy an earlier digest from the job summary. Use the same environment variab
 ```powershell
 python scripts/deploy_api_lambda.py --environment e2 --image-digest sha256:<digest>
 ```
+
+The script scans the digest first, so Trivy must be on `PATH`. Install the version pinned in [setup-trivy](../.github/actions/setup-trivy/action.yml) from Trivy's GitHub release, and check the download against the release's checksums file. An older digest can fail the scan if a fixable critical vulnerability has been published since it was built. Then fix forward with a new build instead.
 
 Migrations only move forward. If a release included a migration, fix forward instead of returning to code that expects the old schema.
 

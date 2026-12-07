@@ -1,11 +1,12 @@
 """Deploy the production API image to AWS Lambda for E2 or E3 (PFA1-90, PFA1-98).
 
 Builds the web image once per commit and pushes it to Amazon ECR, or reuses an
-existing digest given with --image-digest. Applies Alembic migrations from that
-exact image with MIGRATION_DATABASE_URL, points the Lambda function at the
-digest and smoke-tests its function URL. Then it points the scheduled Plaid
-worker at the same digest and runs it once. Secrets come from the environment
-and are never printed. The migration credential never reaches Lambda.
+existing digest given with --image-digest. Scans that exact digest with Trivy and
+stops on a secret or a fixable critical vulnerability, before anything changes.
+Applies Alembic migrations from the same image with MIGRATION_DATABASE_URL, points
+the Lambda function at the digest and smoke-tests its function URL. Then it points
+the scheduled Plaid worker at the same digest and runs it once. Secrets come from
+the environment and are never printed. The migration credential never reaches Lambda.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import base64
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -22,6 +24,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+
+from scan_api_image import scan as scan_image
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCKERFILE = "infrastructure/docker/api.Dockerfile"
@@ -353,6 +357,10 @@ def main() -> None:
     worker = WORKERS[environment]
     check_environment(environment)
     plaid = check_plaid()
+    if shutil.which("trivy") is None:
+        raise SystemExit(
+            "Trivy is not on PATH. Install the release pinned in .github/actions/setup-trivy."
+        )
 
     account = validated(
         ACCOUNT_ID, aws("sts", "get-caller-identity", "--query", "Account"), "account"
@@ -377,6 +385,11 @@ def main() -> None:
             raise SystemExit(f"Lambda needs a single-platform image manifest, not {media_type}.")
         image = f"{repo_uri}@{digest}"
         step(f"image {image}")
+
+        # A promoted or reused digest may not be on this machine yet.
+        run("docker", "pull", "--quiet", image)
+        scanned = scan_image(image)
+        step(f"PASS image scan: {scanned}")
 
         step("applying migrations from the same image")
         migrate = ("docker", "run", "--rm", "--read-only", "--env", "MIGRATION_DATABASE_URL", image)
@@ -419,6 +432,7 @@ def main() -> None:
                 "Source commit": commit,
                 "Image digest": digest,
                 "Image": image,
+                "Image scan": scanned,
                 "Migration revision": revision,
                 "Lambda function": function,
                 "Function URL": url,

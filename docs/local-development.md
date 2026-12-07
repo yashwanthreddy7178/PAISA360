@@ -91,13 +91,16 @@ The check ignores file times. Docker records when each layer was built, so two b
 
 ### SBOM and security scan
 
-The **API image (PFA1-98)** workflow runs on pull requests that change the API or the image, and on pushes to `release/**`. It runs:
+[scan_api_image.py](../scripts/scan_api_image.py) scans an image with [Trivy](https://github.com/aquasecurity/trivy). It writes a CycloneDX SBOM of the Debian and Python packages and a report of vulnerabilities and secrets. It fails if the image contains any secret, or a critical vulnerability that has a fix. The job summary counts the findings by severity, without details.
 
-1. the reproducible-build check, keeping the first build for the scans
-2. `check_api_image.py`
-3. [Trivy](https://github.com/aquasecurity/trivy), installed from an immutable release and checked against a pinned SHA-256. Trivy's own release channels were compromised in March 2026 ([GHSA-69fq-xp46-6x23](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23)), so the workflow never installs `latest`. Update `TRIVY_VERSION` and `TRIVY_SHA256` together.
+The scan runs in two places:
 
-Trivy produces a CycloneDX SBOM of the Debian and Python packages, and a report of vulnerabilities and secrets. The job fails if the image contains any secret, or a critical vulnerability that has a fix. The job summary counts the findings by severity, without details. The SBOM, the full report and the logs are kept as the run's artifacts.
+- The **API image (PFA1-98)** workflow runs it on pull requests that change the API or the image, after the reproducible-build check and `check_api_image.py`, so problems show up before merge.
+- Every deploy scans the exact digest it is about to deploy, before migrations. A failed scan stops the deploy before the database or Lambda changes. This also covers E3 promotions of an older digest, because vulnerabilities are published after an image is built.
+
+Both keep the SBOM, the full report and the logs as the run's artifacts.
+
+CI installs Trivy with the [setup-trivy](../.github/actions/setup-trivy/action.yml) action, from an immutable release checked against a pinned SHA-256. Trivy's own release channels were compromised in March 2026 ([GHSA-69fq-xp46-6x23](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23)), so CI never installs `latest`. Update `TRIVY_VERSION` and `TRIVY_SHA256` in that action together.
 
 The vulnerability gate covers only critical findings for now. The base image has high-severity Debian findings that a base image refresh will fix. [PFA1-97](https://yashwanth91007178.atlassian.net/browse/PFA1-97) raises the gate to high severity after that refresh.
 
