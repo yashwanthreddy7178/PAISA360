@@ -292,7 +292,14 @@ Run `node --test tests/web/ui-primitives.test.mjs` for the component checks. The
 
 ## Dashboard preview
 
-Open `/` or `/overview` to see the responsive dashboard. It uses a fixed synthetic snapshot with USD and INR amounts and an unavailable account balance. Use **View monthly cash flow values** for the chart's accessible data table. The dashboard uses the workspace routes for account and payment navigation. Live data integration depends on [PFA1-68](https://yashwanth91007178.atlassian.net/browse/PFA1-68).
+Open `/` or `/overview` for the dashboard. It renders on the server from `GET /api/v1/dashboard`, in USD or INR; switch with the currency links, which keep the choice in the URL (`?currency=INR`). It shows:
+
+- net worth, total assets and total liabilities today, and this month's savings (income minus spending). When net worth is incomplete, because an account has no balance, no exchange rate or no asset or liability type, the page says so and names those accounts.
+- monthly net cash flow for the last 12 months from `GET /api/v1/transactions/summary`, for accounts in the reporting currency. Other currencies' activity isn't converted, and the chart says when it is left out. **View monthly cash flow values** opens the chart's data table.
+- each country's accounts in their own currency, assets minus liabilities
+- the five most recent transactions, and recurring payments due in the next 30 days
+
+Amounts are added and subtracted as exact decimals, never as floating-point numbers. A new owner sees how to connect a bank instead of zeros, and an unavailable API shows an error without signing out.
 
 After `npm run build`, run `node --test tests/web/dashboard.test.mjs` to check both dashboard URLs, currency and unavailable-balance display, and the chart's text equivalent. The smoke workflow uploads the results for [PFA1-27](https://yashwanth91007178.atlassian.net/browse/PFA1-27).
 

@@ -1,110 +1,191 @@
 import Link from "next/link";
+import { EmptyState, ErrorState } from "../../../../components/ui/feedback";
 import { Money } from "../../../../components/ui/money";
+import { todayUtc } from "../../accounts/account-view";
+import { readFinance } from "../../finance/finance-api";
+import {
+  type Category,
+  type Transaction,
+  dayLabel,
+  describe,
+  signedAmount,
+} from "../../transactions/transaction-view";
+import {
+  CURRENCIES,
+  type Dashboard as DashboardData,
+  type MonthlyActivity,
+  barHeights,
+  cashFlow,
+  chartStart,
+  countryTotals,
+  incompleteAccounts,
+  otherCurrencies,
+  readCurrency,
+  savings,
+} from "./overview-view";
 import "./dashboard.css";
 
-const metrics = [
-  { label: "Net worth", amount: "12350.00", detail: "Across US + India" },
-  { label: "Total assets", amount: "24850.00", detail: "USD equivalent" },
-  { label: "Total liabilities", amount: "12500.00", detail: "USD equivalent" },
-  { label: "Monthly savings", amount: "840.00", detail: "November" },
-];
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-const cashFlow = [
-  ["Jan", 550],
-  ["Feb", 800],
-  ["Mar", 680],
-  ["Apr", 970],
-  ["May", 790],
-  ["Jun", 1150],
-  ["Jul", 910],
-  ["Aug", 1250],
-  ["Sep", 1050],
-  ["Oct", 1410],
-  ["Nov", 1210],
-  ["Dec", 1590],
-] as const;
-const chartMax = Math.max(...cashFlow.map(([, amount]) => amount));
+const asOfFormat = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
+const monthFormat = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
 
-const activity = [
-  {
-    merchant: "Grocery store",
-    detail: "Groceries · Nov 28",
-    amount: "-82.40",
-    currency: "USD",
-  },
-  {
-    merchant: "Payroll deposit",
-    detail: "Income · Nov 27",
-    amount: "2450.00",
-    currency: "USD",
-  },
-  {
-    merchant: "Electric utility",
-    detail: "Bills · Nov 26",
-    amount: "-96.00",
-    currency: "USD",
-  },
-  {
-    merchant: "Education loan",
-    detail: "Transfer · Nov 25",
-    amount: "-18000.00",
-    currency: "INR",
-  },
-] as const;
+export async function Dashboard({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
+  const currency = readCurrency(await searchParams);
+  const today = todayUtc();
+  const [dashboard, recent, categories, history] = await Promise.all([
+    readFinance<DashboardData>(`dashboard?currency=${currency}`),
+    readFinance<Transaction[]>("transactions?limit=5"),
+    readFinance<Category[]>("categories"),
+    readFinance<MonthlyActivity[]>(
+      `transactions/summary?start=${chartStart(today)}&end=${today}`,
+    ),
+  ]);
 
-const countries = [
-  { name: "United States", amount: "21400.00", currency: "USD" },
-  { name: "India", amount: "292500.00", currency: "INR" },
-  { name: "Additional account balance", amount: null, currency: "USD" },
-] as const;
+  const header = (
+    <header className="dashboard-header">
+      <div className="workspace-page-header">
+        <h1 className="font-semibold">
+          <span className="workspace-desktop-title">
+            Your financial overview
+          </span>
+          <span className="workspace-mobile-title">Overview</span>
+        </h1>
+        <p>
+          {monthFormat.format(new Date(`${today}T00:00:00Z`))} so far · Amounts
+          in{" "}
+          <span
+            className="dashboard-currencies"
+            role="group"
+            aria-label="Reporting currency"
+          >
+            {CURRENCIES.map((option) => (
+              <Link
+                key={option}
+                href={`?currency=${option}`}
+                aria-current={option === currency ? "true" : undefined}
+              >
+                {option}
+              </Link>
+            ))}
+          </span>
+        </p>
+      </div>
+      <Link href="/accounts" className="ui-button dashboard-accounts-link">
+        View accounts
+      </Link>
+    </header>
+  );
 
-const payments = [
-  {
-    label: "Dec 01 · Credit card",
-    amount: "125.00",
-    currency: "USD",
-    detail: "minimum",
-  },
-  {
-    label: "Dec 05 · Education loan",
-    amount: "18000.00",
-    currency: "INR",
-    detail: "EMI",
-  },
-] as const;
+  if (dashboard === null) {
+    return (
+      <div className="dashboard">
+        {header}
+        <ErrorState
+          title="Your overview is unavailable"
+          message="Reload the page to try again. Your data is unchanged."
+        />
+      </div>
+    );
+  }
 
-export function Dashboard() {
+  const { report, upcoming_bills: bills } = dashboard;
+  const netWorth = report.closing_net_worth;
+  const transactions = Array.isArray(recent) ? recent : [];
+  if (netWorth.accounts.length === 0 && transactions.length === 0) {
+    return (
+      <div className="dashboard">
+        {header}
+        <EmptyState
+          title="Nothing to show yet"
+          message="Connect a bank or add a manual account, and your net worth, cash flow and payments appear here."
+          action={
+            <Link className="ui-button" href="/accounts/connect">
+              Connect account
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  const missing = incompleteAccounts(netWorth);
+  const monthly = savings(report);
+  const metrics = [
+    {
+      label: "Net worth",
+      amount: netWorth.net_worth,
+      detail: "Across US + India",
+    },
+    {
+      label: "Total assets",
+      amount: netWorth.assets,
+      detail: `${currency} value`,
+    },
+    {
+      label: "Total liabilities",
+      amount: netWorth.liabilities,
+      detail: `${currency} value`,
+    },
+    {
+      label: "Savings this month",
+      amount: monthly,
+      detail: "Income minus spending",
+    },
+  ];
+  const months = cashFlow(
+    Array.isArray(history) ? history : [],
+    currency,
+    today,
+  );
+  const heights = barHeights(months.map(({ net }) => net));
+  const excluded = otherCurrencies(
+    Array.isArray(history) ? history : [],
+    currency,
+  );
+  const names = new Map(
+    netWorth.accounts.map(({ account_id, name }) => [account_id, name]),
+  );
+  const categoryNames = new Map(
+    (Array.isArray(categories) ? categories : []).map(({ id, name }) => [
+      id,
+      name,
+    ]),
+  );
+
   return (
     <div className="dashboard">
-      <header className="dashboard-header">
-        <div className="workspace-page-header">
-          <h1 className="font-semibold">
-            <span className="workspace-desktop-title">
-              Your financial overview
-            </span>
-            <span className="workspace-mobile-title">Overview</span>
-          </h1>
-          <p>
-            November 2026 preview ·{" "}
-            <Link href="/finance#balances">Open live overview</Link>
-          </p>
-        </div>
-        <Link href="/accounts" className="ui-button dashboard-accounts-link">
-          View accounts
-        </Link>
-      </header>
+      {header}
 
       <dl className="dashboard-metrics">
         {metrics.map(({ label, amount, detail }) => (
           <div key={label} className="dashboard-card dashboard-metric">
             <dt>{label}</dt>
             <dd>
-              <Money amount={amount} currency="USD" />
+              <Money amount={amount} currency={currency} />
             </dd>
             <dd>{detail}</dd>
           </div>
         ))}
       </dl>
+      {!netWorth.complete && (
+        <p className="dashboard-incomplete" role="status">
+          Net worth is incomplete. Missing a balance, an exchange rate or an
+          account type for: {missing.join(", ")}.{" "}
+          <Link href="/accounts">Review accounts</Link>
+        </p>
+      )}
 
       <div className="dashboard-row">
         <section
@@ -112,23 +193,33 @@ export function Dashboard() {
           aria-labelledby="cash-flow-heading"
         >
           <h2 id="cash-flow-heading">Cash flow</h2>
-          <p>Monthly net cash flow · USD</p>
+          <p>Monthly net cash flow · {currency} accounts</p>
           <div className="dashboard-chart" aria-hidden="true">
-            {cashFlow.map(([month, amount], index) => (
+            {months.map(({ month, short, net }, index) => (
               <div key={month} className="dashboard-chart-column">
                 <div
-                  className="dashboard-chart-bar"
-                  style={{ height: `${(amount / chartMax) * 100}%` }}
+                  className={
+                    net.startsWith("-")
+                      ? "dashboard-chart-bar dashboard-chart-negative"
+                      : "dashboard-chart-bar"
+                  }
+                  style={{ height: `${heights[index]}%` }}
                 />
-                <span>{index + 1}</span>
+                <span>{short.slice(0, 1)}</span>
               </div>
             ))}
           </div>
+          {excluded.length > 0 && (
+            <p>
+              {excluded.join(" and ")} activity isn&apos;t included. Switch the
+              currency to see it.
+            </p>
+          )}
           <details>
             <summary>View monthly cash flow values</summary>
             <table>
               <caption className="sr-only">
-                Monthly net cash flow in US dollars
+                Monthly net cash flow of {currency} accounts
               </caption>
               <thead>
                 <tr>
@@ -137,11 +228,11 @@ export function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {cashFlow.map(([month, amount]) => (
+                {months.map(({ month, label, net }) => (
                   <tr key={month}>
-                    <th scope="row">{month}</th>
+                    <th scope="row">{label}</th>
                     <td>
-                      <Money amount={String(amount)} currency="USD" />
+                      <Money amount={net} currency={currency} />
                     </td>
                   </tr>
                 ))}
@@ -156,18 +247,29 @@ export function Dashboard() {
         >
           <h2 id="country-heading">Accounts by country</h2>
           <dl>
-            {countries.map(({ name, amount, currency }) => (
-              <div key={name}>
-                <dt>{name}</dt>
-                <dd>
-                  <Money amount={amount} currency={currency} />
-                </dd>
-              </div>
-            ))}
+            {countryTotals(netWorth.accounts).map(
+              ({ country, currency: own, total, uncounted }) => (
+                <div key={country}>
+                  <dt>{country}</dt>
+                  <dd>
+                    <Money amount={total} currency={own} />
+                  </dd>
+                  {uncounted > 0 && (
+                    <dd className="dashboard-uncounted">
+                      {uncounted} {uncounted === 1 ? "account" : "accounts"}{" "}
+                      without a balance or type
+                    </dd>
+                  )}
+                </div>
+              ),
+            )}
           </dl>
-          <p>Balances shown in original currency.</p>
+          <p>Balances shown in original currency, assets minus liabilities.</p>
           <p>
-            As of <time dateTime="2026-11-28">Nov 28, 2026</time>
+            As of{" "}
+            <time dateTime={netWorth.as_of}>
+              {asOfFormat.format(new Date(`${netWorth.as_of}T00:00:00Z`))}
+            </time>
           </p>
         </section>
       </div>
@@ -178,35 +280,65 @@ export function Dashboard() {
           aria-labelledby="activity-heading"
         >
           <h2 id="activity-heading">Recent transactions</h2>
-          <ul>
-            {activity.map(({ merchant, detail, amount, currency }) => (
-              <li key={merchant}>
-                <div>
-                  <strong>{merchant}</strong>
-                  <p>{detail}</p>
-                </div>
-                <strong>
-                  <Money amount={amount} currency={currency} />
-                </strong>
-              </li>
-            ))}
-          </ul>
+          {recent === null ? (
+            <p role="status">Recent transactions are unavailable.</p>
+          ) : transactions.length === 0 ? (
+            <p>No transactions yet.</p>
+          ) : (
+            <ul>
+              {transactions.map((transaction) => {
+                const entry = describe(transaction, names, categoryNames);
+                return (
+                  <li key={transaction.id}>
+                    <div>
+                      <strong>{entry.title}</strong>
+                      <p>
+                        {entry.category} ·{" "}
+                        <time dateTime={transaction.effective_date}>
+                          {dayLabel(transaction.effective_date)}
+                        </time>
+                      </p>
+                    </div>
+                    <strong>
+                      {entry.positive && "+"}
+                      <Money
+                        amount={signedAmount(transaction)}
+                        currency={transaction.currency}
+                      />
+                    </strong>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <Link href="/transactions">View all transactions</Link>
         </section>
         <section
           className="dashboard-card dashboard-payments"
           aria-labelledby="payments-heading"
         >
           <h2 id="payments-heading">Upcoming payments</h2>
-          <dl>
-            {payments.map(({ label, amount, currency, detail }) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>
-                  <Money amount={amount} currency={currency} /> {detail}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          {bills.length > 0 ? (
+            <dl>
+              {bills.map((bill) => (
+                <div
+                  key={`${bill.account_id}:${bill.merchant}:${bill.next_on}`}
+                >
+                  <dt>
+                    <time dateTime={bill.next_on}>
+                      {dayLabel(bill.next_on)}
+                    </time>{" "}
+                    · {bill.merchant}
+                  </dt>
+                  <dd>
+                    <Money amount={bill.amount} currency={bill.currency} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p>No recurring payments due in the next 30 days.</p>
+          )}
           <Link href="/bills">View payment calendar</Link>
         </section>
       </div>

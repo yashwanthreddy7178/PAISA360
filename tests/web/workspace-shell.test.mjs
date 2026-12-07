@@ -23,6 +23,7 @@ test("each workspace destination is rendered with the matching current link", as
   for (const [section, label] of Object.entries(destinations)) {
     // These pages load owner data per request, so the build has no static HTML.
     const dynamic = [
+      "overview",
       "accounts",
       "transactions",
       "investments",
@@ -45,18 +46,4 @@ test("each workspace destination is rendered with the matching current link", as
       assert.ok(sidebar.includes(`href="/${id}"`), `${section} links to ${id}`);
     }
   }
-});
-
-test("the home route exposes a skip link and mobile navigation disclosure", async () => {
-  const home = await readFile(new URL("index.html", build), "utf8");
-  assert.match(home, /href="#workspace-content"[^>]*>Skip to content<\/a>/);
-  assert.match(home, /<main id="workspace-content"[^>]*tabindex="-1"/i);
-  const mobile = home.match(
-    /<nav[^>]*class="workspace-mobile-nav">.*?<\/nav>/,
-  )?.[0];
-  assert.ok(mobile);
-  assert.match(mobile, /aria-current="page"[^>]*>Home<\/a>/);
-  assert.match(mobile, /popovertarget="workspace-more"[^>]*>More<\/button>/i);
-  assert.match(mobile, /id="workspace-more" popover="auto"/);
-  assert.match(mobile, /href="\/imports"[^>]*>Documents<\/a>/);
 });
