@@ -127,11 +127,14 @@ To test, connect **First Platypus Bank** and sign in with `user_good` and `pass_
 ### 5. First deployment
 
 1. Run **Actions > Deploy E2 (PFA1-90) > Run workflow** on the release branch. It pushes the image and migrates the database. It then stops because the function does not exist yet, and prints the image reference.
-2. In the Supabase SQL editor, give the runtime role the API's database access:
+2. In the Supabase SQL editor, give the runtime role the API's database access, and register the owner. Use the user ID from step 2.1, the same value as `PAISA360_OWNER_ID`:
 
    ```sql
    GRANT paisa360_api TO paisa360_runtime;
+   INSERT INTO paisa360.users (id) VALUES ('<owner user ID>') ON CONFLICT DO NOTHING;
    ```
+
+   Every financial record belongs to the owner's row in `paisa360.users`. Without it, the owner can sign in, but saving anything fails. For example, saving a Plaid connection returns 503, and the API logs `IntegrityError (SQLSTATE 23503)`.
 
    The migrations create `paisa360_api`. It can read and write the application tables and the session store, and only append to the audit log. Every table keeps RLS on and stays closed to the Data API roles (`anon`, `authenticated`, `service_role`). New tables get the same grant and policy in their migration, and the database checks fail if one is missing.
 
