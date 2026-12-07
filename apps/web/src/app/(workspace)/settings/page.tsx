@@ -7,14 +7,21 @@ export const metadata = { title: "Settings | Paisa360" };
 const feature = {
   title: "Settings",
   description: "Manage preferences, privacy and connections",
-  action: "Save changes",
   sections: [
     {
       title: "General preferences",
+      // Facts about how Paisa360 works today. Saved preferences need an API first.
       rows: [
-        ["Base currency", "Display consolidated values", "USD"],
-        ["Secondary currency", "Preserve original INR values", "INR"],
-        ["Time zone", "Financial effective dates", "America/Phoenix"],
+        [
+          "Currencies",
+          "Amounts stay in their original currency. Choose USD or INR on Overview and Reports.",
+          "USD · INR",
+        ],
+        [
+          "Dates",
+          "Months and report periods use Coordinated Universal Time. Bill reminders use each bill's own time zone.",
+          "UTC",
+        ],
         ["Appearance", "Theme", "Light"],
       ],
     },

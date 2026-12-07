@@ -1,4 +1,5 @@
 ﻿import type { components } from "@paisa360/api-client";
+import { EmptyState, ErrorState } from "../../../components/ui/feedback";
 import { readFinance } from "../finance/finance-api";
 import { createGoal, recordContribution } from "./actions";
 import styles from "./goals.module.css";
@@ -27,7 +28,10 @@ export default async function GoalsPage({
         </p>
       )}
       {goals === null ? (
-        <p role="status">Goals are temporarily unavailable.</p>
+        <ErrorState
+          title="Goals are unavailable"
+          message="Reload the page to try again."
+        />
       ) : (
         <>
           <section className={styles.panel}>
@@ -69,7 +73,12 @@ export default async function GoalsPage({
           </section>
           <section className={styles.panel}>
             <h2>Goal progress</h2>
-            {goals.length === 0 && <p>No goals yet.</p>}
+            {goals.length === 0 && (
+              <EmptyState
+                title="No goals yet"
+                message="Create a goal above to track contributions toward it."
+              />
+            )}
             {goals.map((goal) => (
               <article key={goal.id}>
                 <h3>{goal.name}</h3>

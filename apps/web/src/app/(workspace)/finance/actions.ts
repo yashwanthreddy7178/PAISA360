@@ -22,21 +22,6 @@ export async function updateFinance(
   let data: object;
   if (id && !/^[a-f0-9-]{36}$/i.test(id)) return "Choose a valid record.";
   switch (field("operation")) {
-    case "account":
-      path = "manual-accounts";
-      data = {
-        name: field("name"),
-        kind: field("kind"),
-        currency: field("currency"),
-        opening_balance: field("opening_balance"),
-        opened_on: field("opened_on"),
-      };
-      break;
-    case "account-update":
-      path = `manual-accounts/${id}`;
-      method = "PATCH";
-      data = { name: field("name"), archived: field("archive") === "yes" };
-      break;
     case "category":
       path = "categories";
       data = { name: field("name"), kind: field("kind") };

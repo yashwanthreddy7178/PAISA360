@@ -128,7 +128,6 @@ export default async function FinancePage({
       ? query.end
       : new Date(now.getTime() + 86_400_000).toISOString().slice(0, 10);
   const currency = query.currency === "INR" ? "INR" : "USD";
-  const reportQuery = new URLSearchParams({ start, end, currency });
   const cursor = typeof query.after === "string" ? query.after : "";
   const selected =
     typeof query.transaction === "string" &&
@@ -146,8 +145,6 @@ export default async function FinancePage({
     payroll,
     budgets,
     suggestions,
-    dashboard,
-    report,
     split,
   ] = await Promise.all([
     readFinance<Account[]>("manual-accounts?limit=100"),
@@ -160,140 +157,29 @@ export default async function FinancePage({
       `budgets?${new URLSearchParams({ month: `${month}-01` })}`,
     ),
     readFinance<Schema["Suggestion"][]>("recurring-expenses/suggestions"),
-    readFinance<Schema["Dashboard"]>(`dashboard?currency=${currency}`),
-    readFinance<Schema["Report"]>(`reports/financial?${reportQuery}`),
     selected
       ? readFinance<Schema["Allocations"]>(`transactions/${selected}/splits`)
       : null,
   ]);
   const expenses =
     categories?.filter((category) => category.kind === "expense") ?? [];
-  const close = dashboard?.report.closing_net_worth;
   return (
     <div className={styles.screen}>
       <FeatureHeader
         title="Financial workspace"
-        description="Manage accounts, posted activity, and financial reports."
+        description="Record transactions, payroll, budgets and recurring bills."
       />
+      <p>
+        Balances, accounts and reports are on the <Link href="/">Overview</Link>
+        , <Link href="/accounts">Accounts</Link> and{" "}
+        <Link href="/reports">Reports</Link> pages.
+      </p>
       <nav aria-label="Financial workspace sections" className={styles.links}>
-        <a href="#balances">Overview</a>
-        <a href="#manual-accounts">Accounts</a>
         <a href="#activity">Transactions</a>
         <a href="#payroll">Payroll</a>
         <a href="#budgets">Budgets</a>
         <a href="#bills">Bills</a>
-        <a href="#reports">Reports</a>
       </nav>
-      <section id="balances" className={styles.panel}>
-        <h2>Overview</h2>
-        {dashboard ? (
-          <>
-            <dl className={styles.metrics}>
-              <div>
-                <dt>Assets</dt>
-                <dd>{money(close?.assets, currency)}</dd>
-              </div>
-              <div>
-                <dt>Liabilities</dt>
-                <dd>{money(close?.liabilities, currency)}</dd>
-              </div>
-              <div>
-                <dt>Net worth</dt>
-                <dd>{money(close?.net_worth, currency)}</dd>
-              </div>
-              <div>
-                <dt>Posted income this month</dt>
-                <dd>{money(dashboard.report.income, currency)}</dd>
-              </div>
-              <div>
-                <dt>Posted expenses this month</dt>
-                <dd>{money(dashboard.report.expenses, currency)}</dd>
-              </div>
-            </dl>
-            {!close?.complete && (
-              <p>
-                Valuation is incomplete. Review missing balances, account types,
-                and exchange rates.
-              </p>
-            )}
-            <ul>
-              {close?.accounts.map((account) => (
-                <li key={account.account_id}>
-                  {account.name} · {money(account.amount, account.currency)} ·{" "}
-                  {account.source} · {account.status}
-                  {account.effective_at && (
-                    <>
-                      {" "}
-                      ·{" "}
-                      <time dateTime={account.effective_at}>
-                        {account.effective_at.slice(0, 10)}
-                      </time>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <p>Overview is temporarily unavailable.</p>
-        )}
-      </section>
-      <section id="manual-accounts" className={styles.panel}>
-        <h2>Manual accounts</h2>
-        {accounts ? (
-          <>
-            <FinanceForm operation="account" label="Create account">
-              <Input label="Account name" name="name" />
-              <label>
-                Type
-                <select name="kind">
-                  <option value="asset">Asset</option>
-                  <option value="liability">Liability</option>
-                </select>
-              </label>
-              <Currency />
-              <Input label="Opening balance" name="opening_balance" />
-              <Input
-                label="Opened on"
-                name="opened_on"
-                type="date"
-                value={today}
-              />
-            </FinanceForm>
-            {accounts.map((account) => (
-              <details key={account.id}>
-                <summary>
-                  {account.name} · {money(account.balance, account.currency)}
-                  {account.archived_on ? " · Archived" : ""}
-                </summary>
-                <p>
-                  {account.kind} · Opened {account.opened_on} with{" "}
-                  {money(account.opening_balance, account.currency)}
-                </p>
-                <FinanceForm operation="account-update">
-                  <input type="hidden" name="id" value={account.id} />
-                  <Input
-                    label="Account name"
-                    name="name"
-                    value={account.name}
-                  />
-                  <label>
-                    <input
-                      type="checkbox"
-                      name="archive"
-                      value="yes"
-                      defaultChecked={Boolean(account.archived_on)}
-                    />{" "}
-                    Archived
-                  </label>
-                </FinanceForm>
-              </details>
-            ))}
-          </>
-        ) : (
-          <p>Manual accounts are temporarily unavailable.</p>
-        )}
-      </section>
       <section id="activity" className={styles.panel}>
         <h2>Transactions and categories</h2>
         {categories && transactions && accounts ? (
@@ -512,20 +398,9 @@ export default async function FinancePage({
       </section>
       <section id="bills" className={styles.panel}>
         <h2>Bills and recurring expenses</h2>
-        <h3>Upcoming reviewed bills</h3>
-        {dashboard &&
-          (dashboard.upcoming_bills.length ? (
-            <ul>
-              {dashboard.upcoming_bills.map((item) => (
-                <li key={`${item.account_id}-${item.merchant}`}>
-                  {item.next_on} · {item.merchant} ·{" "}
-                  {money(item.amount, item.currency)}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>No reviewed bills due in the next 30 days.</p>
-          ))}
+        <p>
+          Upcoming payments are on the <Link href="/">Overview</Link>.
+        </p>
         <h3>Suggestions to review</h3>
         <p>These estimates are based on past charges.</p>
         {suggestions ? (
@@ -554,59 +429,6 @@ export default async function FinancePage({
           <p>Suggestions are temporarily unavailable.</p>
         )}
         {suggestions?.length === 0 && <p>No new suggestions.</p>}
-      </section>
-      <section id="reports" className={styles.panel}>
-        <h2>Financial reports</h2>
-        <form action="/finance#reports" className={styles.form}>
-          <Input label="Start date" name="start" type="date" value={start} />
-          <Input
-            label="End date (exclusive)"
-            name="end"
-            type="date"
-            value={end}
-          />
-          <Currency value={currency} />
-          <button type="submit">Run report</button>
-        </form>
-        {report ? (
-          <>
-            <p>
-              Posted income {money(report.income, currency)} · Posted expenses{" "}
-              {money(report.expenses, currency)}
-            </p>
-            <p>
-              Opening net worth{" "}
-              {money(report.opening_net_worth.net_worth, currency)} · Closing
-              net worth {money(report.closing_net_worth.net_worth, currency)}
-            </p>
-            <a href={`/finance/export?${reportQuery}`} download>
-              Download report CSV
-            </a>
-            <h3>Activity by category</h3>
-            <ul>
-              {report.categories.map((item) => (
-                <li key={`${item.kind}-${item.currency}-${item.category_id}`}>
-                  {item.category ?? "Uncategorized"} · {item.kind} ·{" "}
-                  {money(item.amount, item.currency)} ·{" "}
-                  {item.sources.join(", ")}
-                  {item.currency !== currency && (
-                    <> · Valued at {money(item.valued_amount, currency)}</>
-                  )}
-                  {item.quotes.map((quote) => (
-                    <span key={quote.id}>
-                      {" "}
-                      · {quote.rate} {quote.quote_currency}/
-                      {quote.base_currency} · {quote.source} ·{" "}
-                      {quote.effective_at.slice(0, 10)}
-                    </span>
-                  ))}
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <p>The report is unavailable. Check the date range and try again.</p>
-        )}
       </section>
     </div>
   );

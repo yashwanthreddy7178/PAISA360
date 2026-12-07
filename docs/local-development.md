@@ -141,7 +141,7 @@ Then run `python scripts/check_ledger.py` for TC-LED-001 through TC-LED-004. The
 
 ### Financial workspace
 
-After applying the Alembic head to a local database, sign in and open `/finance`. The workspace reads and writes the authenticated owner's saved records. The existing design previews link to the relevant workspace sections.
+After applying the Alembic head to a local database, sign in and open `/finance`. The page records transactions, categories, merchant rules, splits, payroll, budget targets and recurring-bill decisions for the authenticated owner. Balances, manual accounts and reports are on the Overview, Accounts and Reports pages. Each form will move to its own page, after which `/finance` goes away.
 
 - Manual accounts support USD and INR. Opening balances post against opening equity and retain their original date and value. An archived account keeps its balance and history and rejects new manual activity until restored.
 - Merchant rules match a case-folded label with normalized whitespace. The highest priority and latest effective start win, with the rule ID breaking ties. Explicit overrides survive later syncs. Split replacements validate category ownership, transaction direction, and the exact Decimal sum before replacing any allocations.
@@ -428,7 +428,7 @@ After `npm run build`, run `node --test tests/web/accounts.test.mjs` to verify t
 
 ## Transactions
 
-Open `/transactions` for a month's transactions and totals. The page renders on the server from `GET /api/v1/transactions` and `GET /api/v1/transactions/summary`. It opens on the latest month with income or spending. Choose an account, month or category to narrow the list; the filters are kept in the URL, so a reload or a shared link keeps them. The cards show income, spending and the number of transactions for the filtered month in each currency, with transfers excluded. Spending shows as negative and income and refunds as positive. Transactions load 50 at a time, newest first; **Next page** follows the API cursor and **Back to newest** returns to the first page. Account names include archived accounts, so older transactions still show where they came from. Edit, categorize and split transactions on the Financial workspace page through **Manage posted transactions**.
+Open `/transactions` for a month's transactions and totals. The page renders on the server from `GET /api/v1/transactions` and `GET /api/v1/transactions/summary`. It opens on the latest month with income or spending. Choose an account, month or category to narrow the list; the filters are kept in the URL, so a reload or a shared link keeps them. The cards show income, spending and the number of transactions for the filtered month in each currency, with transfers excluded. Spending shows as negative and income and refunds as positive. Transactions load 50 at a time, newest first; **Next page** follows the API cursor and **Back to newest** returns to the first page. Account names include archived accounts, so older transactions still show where they came from. **Manage posted transactions** opens the Financial workspace page (`/finance#activity`), where you record, categorize and split them.
 
 After `npm run build`, run `node --test tests/web/transactions.test.mjs` for the filter and render checks. The smoke workflow uploads results for [PFA1-29](https://yashwanth91007178.atlassian.net/browse/PFA1-29).
 
@@ -447,7 +447,9 @@ The workspace includes Budgets, Debts, Income, Investments, Goals, Bills, Report
 
 Each screen has a route folder with its own `page.tsx` and stylesheet. Keep screen data and feature-specific components alongside their route. The shared feature screen components provide the common header, summary cards, and panels.
 
-After `npm run build`, run `node --test tests/web/feature-screens.test.mjs` to verify that each of the eleven routes exists and the static ones render, and `node --test tests/web/finance-screens.test.mjs` to render Budgets, Income and Reports against a synthetic API. The smoke workflow uploads both results.
+Workspace pages show only figures that come from the API. Every page that loads owner data has an unavailable state, from the shared `ErrorState`, and an empty state, from `EmptyState`. An unavailable API never signs the owner out. Settings describes how currencies and dates work today; saved preferences need an API first. The AI Assistant controls stay disabled until the assistant exists.
+
+After `npm run build`, run `node --test tests/web/feature-screens.test.mjs` to verify that each of the eleven routes exists and the static ones render. It also fails if a workspace source file has a sample-data name, imports one, or writes an amount into the code, such as `$3,500` or `amount: "12350.00"`. Run `node --test tests/web/finance-screens.test.mjs` to render Budgets, Income and Reports against a synthetic API. The smoke workflow uploads both results.
 
 ## Install and accessibility checks
 

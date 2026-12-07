@@ -1,5 +1,6 @@
 ﻿import type { components } from "@paisa360/api-client";
 import Link from "next/link";
+import { ErrorState } from "../../../components/ui/feedback";
 import { readFinance } from "../finance/finance-api";
 import { createBill, markBillPaid, setBillReminders } from "./actions";
 import styles from "./bills.module.css";
@@ -33,7 +34,10 @@ export default async function BillsPage({
         </p>
       )}
       {bills === null ? (
-        <p role="status">Bills are temporarily unavailable.</p>
+        <ErrorState
+          title="Bills are unavailable"
+          message="Reload the page to try again."
+        />
       ) : (
         <>
           <section className={styles.panel}>
