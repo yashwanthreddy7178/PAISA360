@@ -1,8 +1,8 @@
 """Summarize the API image's SBOM and Trivy report as a Markdown table (PFA1-98).
 
-Usage: summarize_image_scan.py SBOM.cdx.json TRIVY-REPORT.json
-
-Prints counts only, never finding details, so the summary can't repeat a secret.
+Reads sbom.cdx.json and trivy-report.json from the working directory, where the API
+image workflow writes them. Prints counts only, never finding details, so the summary
+can't repeat a secret.
 """
 
 from __future__ import annotations
@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any
 
 SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN")
+SBOM = Path("sbom.cdx.json")
+REPORT = Path("trivy-report.json")
 
 
 def summarize(sbom: dict[str, Any], report: dict[str, Any]) -> str:
@@ -46,9 +48,7 @@ def summarize(sbom: dict[str, Any], report: dict[str, Any]) -> str:
 
 
 def main() -> None:
-    if len(sys.argv) != 3:
-        raise SystemExit(__doc__)
-    sbom, report = (json.loads(Path(name).read_text(encoding="utf-8")) for name in sys.argv[1:])
+    sbom, report = (json.loads(path.read_text(encoding="utf-8")) for path in (SBOM, REPORT))
     sys.stdout.write(summarize(sbom, report))
 
 
