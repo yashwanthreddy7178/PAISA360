@@ -8,11 +8,11 @@ from uuid import uuid4
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-from paisa360_api.fx import ManualRateProvider, Rate, refresh_rate
-from paisa360_api.loan_schedule_imports import extract_schedule_pdf, parse_schedule
 from paisa360_api.modules.accounts.domain.money import Currency
+from paisa360_api.modules.fx.rates import ManualRateProvider, Rate, refresh_rate
+from paisa360_api.modules.imports.loan_schedules import extract_schedule_pdf, parse_schedule
+from paisa360_api.modules.imports.statements import StatementInput, parse_statement
 from paisa360_api.persistence.models import Account
-from paisa360_api.statement_imports import StatementInput, parse_statement
 
 NOW = datetime(2026, 1, 2, tzinfo=UTC)
 

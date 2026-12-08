@@ -3,10 +3,10 @@ from datetime import date
 from decimal import Decimal
 from unittest import TestCase
 
-from paisa360_api.debt_accounts import AccrualBasis, DebtAccount, EffectiveRate
-from paisa360_api.debt_interest import MissingAnnualRate, calculate_interest
-from paisa360_api.debt_schedule import amortize, statement_difference
-from paisa360_api.debt_strategies import project_strategy
+from paisa360_api.modules.debts.debt_account import AccrualBasis, DebtAccount, EffectiveRate
+from paisa360_api.modules.debts.interest import MissingAnnualRate, calculate_interest
+from paisa360_api.modules.debts.schedule import amortize, statement_difference
+from paisa360_api.modules.debts.strategies import project_strategy
 
 
 class DebtAccountTests(TestCase):

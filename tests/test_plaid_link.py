@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from paisa360_api.auth import OwnerAuth
 from paisa360_api.config import Settings
 from paisa360_api.main import create_app
-from paisa360_api.plaid_link import PlaidLink
+from paisa360_api.modules.plaid.link import PlaidLink
 
 OWNER = UUID("00000000-0000-4000-8000-000000000001")
 URL = "/api/v1/plaid/link-token"
@@ -39,7 +39,7 @@ class PlaidLinkTest(unittest.TestCase):
         auth = OwnerAuth("https://auth.example.test", "synthetic-key", OWNER, store)
         self.enterContext(patch.object(OwnerAuth, "from_env", return_value=auth))
         self.enterContext(patch.dict(os.environ, CONFIG, clear=True))
-        api = self.enterContext(patch("paisa360_api.plaid_link.plaid_api.PlaidApi"))
+        api = self.enterContext(patch("paisa360_api.modules.plaid.link.plaid_api.PlaidApi"))
         self.create_token = api.return_value.link_token_create
         self.client = self.enterContext(TestClient(create_app()))
         self.headers = {"Authorization": f"Bearer {auth.issue(None).token}"}
@@ -143,7 +143,7 @@ class PlaidLinkTest(unittest.TestCase):
         app = create_app()
         url = "/api/v1/plaid/exchange-public-token"
         with (
-            self.assertLogs("paisa360_api.plaid_link", "WARNING") as logs,
+            self.assertLogs("paisa360_api.modules.plaid.link", "WARNING") as logs,
             TestClient(app) as client,
         ):
             app.state.plaid_exchange = exchange
@@ -153,7 +153,7 @@ class PlaidLinkTest(unittest.TestCase):
         self.assertNotIn("synthetic-owner", "\n".join(logs.output))
 
     def test_provider_exchange_uses_item_metadata_and_redacts_the_credential(self) -> None:
-        with patch("paisa360_api.plaid_link.plaid_api.PlaidApi") as factory:
+        with patch("paisa360_api.modules.plaid.link.plaid_api.PlaidApi") as factory:
             provider = factory.return_value
             provider.item_public_token_exchange.return_value = {
                 "item_id": "item-synthetic",

@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from paisa360_api.main import create_app
-from paisa360_api.plaid_webhook import MAX_BODY_BYTES, PlaidWebhook
+from paisa360_api.modules.plaid.webhook import MAX_BODY_BYTES, PlaidWebhook
 
 URL = "/api/v1/plaid/webhook"
 BODY = (

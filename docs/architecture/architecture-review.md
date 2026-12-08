@@ -17,11 +17,32 @@ All six decisions are **Proposed**. Owner review is pending for each decision. F
 
 ## Accounts and ledger module boundaries
 
-Accounts and ledger each have four packages under `apps/api/src/paisa360_api/modules`. Domain contains standard-library financial types. Application owns use cases and ports and depends on domain. Infrastructure implements application ports for persistence or external services. Presentation exposes use cases through HTTP. Both outer layers can use their own domain and application packages. Wire adapters to use cases in the API composition root.
+Accounts and ledger split their code into layers under `apps/api/src/paisa360_api/modules/<feature>`, and so do transactions and jobs. Domain contains standard-library financial types. Application owns use cases and ports and depends on domain. Infrastructure implements application ports for persistence or external services. Presentation holds HTTP request models. Both outer layers can use their own domain and application packages. Wire adapters to use cases in the API composition root.
 
 `AccountRepository` scopes account lookup to the authenticated owner. `JournalRepository` scopes journal lookup the same way and stages new entries and postings in the caller's transaction. The ledger owns its journal and posting types. A posting refers to an account by ID, so ledger does not import the accounts module. Posting rules and database transaction enforcement belong to the subsequent ledger and persistence work.
 
 The installed-wheel architecture tests check imports inside each layer, including relative imports. They reject framework and provider imports in domain and application, dependencies from inner layers to outer layers, and direct imports between feature modules. Run `python -m unittest discover -s tests -v` with the wheel installed. The [monorepo smoke workflow](../../.github/workflows/monorepo-smoke.yml) uploads those results and the TC-BE-006 contract check as `api-foundation-<sha>`. [PFA1-33](https://yashwanth91007178.atlassian.net/browse/PFA1-33)
+
+## One package per feature
+
+Decision for [PFA1-133](https://yashwanth91007178.atlassian.net/browse/PFA1-133): every API feature is one package under `modules/`, and features keep the layers above only where they have their own financial model.
+
+Before this change, accounts, ledger, transactions and jobs used layers, while the other features were 34 files at the package root. Plaid's exchange and sync steps also sat in `persistence/`. A feature such as debts was spread across six root files.
+
+| Option | Outcome |
+| --- | --- |
+| Put every feature in four layers | Rejected. Moving budgets, bills, goals and the other route files behind ports and adapters means rewriting them, not moving them. That risks behaviour for no user-visible gain, and small features would need four folders for one file. |
+| One package per feature, with no layers | Rejected. It would drop the ADR-001 import checks that keep the ledger and accounts free of frameworks and of each other. |
+| One package per feature, with layers where a feature has its own model | Chosen. Features are found by name, and the layer checks stay where they protect financial rules. |
+
+Consequences:
+
+- The package root holds only shared code: entry points, settings, sign-in, dependencies, errors, decimals, shared request types (`api_types.py`) and the `UnitOfWork` interface. `persistence/` holds only the ORM models, database sessions and the SQL unit of work. The architecture test fails if a feature file is added to either.
+- A feature's top-level files, such as `routes.py`, may import other features. For example, the dashboard in `reports/` reads budgets and recurring-expense suggestions. Layer folders still may not import other features.
+- A new feature starts as `modules/<feature>/routes.py`, and adds layers when it has a model worth isolating.
+- Routes, operation IDs, responses and the OpenAPI document are unchanged. Logger names follow module paths, so logs from Plaid Link and the initial sync now come from `paisa360_api.modules.plaid.link` and `paisa360_api.modules.plaid.initial_sync`.
+
+[apps/api/README.md](../../apps/api/README.md) maps each feature to its package.
 
 ## Dependency injection and transactions
 

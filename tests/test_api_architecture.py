@@ -1,4 +1,11 @@
-"""Enforce ADR-001 import boundaries in the installed backend package."""
+"""Enforce the backend layout and ADR-001 import boundaries in the installed package.
+
+Every feature is one package under `modules/` (PFA1-133). The package root and
+`persistence/` hold only code that every feature shares, so a feature's routes, rules and
+storage can't drift back to the top level. A feature may split its code into `domain/`,
+`application/`, `infrastructure/` and `presentation/` layers; where it does, each layer may
+import only the layers listed in LAYER_DEPENDENCIES.
+"""
 
 import ast
 import unittest
@@ -10,6 +17,21 @@ from sys import stdlib_module_names
 from paisa360_api import modules
 
 MODULES_PACKAGE = "paisa360_api.modules"
+SHARED_ROOT = {
+    "__init__",
+    "api_types",
+    "auth",
+    "config",
+    "decimals",
+    "dependencies",
+    "errors",
+    "health",
+    "main",
+    "unit_of_work",
+    "worker",
+}
+SHARED_PACKAGES = {"modules", "persistence"}
+SHARED_PERSISTENCE = {"__init__", "database", "models", "unit_of_work"}
 LAYER_DEPENDENCIES = {
     "domain": {"domain"},
     "application": {"application", "domain"},
@@ -45,18 +67,59 @@ def permits_import(feature: str, layer: str, target: str) -> bool:
     return True
 
 
+def python_modules(folder: Path) -> set[str]:
+    return {path.stem for path in folder.glob("*.py")}
+
+
+def packages(folder: Path) -> list[Path]:
+    return sorted(path.parent for path in folder.glob("*/__init__.py"))
+
+
 class ApiArchitectureTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.modules = Path(next(iter(modules.__path__)))
+        self.root = self.modules.parent
+
+    def test_package_root_holds_only_shared_code(self) -> None:
+        self.assertEqual(
+            python_modules(self.root),
+            SHARED_ROOT,
+            "Put feature code in its package under modules/, not at the package root.",
+        )
+        self.assertEqual({package.name for package in packages(self.root)}, SHARED_PACKAGES)
+
+    def test_persistence_holds_only_shared_database_code(self) -> None:
+        self.assertEqual(
+            python_modules(self.root / "persistence"),
+            SHARED_PERSISTENCE,
+            "Put a feature's storage code in its package under modules/.",
+        )
+
+    def test_every_feature_is_one_described_package(self) -> None:
+        self.assertEqual(python_modules(self.modules), {"__init__"})
+        features = packages(self.modules)
+        self.assertGreater(len(features), 10)
+        for feature in features:
+            with self.subTest(feature=feature.name):
+                docstring = ast.get_docstring(
+                    ast.parse((feature / "__init__.py").read_text(encoding="utf-8"))
+                )
+                self.assertTrue(docstring, "Describe the feature in its __init__.py.")
+                for folder in feature.rglob("*"):
+                    if folder.is_dir() and folder.name != "__pycache__":
+                        self.assertTrue((folder / "__init__.py").is_file(), str(folder))
+
     def test_installed_feature_modules_follow_layer_boundaries(self) -> None:
-        root = Path(next(iter(modules.__path__)))
+        root = self.modules
         self.assertTrue((root / "accounts/application/ports.py").is_file())
         self.assertTrue((root / "ledger/application/ports.py").is_file())
 
         violations = []
-        for feature in sorted(root.iterdir()):
-            if not (feature / "__init__.py").is_file():
-                continue
+        for feature in packages(root):
             for layer in LAYER_DEPENDENCIES:
                 layer_root = feature / layer
+                if not layer_root.is_dir():
+                    continue
                 self.assertTrue((layer_root / "__init__.py").is_file(), str(layer_root))
                 for path in sorted(layer_root.rglob("*.py")):
                     relative = path.relative_to(root)

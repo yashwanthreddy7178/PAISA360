@@ -8,7 +8,7 @@ from paisa360_api.modules.accounts.infrastructure.repository import SqlAccountRe
 from paisa360_api.modules.jobs.infrastructure.outbox import SqlOutboxWriter
 from paisa360_api.modules.ledger.infrastructure.repository import SqlJournalRepository
 from paisa360_api.modules.transactions.infrastructure.repository import SqlReconciliationRepository
-from paisa360_api.ports import UnitOfWork, UnitOfWorkFactory
+from paisa360_api.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 
 class SqlUnitOfWork:

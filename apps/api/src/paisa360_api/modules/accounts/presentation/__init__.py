@@ -1,1 +1,1 @@
-"""HTTP routes and schemas."""
+"""Request models for the account list."""

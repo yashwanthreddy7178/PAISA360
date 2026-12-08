@@ -27,7 +27,7 @@ from paisa360_api.modules.accounts.application.ports import (
 from paisa360_api.modules.accounts.domain.entities import Account
 from paisa360_api.modules.ledger.application.ports import JournalRepository
 from paisa360_api.modules.ledger.domain.entities import JournalEntry
-from paisa360_api.ports import UnitOfWork
+from paisa360_api.unit_of_work import UnitOfWork
 
 
 class ApiDependenciesTest(unittest.IsolatedAsyncioTestCase):

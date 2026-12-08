@@ -24,11 +24,24 @@ from paisa360_api.modules.accounts.application.balances import read_balance
 from paisa360_api.modules.accounts.domain.entities import Account
 from paisa360_api.modules.accounts.infrastructure.balances import SqlBalanceRepository
 from paisa360_api.modules.accounts.infrastructure.repository import SqlAccountRepository
+from paisa360_api.modules.export.reader import financial_record_reader
 from paisa360_api.modules.jobs.domain.job import PLAID_TRANSACTION_SYNC, Job
 from paisa360_api.modules.jobs.infrastructure.outbox import SqlOutboxWriter
 from paisa360_api.modules.ledger.domain.entities import JournalEntry, Posting
+from paisa360_api.modules.plaid.connections import PlaidConnections
+from paisa360_api.modules.plaid.credentials import PlaidCredentialStore
+from paisa360_api.modules.plaid.exchange import PlaidItem
+from paisa360_api.modules.plaid.initial_sync import PlaidAccount, PlaidInitialSync
+from paisa360_api.modules.plaid.link import PlaidLink, PlaidLinkToken
+from paisa360_api.modules.plaid.token_crypto import PlaidTokenCipher, PlaidTokenError
+from paisa360_api.modules.plaid.transaction_sync import (
+    PaginationMutation,
+    PlaidTransaction,
+    PlaidTransactionSync,
+    SyncPage,
+)
+from paisa360_api.modules.plaid.webhook import PlaidWebhook
 from paisa360_api.persistence.database import migration_engine, runtime_engine, session_factory
-from paisa360_api.persistence.export import financial_record_reader
 from paisa360_api.persistence.models import (
     Account as AccountRow,
 )
@@ -42,19 +55,6 @@ from paisa360_api.persistence.models import (
     ProviderObservation,
     User,
 )
-from paisa360_api.persistence.plaid_connections import PlaidConnections
-from paisa360_api.persistence.plaid_credentials import PlaidCredentialStore
-from paisa360_api.persistence.plaid_exchange import PlaidItem
-from paisa360_api.persistence.plaid_initial_sync import PlaidAccount, PlaidInitialSync
-from paisa360_api.persistence.plaid_transaction_sync import (
-    PaginationMutation,
-    PlaidTransaction,
-    PlaidTransactionSync,
-    SyncPage,
-)
-from paisa360_api.plaid_link import PlaidLink, PlaidLinkToken
-from paisa360_api.plaid_token_crypto import PlaidTokenCipher, PlaidTokenError
-from paisa360_api.plaid_webhook import PlaidWebhook
 
 OWNER = UUID(int=1)
 OTHER = UUID(int=2)

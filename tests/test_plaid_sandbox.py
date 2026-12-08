@@ -8,13 +8,13 @@ from unittest.mock import Mock, patch
 from plaid.exceptions import ApiException  # type: ignore[import-untyped]
 
 from paisa360_api.config import Settings
-from paisa360_api.modules.plaid_sandbox import (
+from paisa360_api.modules.plaid.initial_sync import PlaidAccounts
+from paisa360_api.modules.plaid.sandbox import (
     MockPlaidAdapter,
     SandboxFixtureError,
     SandboxPlaidAdapter,
 )
-from paisa360_api.persistence.plaid_initial_sync import PlaidAccounts
-from paisa360_api.persistence.plaid_transaction_sync import (
+from paisa360_api.modules.plaid.transaction_sync import (
     PaginationMutation,
     PlaidTransactions,
     SyncPage,
@@ -35,7 +35,7 @@ class PlaidSandboxTest(unittest.TestCase):
     def test_transaction_provider_maps_only_the_pagination_mutation_error(self) -> None:
         with (
             patch.dict(os.environ, CREDENTIALS, clear=True),
-            patch("paisa360_api.persistence.plaid_transaction_sync.plaid_api.PlaidApi") as api,
+            patch("paisa360_api.modules.plaid.transaction_sync.plaid_api.PlaidApi") as api,
         ):
             call = api.return_value.transactions_sync
             provider = PlaidTransactions(Settings.from_env())
@@ -60,7 +60,7 @@ class PlaidSandboxTest(unittest.TestCase):
     def test_accounts_adapter_preserves_zero_and_skips_unsupported_currencies(self) -> None:
         with (
             patch.dict(os.environ, CREDENTIALS, clear=True),
-            patch("paisa360_api.persistence.plaid_initial_sync.plaid_api.PlaidApi") as api,
+            patch("paisa360_api.modules.plaid.initial_sync.plaid_api.PlaidApi") as api,
         ):
             call = api.return_value.accounts_get
             call.return_value = {
@@ -134,7 +134,7 @@ class PlaidSandboxTest(unittest.TestCase):
     def test_sandbox_adapter_uses_synthetic_institution_and_transactions(self) -> None:
         with (
             patch.dict(os.environ, CREDENTIALS, clear=True),
-            patch("paisa360_api.modules.plaid_sandbox.plaid_api.PlaidApi") as api,
+            patch("paisa360_api.modules.plaid.sandbox.plaid_api.PlaidApi") as api,
         ):
             call = api.return_value.sandbox_public_token_create
             call.return_value = {"public_token": "public-sandbox-synthetic"}
@@ -149,7 +149,7 @@ class PlaidSandboxTest(unittest.TestCase):
     def test_provider_error_omits_provider_details(self) -> None:
         with (
             patch.dict(os.environ, CREDENTIALS, clear=True),
-            patch("paisa360_api.modules.plaid_sandbox.plaid_api.PlaidApi") as api,
+            patch("paisa360_api.modules.plaid.sandbox.plaid_api.PlaidApi") as api,
         ):
             api.return_value.sandbox_public_token_create.side_effect = ApiException(
                 status=400, reason="synthetic-sensitive-value"
