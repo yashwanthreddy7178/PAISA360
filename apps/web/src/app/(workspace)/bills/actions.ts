@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { financeRequest } from "../finance/finance-api";
+import { financeRequest } from "../../../lib/finance-api";
 import {
   type ActionResult,
   isId,

@@ -1,6 +1,6 @@
 import { readAccounts } from "../accounts/account-data";
 import { todayUtc } from "../accounts/account-view";
-import { readFinance } from "../finance/finance-api";
+import { readFinance } from "../../../lib/finance-api";
 import { TransactionActivity } from "./transaction-activity";
 import {
   EditorNotice,

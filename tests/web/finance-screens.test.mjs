@@ -29,7 +29,12 @@ import {
   savingsRate,
   spendingByCategory,
 } from "../../apps/web/src/app/(workspace)/reports/report-view.ts";
-import { renderPage, sendJson, startApp } from "./support/app-server.mjs";
+import {
+  renderPage,
+  sendJson,
+  sessionCookie,
+  startApp,
+} from "./support/app-server.mjs";
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const today = new Date().toISOString().slice(0, 10);
@@ -475,7 +480,7 @@ test("TC-FE-007 the reports page summarizes the chosen month and currency", asyn
   assert.doesNotMatch(html, /Salary/);
   assert.ok(
     html.includes(
-      `href="/finance/export?${range.replaceAll("&", "&amp;")}" download=""`,
+      `href="/reports/export?${range.replaceAll("&", "&amp;")}" download=""`,
     ),
   );
   assert.match(
@@ -500,4 +505,33 @@ test("TC-FE-007 the reports page summarizes the chosen month and currency", asyn
     await page("/reports", "down"),
     /role="alert"><h2>Reports are unavailable/,
   );
+});
+
+test("PFA1-131 the CSV export lives under Reports, and old Financial workspace links redirect", async () => {
+  const headers = { Cookie: `${sessionCookie}=exporting` };
+  const query = "start=2026-11-01&end=2026-12-01&currency=INR";
+  const csv = await fetch(`${app.base}/reports/export?${query}`, { headers });
+  assert.equal(csv.status, 200);
+  assert.match(csv.headers.get("content-type"), /^text\/csv/);
+  assert.match(
+    csv.headers.get("content-disposition"),
+    /attachment; filename="paisa360-report\.csv"/,
+  );
+  assert.equal(csv.headers.get("cache-control"), "private, no-store");
+  assert.ok(
+    queries.get("exporting").includes(`reports/financial?${query}&format=csv`),
+  );
+
+  for (const [from, to] of [
+    ["/finance", "/overview"],
+    [`/finance/export?${query}`, `/reports/export?${query}`],
+  ]) {
+    const moved = await fetch(`${app.base}${from}`, {
+      headers,
+      redirect: "manual",
+    });
+    assert.equal(moved.status, 308, from);
+    const target = new URL(moved.headers.get("location"), app.base);
+    assert.equal(`${target.pathname}${target.search}`, to);
+  }
 });

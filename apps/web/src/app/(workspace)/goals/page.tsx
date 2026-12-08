@@ -1,6 +1,6 @@
 ﻿import type { components } from "@paisa360/api-client";
 import { EmptyState, ErrorState } from "../../../components/ui/feedback";
-import { readFinance } from "../finance/finance-api";
+import { readFinance } from "../../../lib/finance-api";
 import { createGoal, recordContribution } from "./actions";
 import styles from "./goals.module.css";
 

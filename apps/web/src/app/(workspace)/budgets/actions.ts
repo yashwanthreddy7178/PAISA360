@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { financeRequest } from "../finance/finance-api";
+import { financeRequest } from "../../../lib/finance-api";
 import { type ActionResult, parseBudget, resultFor } from "./budget-edit";
 
 /**

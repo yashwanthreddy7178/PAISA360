@@ -1,6 +1,6 @@
 import { readAccounts } from "../accounts/account-data";
 import { FeatureHeader } from "../feature-screen";
-import { readFinance } from "../finance/finance-api";
+import { readFinance } from "../../../lib/finance-api";
 import { ImportPanel } from "./import-panel";
 import type { StoredDebt, Target } from "./import-view";
 import styles from "./imports.module.css";

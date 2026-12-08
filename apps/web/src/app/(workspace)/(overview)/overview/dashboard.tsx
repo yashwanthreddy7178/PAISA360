@@ -2,7 +2,7 @@ import Link from "next/link";
 import { EmptyState, ErrorState } from "../../../../components/ui/feedback";
 import { Money } from "../../../../components/ui/money";
 import { todayUtc } from "../../accounts/account-view";
-import { readFinance } from "../../finance/finance-api";
+import { readFinance } from "../../../../lib/finance-api";
 import {
   type Category,
   type Transaction,

@@ -14,7 +14,7 @@ import {
   readCurrency,
 } from "../(overview)/overview/overview-view";
 import { FeatureHeader } from "../feature-screen";
-import { readFinance } from "../finance/finance-api";
+import { readFinance } from "../../../lib/finance-api";
 import { MonthNav } from "../month-nav";
 import {
   type Report,
@@ -42,7 +42,7 @@ export default async function ReportsPage({
   const currency = readCurrency(params);
   const label = monthLabel(month);
   const period = new URLSearchParams({ ...monthRange(month), currency });
-  const exportHref = `/finance/export?${period}`;
+  const exportHref = `/reports/export?${period}`;
   const report = await readFinance<Report>(`reports/financial?${period}`);
   const link = (other: string, otherCurrency = currency) =>
     `/reports?${new URLSearchParams({ month: other, currency: otherCurrency })}`;

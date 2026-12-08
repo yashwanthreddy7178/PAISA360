@@ -1,7 +1,7 @@
 ﻿"use server";
 
 import { redirect } from "next/navigation";
-import { financeRequest } from "../finance/finance-api";
+import { financeRequest } from "../../../lib/finance-api";
 
 export async function recordActivity(form: FormData) {
   const disposedCost = String(form.get("disposed_cost") ?? "").trim();

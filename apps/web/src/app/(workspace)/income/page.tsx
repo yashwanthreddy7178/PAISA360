@@ -3,7 +3,7 @@ import { Money } from "../../../components/ui/money";
 import { monthLabel, todayUtc } from "../../../lib/months";
 import { readAccounts } from "../accounts/account-data";
 import { FeatureHeader } from "../feature-screen";
-import { readFinance } from "../finance/finance-api";
+import { readFinance } from "../../../lib/finance-api";
 import { dayLabel } from "../transactions/transaction-view";
 import {
   AddPayButton,

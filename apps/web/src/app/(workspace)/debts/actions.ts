@@ -2,7 +2,7 @@
 
 import type { components } from "@paisa360/api-client";
 import { refresh } from "next/cache";
-import { financeRequest } from "../finance/finance-api";
+import { financeRequest } from "../../../lib/finance-api";
 import {
   type ActionResult,
   isDebtId,

@@ -4,7 +4,7 @@ import { Money } from "../../../components/ui/money";
 import { compareDecimal } from "../../../lib/decimal";
 import { monthLabel, readMonth, todayUtc } from "../../../lib/months";
 import { FeatureHeader } from "../feature-screen";
-import { readFinance } from "../finance/finance-api";
+import { readFinance } from "../../../lib/finance-api";
 import { MonthNav } from "../month-nav";
 import {
   BudgetEditor,

@@ -50,5 +50,10 @@ test("each workspace destination is rendered with the matching current link", as
     for (const id of Object.keys(destinations)) {
       assert.ok(sidebar.includes(`href="/${id}"`), `${section} links to ${id}`);
     }
+    // PFA1-131: the Financial workspace page is gone.
+    assert.ok(
+      !html.includes('href="/finance"'),
+      `${section} has no /finance link`,
+    );
   }
 });

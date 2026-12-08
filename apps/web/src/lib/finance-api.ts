@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
-import { apiUrl, sessionCookie } from "../../../auth/session";
+import { apiUrl, sessionCookie } from "../auth/session";
 
 export async function financeRequest(path: string, init?: RequestInit) {
   const token = (await cookies()).get(sessionCookie)?.value;

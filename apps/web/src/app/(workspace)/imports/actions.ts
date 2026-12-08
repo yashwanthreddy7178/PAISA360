@@ -1,6 +1,6 @@
 "use server";
 
-import { financeRequest } from "../finance/finance-api";
+import { financeRequest } from "../../../lib/finance-api";
 import {
   type ImportKind,
   type SchedulePreview,

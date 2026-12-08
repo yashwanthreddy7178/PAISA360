@@ -1,7 +1,7 @@
 import type { components } from "@paisa360/api-client";
 import { PlaidProductFallback } from "../../../components/plaid-product-fallback";
 import { EmptyState, ErrorState } from "../../../components/ui/feedback";
-import { readFinance } from "../finance/finance-api";
+import { readFinance } from "../../../lib/finance-api";
 import { deleteHolding, saveHolding } from "./actions";
 import { ReturnsPanel } from "./returns-panel";
 import styles from "./investments.module.css";

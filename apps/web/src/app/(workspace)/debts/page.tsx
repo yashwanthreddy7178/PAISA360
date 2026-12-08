@@ -1,7 +1,7 @@
 import { PlaidProductFallback } from "../../../components/plaid-product-fallback";
 import { readAccounts } from "../accounts/account-data";
 import { FeatureScreen } from "../feature-screen";
-import { readFinance } from "../finance/finance-api";
+import { readFinance } from "../../../lib/finance-api";
 import { DebtForecast } from "./debt-forecast";
 import {
   type StoredDebt,

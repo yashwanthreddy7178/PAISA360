@@ -1,6 +1,6 @@
 import "server-only";
 
-import { readFinance } from "../finance/finance-api";
+import { readFinance } from "../../../lib/finance-api";
 import type { AccountSummary } from "./account-view";
 
 const PAGE_SIZE = 100;

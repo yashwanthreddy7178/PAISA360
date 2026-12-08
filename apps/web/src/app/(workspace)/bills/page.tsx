@@ -1,7 +1,7 @@
 ﻿import type { components } from "@paisa360/api-client";
 import { ErrorState } from "../../../components/ui/feedback";
 import { readAccounts } from "../accounts/account-data";
-import { readFinance } from "../finance/finance-api";
+import { readFinance } from "../../../lib/finance-api";
 import { createBill, markBillPaid, setBillReminders } from "./actions";
 import styles from "./bills.module.css";
 import { BillSuggestions } from "./suggestions";
