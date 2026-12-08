@@ -23,3 +23,8 @@ __pycache__/
 build/
 dist/
 .pytest_cache/
+
+# Playwright end-to-end runs (PFA1-105). The auth state holds a session cookie.
+test-results/
+playwright-report/
+tests/e2e/.auth/

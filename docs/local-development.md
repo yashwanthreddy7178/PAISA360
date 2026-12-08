@@ -484,6 +484,55 @@ The workspace is online-only. It registers no service worker and writes no app d
 
 After `npm run build`, run `node --test tests/web/pwa.test.mjs` to check the built manifest, icons, document titles, language, and skip links. The smoke workflow uploads the results for [PFA1-31](https://yashwanth91007178.atlassian.net/browse/PFA1-31). Check keyboard navigation and visible focus at desktop and mobile widths, including opening and closing More, opening the cash-flow values table, and using filters and dialogs. Use axe for automated WCAG A and AA checks. Screen reader testing and the session-expiry journey need separate verification.
 
+## End-to-end tests
+
+[Playwright](https://playwright.dev/) drives the real web app, API and database through Chromium. The tests are in `tests/e2e` and the configuration is `playwright.config.ts`.
+
+To run every flow locally, install Chromium once with `npx playwright install chromium`, build the web app with `npm run build`, and with Docker running:
+
+```bash
+PYTHONPATH=apps/api/src python scripts/e2e_stack.py
+```
+
+The script starts a disposable full stack and runs `playwright test`. Arguments after the script name are passed through, for example `-g budgets` or `--headed`. The stack is:
+
+- PostgreSQL 17 in a Testcontainers container, migrated to head, with the runtime role the API uses in hosted environments;
+- a stand-in for Supabase password sign-in on loopback, which E0 allows, accepting one synthetic owner with a password generated for each run;
+- the API from source, with Plaid unset;
+- the built web app, started by Playwright.
+
+No bank, Plaid or Supabase service is contacted, and every run starts from an empty database. Each test creates its own records with unique names, so a retry doesn't collide with an earlier attempt.
+
+The suite covers:
+
+- sign-in to the overview, and the sign-in page refusing a wrong password (TC-E2E-001);
+- adding, renaming and archiving manual accounts (TC-FE-004);
+- recording, categorizing and splitting a transaction;
+- setting and changing a budget;
+- storing a debt and comparing payoff forecasts from it;
+- previewing and confirming a statement import (TC-IMP-001);
+- the CSV export;
+- Plaid linking failing safely when Plaid isn't configured.
+
+Plaid's own Link window is a third-party page that needs Plaid sandbox credentials, so it isn't automated. Rehearse it with the [Plaid Sandbox fixture](#plaid-sandbox-fixture). A setup step signs in once through the sign-in page, and a teardown step signs out, which revokes the session. The saved browser state in `tests/e2e/.auth/` holds the session cookie and is ignored by Git. Failed tests keep a screenshot and a trace in `test-results/e2e`, and the HTML report is in `playwright-report`.
+
+The [end-to-end workflow](../.github/workflows/e2e.yml) runs the suite on pull requests to `main` and release branches, and uploads the report, traces and screenshots.
+
+### E2 login smoke test
+
+Run the workflow manually with the target `e2` to sign in to the deployed E2 site as the owner, reach the overview, and sign out. It needs, in the repository's `e2` environment:
+
+- the `E2E_BASE_URL` variable, the site's `https://` origin;
+- the `E2E_EMAIL` and `E2E_PASSWORD` secrets, the owner's sign-in.
+
+Only tests tagged `@e2` run. To keep the password and session out of artifacts:
+
+- traces are off, because they record request headers, including the session cookie;
+- there is no HTML report, because it shows the typed password;
+- only failure screenshots are uploaded.
+
+GitHub masks the secrets in the log. To run it from a terminal, set `E2E_TARGET=e2` and those three values, then run `npx playwright test`.
+
 ## Synthetic finance fixture
 
 The fixture uses one fictional owner, stable UUIDs, fixed effective dates, and decimal strings. The January grocery totals are USD 40.00 and INR 850.00. The USD 40.00 checking-to-card payment is a transfer and leaves those totals unchanged. Annual loan rates are decimal fractions, so `0.0950` represents 9.5%.

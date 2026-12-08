@@ -14,12 +14,15 @@
     "contracts:generate": "openapi-typescript packages/contracts/openapi.json -o packages/api-client/src/schema.d.ts",
     "contracts:check": "npm run contracts:generate -- --check && npm run contracts:typecheck",
     "contracts:typecheck": "tsc --noEmit --strict --skipLibCheck --module nodenext tests/contracts/client.types.ts",
-    "lint": "eslint apps/web/src apps/web/*.config.mjs packages/contracts tests/contracts tests/web eslint.config.mjs",
-    "typecheck": "npm run typecheck --workspace @paisa360/web",
-    "format:check": "prettier --check package.json eslint.config.mjs \"apps/web/{package,tsconfig}.json\" \"apps/web/*.config.mjs\" \"apps/web/src/**/*.{css,ts,tsx}\" \"packages/**/*.{json,mjs,ts}\" \"tests/{contracts,web}/**/*.{mjs,ts}\"",
-    "check:web": "npm run lint && npm run typecheck && npm run format:check"
+    "lint": "eslint apps/web/src apps/web/*.config.mjs packages/contracts tests/contracts tests/web tests/e2e playwright.config.ts eslint.config.mjs",
+    "typecheck": "npm run typecheck --workspace @paisa360/web && npm run e2e:typecheck",
+    "e2e:typecheck": "tsc --noEmit -p tests/e2e",
+    "format:check": "prettier --check package.json eslint.config.mjs playwright.config.ts \"apps/web/{package,tsconfig}.json\" \"apps/web/*.config.mjs\" \"apps/web/src/**/*.{css,ts,tsx}\" \"packages/**/*.{json,mjs,ts}\" \"tests/{contracts,web,e2e}/**/*.{mjs,ts}\"",
+    "check:web": "npm run lint && npm run typecheck && npm run format:check",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",
     "openapi-typescript": "7.13.0",
