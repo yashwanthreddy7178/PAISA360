@@ -13,6 +13,19 @@ if (apiOrigin !== undefined) {
 }
 
 /** @type {import('next').NextConfig} */
-const nextConfig = {};
+const nextConfig = {
+  // The Financial workspace page was split into Transactions, Income, Budgets and Bills
+  // (PFA1-131). Old links land on the Overview; old CSV export links keep their query.
+  redirects() {
+    return [
+      { source: "/finance", destination: "/overview", permanent: true },
+      {
+        source: "/finance/export",
+        destination: "/reports/export",
+        permanent: true,
+      },
+    ];
+  },
+};
 
 export default nextConfig;

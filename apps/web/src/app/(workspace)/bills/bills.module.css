@@ -37,3 +37,46 @@
   border-radius: 0.375rem;
   padding: 0.5rem;
 }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.failed {
+  color: #9e3026;
+  font-weight: 600;
+}
+
+.dialog {
+  width: min(calc(100% - 32px), 480px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--workspace-line);
+  border-radius: 12px;
+}
+
+.dialog::backdrop {
+  background: #142d2a66;
+}
+
+.dialog > h2 {
+  margin-bottom: 12px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.dialogForm {
+  display: grid;
+  gap: 12px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

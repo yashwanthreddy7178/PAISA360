@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from decimal import Decimal, localcontext
+from decimal import localcontext
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -9,6 +9,7 @@ from sqlalchemy import Select, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.financial import PRIVATE
 from paisa360_api.manual_accounts import Name
@@ -17,8 +18,8 @@ from paisa360_api.persistence.models import Holding, User
 from paisa360_api.transaction_management import Input
 
 router = APIRouter(prefix="/holdings")
-HoldingDecimal = Annotated[Decimal, Field(ge=0, max_digits=28, decimal_places=12)]
-Quantity = Annotated[Decimal, Field(gt=0, max_digits=28, decimal_places=12)]
+HoldingDecimal = Annotated[DecimalText, Field(ge=0, max_digits=28, decimal_places=12)]
+Quantity = Annotated[DecimalText, Field(gt=0, max_digits=28, decimal_places=12)]
 Country = Annotated[str, Field(pattern=r"^[A-Z]{2}$")]
 
 
@@ -52,7 +53,7 @@ class HoldingView(HoldingInput):
 
     @computed_field  # type: ignore[prop-decorator]
     @property
-    def market_value(self) -> Decimal | None:
+    def market_value(self) -> DecimalText | None:
         if self.unit_price is None:
             return None
         with localcontext() as context:

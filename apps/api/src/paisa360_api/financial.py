@@ -1,76 +1,23 @@
 import csv
 import io
 import json
-from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.encoders import jsonable_encoder
-from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from paisa360_api.decimals import fixed_point
 from paisa360_api.dependencies import (
     ApiDependencies,
     AuthenticatedOwner,
     FinancialRecord,
-    get_account_repository,
 )
-from paisa360_api.modules.accounts.application.ports import AccountRepository
-from paisa360_api.modules.accounts.domain.entities import Account
 
 router = APIRouter()
 PRIVATE = {"Cache-Control": "private, no-store"}
-AccountStore = Annotated[AccountRepository, Depends(get_account_repository)]
-
-
-class AccountUpdate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-
-
-@router.get("/accounts", operation_id="listAccounts")
-async def list_accounts(
-    owner: AuthenticatedOwner,
-    repository: AccountStore,
-    response: Response,
-    limit: Annotated[int, Query(ge=1, le=100)] = 25,
-    after: UUID | None = None,
-) -> list[Account]:
-    response.headers.update(PRIVATE)
-    return list(
-        await repository.fetch_page(
-            owner_id=owner, currency=None, sort="id", after=after, limit=limit
-        )
-    )
-
-
-@router.get("/accounts/{account_id}", operation_id="getAccount")
-async def get_account(
-    owner: AuthenticatedOwner, repository: AccountStore, account_id: UUID, response: Response
-) -> Account:
-    account = await repository.get(owner_id=owner, account_id=account_id)
-    if account is None:
-        raise HTTPException(status_code=404)
-    response.headers.update(PRIVATE)
-    return account
-
-
-@router.patch("/accounts/{account_id}", operation_id="updateAccount")
-async def update_account(
-    owner: AuthenticatedOwner,
-    repository: AccountStore,
-    account_id: UUID,
-    update: AccountUpdate,
-    response: Response,
-) -> Account:
-    account = replace(await get_account(owner, repository, account_id, response), name=update.name)
-    try:
-        await repository.save(account)
-    except ValueError:
-        raise HTTPException(status_code=404) from None
-    return account
 
 
 async def read_owned_record(
@@ -83,7 +30,11 @@ async def read_owned_record(
     if record is None:
         raise HTTPException(status_code=404)
     response.headers.update(PRIVATE)
-    return record
+    # Untyped records skip DecimalText, so amounts are formatted here.
+    return {
+        key: fixed_point(value) if isinstance(value, Decimal) else value
+        for key, value in record.items()
+    }
 
 
 @router.get("/imports/{import_id}", operation_id="getImport")
@@ -102,7 +53,7 @@ async def get_connection(
 
 def csv_cell(value: object) -> object:
     if isinstance(value, Decimal):
-        return format(value, "f")
+        return fixed_point(value)
     if isinstance(value, (list, dict)):
         return json.dumps(jsonable_encoder(value), ensure_ascii=False)
     if isinstance(value, str) and (
@@ -146,7 +97,7 @@ async def export_financial_data(
         content = json.dumps(
             jsonable_encoder(
                 {"schema_version": 1, "exported_at": exported_at, "records": records},
-                custom_encoder={Decimal: lambda value: f"{value:f}"},
+                custom_encoder={Decimal: fixed_point},
             ),
             ensure_ascii=False,
         )

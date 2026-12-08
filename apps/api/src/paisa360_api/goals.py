@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
 from paisa360_api.debt_schedule import monthly_due_date
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.financial import PRIVATE
 from paisa360_api.manual_accounts import Amount, Name
@@ -52,7 +53,7 @@ class ContributionInput(Input):
 class GoalContributionView(BaseModel):
     id: UUID
     occurred_on: date
-    amount: Decimal
+    amount: DecimalText
 
 
 class GoalView(BaseModel):
@@ -61,11 +62,11 @@ class GoalView(BaseModel):
     kind: GoalKind
     currency: Currency
     target_on: date | None
-    target_amount: Decimal
-    monthly_assumption: Decimal | None
+    target_amount: DecimalText
+    monthly_assumption: DecimalText | None
     contributions: list[GoalContributionView]
-    contributed: Decimal
-    progress_percent: Decimal
+    contributed: DecimalText
+    progress_percent: DecimalText
     completed_on: date | None
     projected_on: date | None
 

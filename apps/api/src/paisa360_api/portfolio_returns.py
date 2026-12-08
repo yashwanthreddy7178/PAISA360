@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.financial import PRIVATE
 from paisa360_api.holdings import HoldingView, manual_holdings
@@ -48,8 +49,8 @@ class ActivityView(BaseModel):
     kind: ActivityKind
     occurred_on: date
     currency: Currency
-    amount: Decimal
-    disposed_cost: Decimal | None
+    amount: DecimalText
+    disposed_cost: DecimalText | None
 
 
 class PositionValuation(BaseModel):
@@ -57,23 +58,23 @@ class PositionValuation(BaseModel):
     instrument_key: str
     price_as_of: datetime | None
     price_status: Literal["current", "stale", "missing"]
-    market_value: Decimal | None
-    cost_basis: Decimal | None
-    unrealized_gain: Decimal | None
+    market_value: DecimalText | None
+    cost_basis: DecimalText | None
+    unrealized_gain: DecimalText | None
 
 
 class ReturnsView(BaseModel):
     currency: Currency
     positions: list[PositionValuation]
     activity: list[ActivityView]
-    cost_basis: Decimal | None
-    market_value: Decimal | None
-    unrealized_gain: Decimal | None
-    realized_gain: Decimal | None
-    dividends: Decimal | None
-    contributions: Decimal | None
-    simple_gain: Decimal | None
-    simple_return_percent: Decimal | None
+    cost_basis: DecimalText | None
+    market_value: DecimalText | None
+    unrealized_gain: DecimalText | None
+    realized_gain: DecimalText | None
+    dividends: DecimalText | None
+    contributions: DecimalText | None
+    simple_gain: DecimalText | None
+    simple_return_percent: DecimalText | None
     time_weighted_return_percent: None = None
     missing_activity_fx: list[UUID]
 

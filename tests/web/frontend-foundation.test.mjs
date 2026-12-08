@@ -58,10 +58,12 @@ test("production browser output includes Tailwind and excludes the server canary
     recursive: true,
     withFileTypes: true,
   });
-  assert.ok(rendered.some((file) => file.name === "index.html"));
-  for (const file of rendered.filter((entry) =>
-    /\.(html|rsc)$/.test(entry.name),
-  )) {
+  // Pages that load owner data render per request, so only static pages are here.
+  // The sign-in page is always static.
+  assert.ok(rendered.some((file) => file.name === "signin.html"));
+  const pages = rendered.filter((entry) => /\.(html|rsc)$/.test(entry.name));
+  assert.ok(pages.length > 1, "Expected prerendered pages to scan.");
+  for (const file of pages) {
     const contents = await readFile(`${file.parentPath}/${file.name}`);
     assert.ok(
       !contents.includes(canary),

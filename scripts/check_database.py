@@ -39,6 +39,10 @@ def main() -> None:
         ("check_reconciliation.py",),
         ("check_balances.py",),
         ("check_finance_features.py",),
+        ("check_account_list.py",),
+        ("check_transaction_filters.py",),
+        ("check_debts.py",),
+        ("check_bill_suggestions.py",),
     )
 
 

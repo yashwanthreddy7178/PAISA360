@@ -39,7 +39,10 @@ test("TC-FE-002 renders exact decimal amounts and distinguishes missing balances
       "USD",
       "$9,007,199,254,740,993.123456789 USD",
     ],
-    ["1234567.500", "INR", "₹12,34,567.500 INR"],
+    ["1234567.500", "INR", "₹12,34,567.50 INR"],
+    ["1234.56000000", "USD", "$1,234.56 USD"],
+    ["0.12345678", "USD", "$0.12345678 USD"],
+    ["-40.00000000", "USD", "-$40.00 USD"],
     ["-0.01", "USD", "-$0.01 USD"],
     ["0", "USD", "$0.00 USD"],
     ["0.5", "INR", "₹0.50 INR"],
@@ -47,6 +50,9 @@ test("TC-FE-002 renders exact decimal amounts and distinguishes missing balances
     [undefined, "INR", "Unavailable"],
     ["", "INR", "Unavailable"],
     ["1e3", "USD", "Unavailable"],
+    // PFA1-132: older API responses wrote a stored zero as "0E-8".
+    ["0E-8", "USD", "$0.00 USD"],
+    ["1E+2", "INR", "₹100.00 INR"],
     ["12.00\n", "USD", "Unavailable"],
   ];
   for (const [amount, currency, expected] of cases) {

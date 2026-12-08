@@ -1,40 +1,35 @@
-import { Button } from "../../../components/ui/form";
-import { FeatureScreen, type Feature } from "../feature-screen";
+import { readAccounts } from "../accounts/account-data";
+import { FeatureHeader } from "../feature-screen";
+import { readFinance } from "../../../lib/finance-api";
+import { ImportPanel } from "./import-panel";
+import type { StoredDebt, Target } from "./import-view";
 import styles from "./imports.module.css";
 
 export const metadata = { title: "Documents | Paisa360" };
 
-const feature = {
-  title: "Documents and imports",
-  description: "Import bank statements and repayment schedules",
-  action: "Upload statement",
-  sections: [
-    {
-      title: "Import history",
-      rows: [
-        ["Checking statement.csv", "Validated · 42 records", "Complete"],
-        ["Education loan schedule.pdf", "Review required", "Pending"],
-        ["Credit card statement.csv", "Duplicate detected", "Skipped"],
-      ],
-    },
-  ],
-} satisfies Feature;
+export default async function ImportsPage() {
+  const [accounts, debts] = await Promise.all([
+    readAccounts(),
+    // Open debts only: a closed debt takes no new schedules.
+    readFinance<StoredDebt[]>("debts"),
+  ]);
+  // Statements import into active manual accounts; linked accounts sync from Plaid.
+  const statementTargets: Target[] | null = accounts
+    ? accounts
+        .filter(({ source }) => source === "manual")
+        .map(({ id, name, currency }) => ({ id, name, currency }))
+    : null;
 
-export default function ImportsPage() {
   return (
-    <FeatureScreen feature={feature} className={styles.screen}>
-      <ImportPanel />
-    </FeatureScreen>
-  );
-}
-
-function ImportPanel() {
-  return (
-    <section className={`feature-card feature-panel ${styles.importPanel}`}>
-      <h2>Import financial records</h2>
-      <p>CSV, Excel or PDF. Review extracted rows before saving.</p>
-      <Button disabled>Choose file</Button>
-      <p>Financial records are saved after you confirm the preview.</p>
-    </section>
+    <div className={`feature-screen ${styles.screen}`}>
+      <FeatureHeader
+        title="Documents and imports"
+        description="Import bank statements and repayment schedules"
+      />
+      <ImportPanel
+        accounts={statementTargets}
+        debts={Array.isArray(debts) ? debts : null}
+      />
+    </div>
   );
 }

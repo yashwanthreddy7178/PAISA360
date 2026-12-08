@@ -1,14 +1,17 @@
+from calendar import monthrange
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
-from typing import Annotated, Literal, cast
+from typing import Annotated, Any, Literal, cast
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, Select, and_, delete, distinct, func, or_, select, union_all
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.manual_accounts import Amount, Name, manual_accounts
 from paisa360_api.modules.ledger.domain.entities import Currency, JournalEntry, Posting
@@ -78,12 +81,90 @@ class TransactionView(BaseModel):
     account_id: UUID
     effective_date: date
     kind: Literal["income", "expense", "transfer"]
-    amount: Decimal
+    amount: DecimalText
     currency: Currency
     merchant: str | None
     category_id: UUID | None
     category_overridden: bool
     observation_id: UUID | None
+
+
+class ListedTransaction(TransactionView):
+    """A transaction in the list. TransactionView stays unchanged for the write endpoints."""
+
+    split: bool = Field(description="Whether the amount is allocated across categories.")
+
+
+class MonthlyActivity(BaseModel):
+    """Income and spending for one month in one currency. Transfers are left out."""
+
+    month: Annotated[str, Field(pattern=r"^[0-9]{4}-[0-9]{2}$")]
+    currency: Currency
+    income: DecimalText
+    expenses: DecimalText
+    transactions: int
+
+
+@dataclass(frozen=True)
+class TransactionFilters:
+    start: date | None
+    end: date | None
+    account_id: UUID | None
+    category_id: UUID | None
+
+
+def transaction_filters(
+    month: Annotated[
+        str | None,
+        Query(
+            pattern=r"^[1-9][0-9]{3}-(0[1-9]|1[0-2])$",
+            description="A calendar month, such as 2026-11. Not combined with start or end.",
+        ),
+    ] = None,
+    start: Annotated[date | None, Query(description="First effective date, inclusive.")] = None,
+    end: Annotated[date | None, Query(description="Last effective date, inclusive.")] = None,
+    account_id: Annotated[
+        UUID | None, Query(description="Activity on this account, including transfers into it.")
+    ] = None,
+    category_id: Annotated[
+        UUID | None, Query(description="Activity in this category, including split allocations.")
+    ] = None,
+) -> TransactionFilters:
+    if month is not None:
+        if start is not None or end is not None:
+            raise HTTPException(status_code=422)
+        year, number = (int(part) for part in month.split("-"))
+        start, end = date(year, number, 1), date(year, number, monthrange(year, number)[1])
+    if start is not None and end is not None and start > end:
+        raise HTTPException(status_code=422)
+    return TransactionFilters(start, end, account_id, category_id)
+
+
+Filters = Annotated[TransactionFilters, Depends(transaction_filters)]
+
+
+def split_link() -> Select[tuple[UUID]]:
+    return select(Split.id).where(
+        Split.owner_id == Transaction.owner_id, Split.transaction_id == Transaction.id
+    )
+
+
+def apply_filters[T: tuple[object, ...]](
+    query: Select[T], filters: TransactionFilters
+) -> Select[T]:
+    """Date and account filters. The category filter depends on how splits are counted."""
+    if filters.start is not None:
+        query = query.where(Transaction.effective_date >= filters.start)
+    if filters.end is not None:
+        query = query.where(Transaction.effective_date <= filters.end)
+    if filters.account_id is not None:
+        query = query.where(
+            or_(
+                Transaction.account_id == filters.account_id,
+                Transaction.destination_account_id == filters.account_id,
+            )
+        )
+    return query
 
 
 async def require_category(
@@ -243,14 +324,114 @@ async def record_manual_transaction(
 async def list_transactions(
     owner: AuthenticatedOwner,
     session: FinancialSession,
+    filters: Filters,
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
-    after: UUID | None = None,
-) -> list[TransactionView]:
-    query = select(Transaction).where(Transaction.owner_id == owner)
+    after: Annotated[
+        UUID | None, Query(description="The last transaction ID of the previous page.")
+    ] = None,
+) -> list[ListedTransaction]:
+    """Newest first: by effective date, then ID, both descending."""
+    query = apply_filters(
+        select(Transaction, split_link().exists().label("split")).where(
+            Transaction.owner_id == owner
+        ),
+        filters,
+    )
+    if filters.category_id is not None:
+        # As budgets and reports count it: a split transaction belongs to its split
+        # categories, and an unsplit one to its own category.
+        query = query.where(
+            or_(
+                split_link().where(Split.category_id == filters.category_id).exists(),
+                and_(Transaction.category_id == filters.category_id, ~split_link().exists()),
+            )
+        )
     if after is not None:
-        query = query.where(Transaction.id > after)
-    rows = await session.scalars(query.order_by(Transaction.id).limit(limit))
-    return [TransactionView.model_validate(row) for row in rows]
+        cursor = await session.scalar(
+            select(Transaction.effective_date).where(
+                Transaction.owner_id == owner, Transaction.id == after
+            )
+        )
+        if cursor is None:
+            raise HTTPException(status_code=422)
+        query = query.where(
+            or_(
+                Transaction.effective_date < cursor,
+                and_(Transaction.effective_date == cursor, Transaction.id < after),
+            )
+        )
+    rows = await session.execute(
+        query.order_by(Transaction.effective_date.desc(), Transaction.id.desc()).limit(limit)
+    )
+    return [
+        ListedTransaction(**TransactionView.model_validate(row).model_dump(), split=split)
+        for row, split in rows
+    ]
+
+
+@router.get("/transactions/summary", operation_id="summarizeTransactions")
+async def summarize_transactions(
+    owner: AuthenticatedOwner, session: FinancialSession, filters: Filters
+) -> list[MonthlyActivity]:
+    """Monthly income and spending in each currency, oldest month first.
+
+    Split transactions count by allocation, as in budgets and reports, so a category
+    filter counts only the matching splits.
+    """
+    activity = and_(Transaction.owner_id == owner, Transaction.kind.in_(("income", "expense")))
+    columns = (
+        Transaction.id,
+        Transaction.effective_date,
+        Transaction.currency,
+        Transaction.kind,
+    )
+    split_rows = apply_filters(
+        select(*columns, Split.category_id, Split.amount)
+        .join(
+            Split,
+            and_(Split.owner_id == Transaction.owner_id, Split.transaction_id == Transaction.id),
+        )
+        .where(activity),
+        filters,
+    )
+    whole_rows = apply_filters(
+        select(*columns, Transaction.category_id, Transaction.amount).where(
+            activity, ~split_link().exists()
+        ),
+        filters,
+    )
+    allocation = union_all(split_rows, whole_rows).subquery()
+    month = func.to_char(allocation.c.effective_date, "YYYY-MM")
+
+    def total(kind: str) -> ColumnElement[Any]:
+        return func.coalesce(
+            func.sum(allocation.c.amount).filter(allocation.c.kind == kind), Decimal(0)
+        )
+
+    query = (
+        select(
+            month,
+            allocation.c.currency,
+            total("income"),
+            total("expense"),
+            func.count(distinct(allocation.c.id)),
+        )
+        .group_by(month, allocation.c.currency)
+        .order_by(month, allocation.c.currency)
+    )
+    if filters.category_id is not None:
+        query = query.where(allocation.c.category_id == filters.category_id)
+    rows = await session.execute(query)
+    return [
+        MonthlyActivity(
+            month=period,
+            currency=cast(Currency, currency),
+            income=income,
+            expenses=expenses,
+            transactions=count,
+        )
+        for period, currency, income, expenses, count in rows
+    ]
 
 
 async def lock_transaction(session: AsyncSession, owner: UUID, transaction_id: UUID) -> Transaction:

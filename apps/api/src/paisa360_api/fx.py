@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from decimal import Context, Decimal
 from typing import Protocol
 
+from paisa360_api.decimals import DecimalText
 from paisa360_api.modules.accounts.domain.money import Currency, Money
 
 
@@ -10,7 +11,7 @@ from paisa360_api.modules.accounts.domain.money import Currency, Money
 class Rate:
     base_currency: Currency
     quote_currency: Currency
-    rate: Decimal
+    rate: DecimalText
     source: str
     effective_at: datetime
 

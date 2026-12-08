@@ -1,6 +1,6 @@
 # Debt forecast assumptions
 
-The Debts screen compares avalanche and snowball over 24–96 calendar months, beginning in the earliest due month among debts with a positive balance. The forecast uses the lender-reported balance and its observation date. The projection leaves that balance intact and does not save the entered scenario.
+The Debts screen compares avalanche and snowball over 24–96 calendar months, beginning in the earliest due month among debts with a positive balance. The forecast uses the lender-reported balance and its observation date. The projection leaves that balance intact and does not save the entered scenario. A forecast debt can start from a [stored debt](local-development.md#stored-debts), which fills in its stored figures and rate history. The lender balance is filled in only from a linked account's balance; check it against the latest statement.
 
 - Amounts and annual rates use decimal strings. An APR of 12% is represented as `0.12`. An effective rate applies from its date. A 0% rate must be supplied explicitly.
 - Daily simple interest uses actual days divided by 365. The monthly method applies APR divided by 12, weighted by days if the rate changes within the installment period. The interval includes its start and excludes the due date. Interest rounds once per installment to two places, half up by default.

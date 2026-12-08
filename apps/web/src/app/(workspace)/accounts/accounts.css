@@ -201,3 +201,12 @@
 .accounts-form .accounts-actions {
   justify-content: flex-end;
 }
+
+.accounts-reconnect {
+  display: inline-block;
+  margin-top: 4px;
+  color: var(--workspace-brand);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+}

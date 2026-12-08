@@ -10,10 +10,11 @@ from sqlalchemy import and_, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from paisa360_api.budgets import activity_allocations
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.financial import PRIVATE, serialize_csv
 from paisa360_api.manual_accounts import balances
-from paisa360_api.modules.accounts.domain.balances import PLAID_CACHED_BALANCE_SOURCE
+from paisa360_api.modules.accounts.domain.balances import BALANCE_MAX_AGE, reported_status
 from paisa360_api.modules.accounts.domain.money import Money
 from paisa360_api.modules.accounts.infrastructure.balances import SqlBalanceRepository
 from paisa360_api.modules.ledger.domain.entities import Currency
@@ -38,7 +39,7 @@ class Quote(BaseModel):
     id: UUID
     base_currency: Currency
     quote_currency: Currency
-    rate: Decimal
+    rate: DecimalText
     source: str
     effective_at: datetime
 
@@ -48,21 +49,21 @@ class BalanceLine(BaseModel):
     name: str
     currency: Currency
     kind: str | None
-    amount: Decimal | None
+    amount: DecimalText | None
     source: str
     effective_at: datetime | None
     observed_at: datetime | None
     status: Literal["fresh", "stale", "missing"]
-    valued_amount: Decimal | None
+    valued_amount: DecimalText | None
     fx: Quote | None
 
 
 class NetWorth(BaseModel):
     as_of: date
     currency: Currency
-    assets: Decimal | None
-    liabilities: Decimal | None
-    net_worth: Decimal | None
+    assets: DecimalText | None
+    liabilities: DecimalText | None
+    net_worth: DecimalText | None
     complete: bool
     accounts: list[BalanceLine]
 
@@ -72,8 +73,8 @@ class ActivityTotal(BaseModel):
     category: str | None
     kind: str
     currency: Currency
-    amount: Decimal
-    valued_amount: Decimal | None
+    amount: DecimalText
+    valued_amount: DecimalText | None
     sources: list[str]
     quotes: list[Quote]
 
@@ -82,9 +83,9 @@ class Report(BaseModel):
     start: date
     end_exclusive: date
     currency: Currency
-    income: Decimal | None
-    expenses: Decimal | None
-    expected_payroll: dict[str, Decimal]
+    income: DecimalText | None
+    expenses: DecimalText | None
+    expected_payroll: dict[str, DecimalText]
     categories: list[ActivityTotal]
     opening_net_worth: NetWorth
     closing_net_worth: NetWorth
@@ -171,14 +172,7 @@ async def net_worth(
                 report = snapshot.report
                 amount, source = report.amount, report.source
                 effective, observed = report.effective_at, report.observed_at
-                status = (
-                    "stale"
-                    if (
-                        source == PLAID_CACHED_BALANCE_SOURCE
-                        or cutoff - effective > timedelta(days=2)
-                    )
-                    else "fresh"
-                )
+                status = reported_status(source, effective, cutoff)
         valued, quote = (
             await valuation.value(amount, account.currency, day)
             if amount is not None
@@ -187,7 +181,7 @@ async def net_worth(
         if (
             status == "fresh"
             and quote is not None
-            and cutoff - quote.effective_at > timedelta(days=2)
+            and cutoff - quote.effective_at > BALANCE_MAX_AGE
         ):
             status = "stale"
         if valued is None or kind not in ("asset", "liability"):

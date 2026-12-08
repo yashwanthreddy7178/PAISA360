@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Response
 from pydantic import BaseModel
 
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.financial import PRIVATE
 from paisa360_api.fx import Rate
@@ -20,8 +21,8 @@ router = APIRouter(prefix="/portfolio")
 
 class AllocationGroup(BaseModel):
     name: str
-    value: Decimal
-    percentage: Decimal
+    value: DecimalText
+    percentage: DecimalText
 
 
 class ValuationSource(BaseModel):

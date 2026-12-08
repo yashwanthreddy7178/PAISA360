@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -9,6 +9,15 @@ from paisa360_api.modules.accounts.domain.entities import Currency
 type BalanceStatus = Literal["fresh", "stale", "missing"]
 type ValuationStatus = Literal["original", "converted", "missing_quote", "missing_balance"]
 PLAID_CACHED_BALANCE_SOURCE = "plaid_cached"
+# A reported balance older than this is stale.
+BALANCE_MAX_AGE = timedelta(days=2)
+
+
+def reported_status(source: str, effective_at: datetime, as_of: datetime) -> BalanceStatus:
+    """A provider's cached balance, or one older than BALANCE_MAX_AGE, is stale."""
+    if source == PLAID_CACHED_BALANCE_SOURCE or as_of - effective_at > BALANCE_MAX_AGE:
+        return "stale"
+    return "fresh"
 
 
 @dataclass(frozen=True)

@@ -141,7 +141,7 @@ Then run `python scripts/check_ledger.py` for TC-LED-001 through TC-LED-004. The
 
 ### Financial workspace
 
-After applying the Alembic head to a local database, sign in and open `/finance`. The workspace reads and writes the authenticated owner's saved records. The existing design previews link to the relevant workspace sections.
+After applying the Alembic head to a local database, sign in. Each part of the financial workspace has its own page: transactions, categories, merchant rules and splits on [Transactions](#transactions); payroll and receipts on Income; budget targets on Budgets; and recurring-expense suggestions on Bills. Balances, manual accounts and reports are on the Overview, Accounts and Reports pages. The former Financial workspace page is gone: `/finance` redirects permanently (308) to `/overview`, and `/finance/export` to `/reports/export` with its query. Server code reads the API through `src/lib/finance-api.ts` (`readFinance` and `financeRequest`).
 
 - Manual accounts support USD and INR. Opening balances post against opening equity and retain their original date and value. An archived account keeps its balance and history and rejects new manual activity until restored.
 - Merchant rules match a case-folded label with normalized whitespace. The highest priority and latest effective start win, with the rule ID breaking ties. Explicit overrides survive later syncs. Split replacements validate category ownership, transaction direction, and the exact Decimal sum before replacing any allocations.
@@ -292,13 +292,20 @@ Run `node --test tests/web/ui-primitives.test.mjs` for the component checks. The
 
 ## Dashboard preview
 
-Open `/` or `/overview` to see the responsive dashboard. It uses a fixed synthetic snapshot with USD and INR amounts and an unavailable account balance. Use **View monthly cash flow values** for the chart's accessible data table. The dashboard uses the workspace routes for account and payment navigation. Live data integration depends on [PFA1-68](https://yashwanth91007178.atlassian.net/browse/PFA1-68).
+Open `/` or `/overview` for the dashboard. It renders on the server from `GET /api/v1/dashboard`, in USD or INR; switch with the currency links, which keep the choice in the URL (`?currency=INR`). It shows:
+
+- net worth, total assets and total liabilities today, and this month's savings (income minus spending). When net worth is incomplete, because an account has no balance, no exchange rate or no asset or liability type, the page says so and names those accounts.
+- monthly net cash flow for the last 12 months from `GET /api/v1/transactions/summary`, for accounts in the reporting currency. Other currencies' activity isn't converted, and the chart says when it is left out. **View monthly cash flow values** opens the chart's data table.
+- each country's accounts in their own currency, assets minus liabilities
+- the five most recent transactions, and recurring payments due in the next 30 days
+
+Amounts are added and subtracted as exact decimals, never as floating-point numbers. A new owner sees how to connect a bank instead of zeros, and an unavailable API shows an error without signing out.
 
 After `npm run build`, run `node --test tests/web/dashboard.test.mjs` to check both dashboard URLs, currency and unavailable-balance display, and the chart's text equivalent. The smoke workflow uploads the results for [PFA1-27](https://yashwanth91007178.atlassian.net/browse/PFA1-27).
 
 ## Accounts preview
 
-Open `/accounts` to add, edit, and archive synthetic manual accounts. Changes stay in memory for the current visit. Use fictional names and balances. Manual persistence depends on [PFA1-62](https://yashwanth91007178.atlassian.net/browse/PFA1-62). **Connect account** opens `/accounts/connect`. With the Sandbox backend configured, choose **Continue with Plaid** and select a test institution. A successful exchange saves the connection and queues import. Cancelling Link returns to the connection screen.
+`/accounts` lists the owner's active accounts from `GET /api/v1/accounts`, grouped by country. Linked accounts show their institution, connection status and balance date, and a **Reconnect** link when the connection needs repair or is disconnected. Manual accounts can be added, renamed and archived; the page saves through the manual-account API and reloads its data in the same response. A failed save keeps the dialog open with what you typed, and an unavailable API shows an error without signing you out. Use fictional names and balances. **Connect account** opens `/accounts/connect`. With the Sandbox backend configured, choose **Continue with Plaid** and select a test institution. A successful exchange saves the connection and queues import. Cancelling Link returns to the connection screen.
 
 Use a desktop browser and a Sandbox institution such as First Platypus Bank to test the complete flow. The browser holds Link and public tokens in memory for the current attempt. OAuth redirects that replace the page require a resume flow.
 
@@ -358,6 +365,29 @@ In E2 and E3, a scheduled Lambda function runs the same work every minute. See [
 
 The worker processes due account-import jobs using `/accounts/get`. It imports accounts with supported ISO currencies and preserves a reported zero. An unavailable current balance stays missing. If Plaid omits the balance update time, Paisa360 records the fetch time and marks the balance stale. Failed jobs retry on later worker runs and are marked dead-letter after four attempts. The same command consumes initial transaction sync and verified webhook jobs.
 
+### List accounts
+
+`GET /api/v1/accounts` lists the owner's manual and linked accounts by ID. Each account has:
+
+- `source`: `manual`, `plaid`, or `other` for accounts created by neither path
+- `kind`: `asset` or `liability`, or null when Plaid reports another type
+- for linked accounts, the `institution`, the `connection_id` and the `connection_status`: `connected`, `repair_required` or `disconnected`, as in the Plaid connections list
+- `balance`: the latest balance with its `source`, report times and `status`
+
+A manual account's balance is its ledger total today, so it has no report times. A linked account's balance is its latest report. It is `stale` when Plaid served a cached value or the report is older than two days, and `missing` when nothing has been reported. Archived accounts are left out unless you pass `include_archived=true`. Page with `limit` (1–100, default 25) and `after`, the last ID of the previous page.
+
+`GET /api/v1/accounts/{account_id}` returns one account, archived or not. `PATCH /api/v1/accounts/{account_id}` with `{"name": "…"}` renames it and returns it. A manual account's ledger name changes with it. Another owner's account returns 404. Run `python scripts/check_account_list.py` against a migrated disposable database, as `check_database.py` does, to verify these rules.
+
+### List and summarize transactions
+
+`GET /api/v1/transactions` returns transactions newest first, ordered by effective date and then ID. Page with `limit` (1–100, default 25) and `after`, the last ID of the previous page. A cursor that isn't one of the owner's transactions returns 422. Optional filters combine:
+
+- `month`, such as `2026-11`, or `start` and `end`, both inclusive dates. A month can't be combined with `start` or `end`.
+- `account_id`: activity on the account, including transfers into it.
+- `category_id`: a split transaction matches when one of its splits is in the category, and an unsplit transaction matches its own category. This is how budgets and reports count activity, so a split replaces the transaction's original category.
+
+`GET /api/v1/transactions/summary` takes the same filters and returns income, spending and the number of transactions for each month and currency, oldest month first. Totals stay in their own currency, so no exchange rate is needed. Transfers are left out. Split transactions count by allocation, so with a category filter only the matching splits are added. Another owner's account or category IDs return no data. Run `python scripts/check_transaction_filters.py` against a migrated disposable database to verify these rules.
+
 ### Sync Plaid transactions
 
 After account import, run Transactions Sync for the owner and connection UUIDs with the same Sandbox and database configuration.
@@ -398,21 +428,53 @@ After `npm run build`, run `node --test tests/web/accounts.test.mjs` to verify t
 
 ## Transactions
 
-Open `/transactions` for monthly totals and transaction activity. Use the account, month, category, and search controls to narrow the list. Filter values are kept in the URL so a reload preserves them. The monthly cards show the full month across all accounts. Entries and totals currently come from fixed synthetic records. The transaction API is needed for cursor pagination, saved edits, categories, split validation, and API error handling.
+Open `/transactions` for a month's transactions and totals. The page renders on the server from `GET /api/v1/transactions` and `GET /api/v1/transactions/summary`. It opens on the latest month with income or spending. Choose an account, month or category to narrow the list; the filters are kept in the URL, so a reload or a shared link keeps them. The cards show income, spending and the number of transactions for the filtered month in each currency, with transfers excluded. Spending shows as negative and income and refunds as positive. Transactions load 50 at a time, newest first; **Next page** follows the API cursor and **Back to newest** returns to the first page. Account names include archived accounts, so older transactions still show where they came from.
 
-After `npm run build`, run `node --test tests/web/transactions.test.mjs` for the filter and render checks. The smoke workflow uploads results for [PFA1-29](https://yashwanth91007178.atlassian.net/browse/PFA1-29).
+Changes are made on the same page, in a dialog, and the page reloads its data with the filters and page kept:
+
+- **Record transaction** posts income or spending on an active manual account (`POST /api/v1/transactions`). Linked accounts sync from Plaid. Without a chosen category, merchant rules decide.
+- **Add category** creates an income or spending category (`POST /api/v1/categories`). A name that already exists for that kind is refused.
+- **Add merchant rule** files a merchant's new transactions under a category from a date on (`POST /api/v1/category-rules`). The higher priority wins when rules overlap.
+- Each row's menu, except on transfers, offers **Category** (`PUT /api/v1/transactions/{id}/category`), which a later rule won't override. It also offers **Split** or **Edit split** (`PUT /api/v1/transactions/{id}/splits`). A split needs two or more categories of the transaction's kind, with amounts that keep its sign and add up exactly to it. The dialog shows what is left to allocate. **Remove split** clears it.
+
+The list marks split transactions from the `split` flag on `GET /api/v1/transactions`.
+
+After `npm run build`, run `node --test tests/web/transactions.test.mjs` for the filter, render and server action checks. `python scripts/check_database.py` checks the split flag in `check_transaction_filters.py`. The smoke workflow uploads results for [PFA1-29](https://yashwanth91007178.atlassian.net/browse/PFA1-29).
 
 ## Workspace feature screens
 
-The workspace includes Budgets, Debts, Income, Investments, Goals, Bills, Reports, Documents, AI Assistant, Settings, and Connect account. Investments, Goals, and Bills read owner data through FastAPI. Apply the Alembic head to a local synthetic database to exercise these screens.
+The workspace includes Budgets, Debts, Income, Investments, Goals, Bills, Reports, Documents, AI Assistant, Settings, and Connect account. Budgets, Debts, Income, Reports, Documents, Investments, Goals, and Bills read owner data through FastAPI and render on the server for each request. Documents previews and confirms statement and loan schedule imports, as described in [FX valuation and file imports](fx-and-imports.md). Apply the Alembic head to a local synthetic database to exercise these screens.
+
+- Budgets shows one month from `GET /api/v1/budgets?month=`; the month links move between months and keep the choice in the URL. Each currency has planned (with any rollover carried from last month), spent and remaining amounts. Each category shows spending against its available amount, and **Upcoming budget review** lists the categories over budget and those at 80% or more. **New budget** sets a monthly amount for a spending category in USD or INR, with `PUT /api/v1/budgets`; each category's **Edit** changes its amount and rollover for the month shown. Saving a category, month and currency that already has a budget replaces it. Only spending categories are offered; without one, the dialog points to the Transactions page to add one. After `npm run build`, run `node --test tests/web/budgets.test.mjs` for the form rules, the page and its server action.
+- Income lists every pay period from `GET /api/v1/payroll` with its net, gross and deductions. Each currency shows net pay received this month, the next expected paycheck and the total not yet received. A paycheck past its expected date without a receipt is marked overdue. **Add expected pay** records a pay period with `POST /api/v1/payroll`. It takes the deposit account (an active manual asset account), the period, the expected date, gross pay, deductions and net pay. Net pay must equal gross pay less deductions; the form shows that figure and checks it before saving. **Record receipt**, on each unreceived pay period, posts the net pay to the deposit account on the date received (`PUT /api/v1/payroll/{id}/receipt`). A second receipt on another date is refused. After `npm run build`, run `node --test tests/web/income.test.mjs` for the form rules, the page and its server actions.
+- Reports shows one month in USD or INR from `GET /api/v1/reports/financial`: net cash flow, savings rate (net cash flow as a share of income, to one decimal place), net worth at the end of the month, and spending by category with each category's share. Missing exchange rates or an incomplete net worth are shown as unavailable and named, never as zero. **Export CSV** downloads the same report through `/reports/export`.
+- Amounts are added, compared and turned into percentages as exact decimals by `src/lib/decimal.ts`; nothing passes through floating point except progress-bar widths.
 
 - Investment sales record proceeds and disposed cost. Update the holding separately to reflect remaining quantity and basis. Simple gain combines realized gains, unrealized gains, and dividends. Simple return divides that gain by current plus disposed basis. Contributions are tracked separately. Prices older than seven days are flagged while their last recorded values remain visible. Current positions use current stored FX quotes and activity uses quotes available on its recorded date. Time-weighted return requires valuations at cash-flow boundaries.
 - Goal progress comes from dated contributions in the goal currency. A forecast assumes the stated monthly contribution starts one month after the current UTC date and repeats without growth or interest. Completion uses the first recorded date on which contributions reach the target.
-- The bill calendar shows unpaid overdue obligations and amounts due in the next 30 days by currency. Monthly schedules use the original due day and fall back to the last day in shorter months. In-app reminders follow the bill's IANA time zone and can be enabled or disabled per bill. Recording an occurrence as paid updates the calendar without executing a payment.
+- The bill calendar shows unpaid overdue obligations and amounts due in the next 30 days by currency. Monthly schedules use the original due day and fall back to the last day in shorter months. In-app reminders follow the bill's IANA time zone and can be enabled or disabled per bill. Recording an occurrence as paid updates the calendar without executing a payment. **Suggestions to review** lists expenses that repeat in past charges. **Track as a bill** opens the bill form prefilled with the merchant, amount and estimated next date; the owner sets the real due date, how often it repeats, the time zone and reminders. `POST /api/v1/recurring-expenses/accept` saves the bill and the decision in one transaction, so a rejected bill leaves the suggestion in place, and a second acceptance is refused with 409. The accepted expense also stays in the Overview's upcoming payments. **Dismiss** stops suggesting it. After `npm run build`, run `node --test tests/web/bills.test.mjs`; `python scripts/check_database.py` runs `check_bill_suggestions.py`.
 
 Each screen has a route folder with its own `page.tsx` and stylesheet. Keep screen data and feature-specific components alongside their route. The shared feature screen components provide the common header, summary cards, and panels.
 
-After `npm run build`, run `node --test tests/web/feature-screens.test.mjs` to verify that each of the eleven routes renders. The smoke workflow uploads the results.
+Workspace pages show only figures that come from the API. Every page that loads owner data has an unavailable state, from the shared `ErrorState`, and an empty state, from `EmptyState`. An unavailable API never signs the owner out. Settings describes how currencies and dates work today; saved preferences need an API first. The AI Assistant controls stay disabled until the assistant exists.
+
+After `npm run build`, run `node --test tests/web/feature-screens.test.mjs` to verify that each of the eleven routes exists and the static ones render. It also fails if a workspace source file has a sample-data name, imports one, or writes an amount into the code, such as `$3,500` or `amount: "12350.00"`. Run `node --test tests/web/finance-screens.test.mjs` to render Budgets, Income and Reports against a synthetic API. The smoke workflow uploads both results.
+
+### Stored debts
+
+The Debts page lists the owner's debts from `GET /api/v1/debts?include_closed=true`. Each row shows the term, start date, amount borrowed, minimum payment, the annual rate in effect today and any linked account. **Add a debt** asks for the name, currency, amount borrowed, minimum monthly payment, term in months (1 to 600), start date and annual rate. The start date can't be in the future. The rate is entered as a percentage and sent to `POST /api/v1/debts` as a decimal fraction, so 9.5% is stored as `0.095`. A debt can link to an open manual or linked liability account in its own currency.
+
+From each row's menu you can:
+
+- **Edit** the name and minimum payment (`PATCH /api/v1/debts/{id}`).
+- Record a **Rate change** from a date (`PUT /api/v1/debts/{id}/rates`). Saving the same date again replaces that rate, and a rate can't start before the debt did.
+- **Close** the debt.
+
+A debt is never deleted. Closing keeps its rates and imported schedules. It removes the debt from the active list and from the Documents page, and blocks rate changes until it is reopened from **Closed debts**. Each change is recorded in the audit log. Amounts and rates come back as fixed-point decimal strings, so a stored zero is `0.00000000`. Revision `0019_debt_closing` adds `debts.closed_on`.
+
+In the forecast, **Fill in from a stored debt** copies the name, currency, amount borrowed, minimum payment and rate history. When the debt is linked to an account that has a balance, the lender balance and its date are filled in too. Enter the next due date and any EMI or fee yourself.
+
+`python scripts/check_database.py` runs `check_debts.py` against migrated PostgreSQL. After `npm run build`, run `node --test tests/web/debts.test.mjs` to check the page, its validation and its server actions against a synthetic API. The smoke workflow uploads the results.
 
 ## Install and accessibility checks
 
@@ -421,6 +483,57 @@ Paisa360 provides a web app manifest, standalone display settings, and install i
 The workspace is online-only. It registers no service worker and writes no app data to Cache Storage. Apply `Cache-Control: private, no-store` to owner-scoped API responses and authenticated views when they are introduced. Keep financial responses, page HTML, and session data out of future offline caches.
 
 After `npm run build`, run `node --test tests/web/pwa.test.mjs` to check the built manifest, icons, document titles, language, and skip links. The smoke workflow uploads the results for [PFA1-31](https://yashwanth91007178.atlassian.net/browse/PFA1-31). Check keyboard navigation and visible focus at desktop and mobile widths, including opening and closing More, opening the cash-flow values table, and using filters and dialogs. Use axe for automated WCAG A and AA checks. Screen reader testing and the session-expiry journey need separate verification.
+
+## End-to-end tests
+
+[Playwright](https://playwright.dev/) drives the real web app, API and database through Chromium. The tests are in `tests/e2e` and the configuration is `playwright.config.ts`.
+
+To run every flow locally, install Chromium once with `npm run e2e:browser`, build the web app with `npm run build`, and with Docker running:
+
+```bash
+PYTHONPATH=apps/api/src python scripts/e2e_stack.py
+```
+
+The script starts a disposable full stack and runs `npm run test:e2e`. Arguments after the script name are passed through, for example `-g budgets` or `--headed`. The stack is:
+
+- PostgreSQL 17 in a Testcontainers container, migrated to head, with the runtime role the API uses in hosted environments;
+- a stand-in for Supabase password sign-in on loopback, which E0 allows, accepting one synthetic owner with a password generated for each run;
+- the API from source, with Plaid unset;
+- the built web app, started by Playwright.
+
+No bank, Plaid or Supabase service is contacted, and every run starts from an empty database. Each test creates its own records with unique names, so a retry doesn't collide with an earlier attempt.
+
+The suite covers:
+
+- sign-in to the overview, and the sign-in page refusing a wrong password (TC-E2E-001);
+- adding, renaming and archiving manual accounts (TC-FE-004);
+- recording, categorizing and splitting a transaction;
+- setting and changing a budget;
+- storing a debt and comparing payoff forecasts from it;
+- previewing and confirming a statement import (TC-IMP-001);
+- the CSV export;
+- Plaid linking failing safely when Plaid isn't configured.
+
+Plaid's own Link window is a third-party page that needs Plaid sandbox credentials, so it isn't automated. Rehearse it with the [Plaid Sandbox fixture](#plaid-sandbox-fixture). A setup step signs in once through the sign-in page, and a teardown step signs out, which revokes the session. The saved browser state in `tests/e2e/.auth/` holds the session cookie and is ignored by Git. Failed tests keep a screenshot and a trace in `test-results/e2e`, and the HTML report is in `playwright-report`.
+
+The [end-to-end workflow](../.github/workflows/e2e.yml) runs the suite on pull requests to `main` and release branches, and uploads the report, traces and screenshots.
+
+### E2 login smoke test
+
+Run the workflow manually with the target `e2` to sign in to the deployed E2 site as the owner, reach the overview, and sign out. It needs, in the repository's `e2` environment:
+
+- the `E2E_BASE_URL` variable, the site's `https://` origin;
+- the `E2E_EMAIL` and `E2E_PASSWORD` secrets, the owner's sign-in.
+
+Only tests tagged `@e2` run. To keep the password and session out of artifacts:
+
+- traces are off, because they record request headers, including the session cookie;
+- there is no HTML report, because it shows the typed password;
+- only failure screenshots are uploaded.
+
+GitHub masks the secrets in the log. To run it from a terminal, set `E2E_TARGET=e2` and those three values, then run `npm run test:e2e`.
+
+The workflow installs with `npm ci --ignore-scripts`, which is safe because no locked package or workspace has an install script, and runs Playwright through npm scripts. It doesn't use `npx`, which can download and run a package the lockfile doesn't pin.
 
 ## Synthetic finance fixture
 

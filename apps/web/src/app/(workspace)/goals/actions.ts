@@ -1,7 +1,7 @@
 ﻿"use server";
 
 import { redirect } from "next/navigation";
-import { financeRequest } from "../finance/finance-api";
+import { financeRequest } from "../../../lib/finance-api";
 
 export async function createGoal(form: FormData) {
   const monthly = String(form.get("monthly_assumption") ?? "").trim();

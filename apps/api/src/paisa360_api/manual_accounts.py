@@ -9,6 +9,7 @@ from sqlalchemy import Select, and_, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.financial import PRIVATE
 from paisa360_api.modules.ledger.domain.entities import Currency, JournalEntry, Posting
@@ -44,8 +45,8 @@ class ManualAccount(BaseModel):
     name: str
     currency: Currency
     kind: AccountKind
-    opening_balance: Decimal
-    balance: Decimal
+    opening_balance: DecimalText
+    balance: DecimalText
     opened_on: date
     archived_on: date | None
     source: Literal["manual"] = "manual"

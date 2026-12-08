@@ -21,7 +21,21 @@ const destinations = {
 
 test("each workspace destination is rendered with the matching current link", async () => {
   for (const [section, label] of Object.entries(destinations)) {
-    if (["investments", "goals", "bills"].includes(section)) continue;
+    // These pages load owner data per request, so the build has no static HTML.
+    const dynamic = [
+      "overview",
+      "accounts",
+      "transactions",
+      "budgets",
+      "debts",
+      "income",
+      "reports",
+      "imports",
+      "investments",
+      "goals",
+      "bills",
+    ];
+    if (dynamic.includes(section)) continue;
     const html = await readFile(new URL(`${section}.html`, build), "utf8");
     const sidebar = html.match(
       /<aside class="workspace-sidebar">.*?<\/aside>/,
@@ -36,19 +50,10 @@ test("each workspace destination is rendered with the matching current link", as
     for (const id of Object.keys(destinations)) {
       assert.ok(sidebar.includes(`href="/${id}"`), `${section} links to ${id}`);
     }
+    // PFA1-131: the Financial workspace page is gone.
+    assert.ok(
+      !html.includes('href="/finance"'),
+      `${section} has no /finance link`,
+    );
   }
-});
-
-test("the home route exposes a skip link and mobile navigation disclosure", async () => {
-  const home = await readFile(new URL("index.html", build), "utf8");
-  assert.match(home, /href="#workspace-content"[^>]*>Skip to content<\/a>/);
-  assert.match(home, /<main id="workspace-content"[^>]*tabindex="-1"/i);
-  const mobile = home.match(
-    /<nav[^>]*class="workspace-mobile-nav">.*?<\/nav>/,
-  )?.[0];
-  assert.ok(mobile);
-  assert.match(mobile, /aria-current="page"[^>]*>Home<\/a>/);
-  assert.match(mobile, /popovertarget="workspace-more"[^>]*>More<\/button>/i);
-  assert.match(mobile, /id="workspace-more" popover="auto"/);
-  assert.match(mobile, /href="\/imports"[^>]*>Documents<\/a>/);
 });

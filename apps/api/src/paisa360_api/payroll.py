@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.manual_accounts import Amount, Name, manual_accounts
 from paisa360_api.modules.ledger.domain.entities import Currency
@@ -42,9 +43,9 @@ class PayrollView(BaseModel):
     period_end: date
     expected_on: date
     received_on: date | None
-    gross: Decimal
+    gross: DecimalText
     deductions: list[Deduction]
-    net: Decimal
+    net: DecimalText
     currency: Currency
 
 

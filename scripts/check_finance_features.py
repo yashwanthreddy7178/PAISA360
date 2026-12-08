@@ -203,6 +203,24 @@ def main() -> None:
             expected += 8
         assert Decimal(budgets[0]["actual"]) == expected
         assert Decimal(budgets[0]["carried"]) > 0
+        # PFA1-129: setting the same category, month and currency again changes the
+        # target instead of adding a second one.
+        changed = {
+            "category_id": second,
+            "month": str(target_month),
+            "currency": "USD",
+            "planned": "150",
+            "rollover": False,
+        }
+        call("PUT", "budgets", json=changed)
+        [revised] = call("GET", "budgets", params={"month": str(target_month)}).json()
+        assert Decimal(revised["planned"]) == 150 and revised["rollover"] is False
+        assert Decimal(revised["carried"]) == 0 and Decimal(revised["actual"]) == expected
+        call("PUT", "budgets", 422, json={**changed, "category_id": first, "month": "x"})
+        income_category = call(
+            "POST", "categories", 201, json={"name": "Synthetic bonus", "kind": "income"}
+        ).json()["id"]
+        call("PUT", "budgets", 422, json={**changed, "category_id": income_category})
 
         [suggestion] = call("GET", "recurring-expenses/suggestions").json()
         review = {"account_id": account, "merchant": suggestion["merchant"]}
@@ -308,16 +326,25 @@ def main() -> None:
         )
         assert Decimal(rupee_line["valued_amount"]) == Decimal("1.35")
 
-        debt = uuid4()
-        with engine.begin() as connection:
-            connection.execute(
-                text("""
-                    INSERT INTO paisa360.debts
-                        (id, owner_id, name, currency, original_principal, minimum_payment, term_months, originated_on)
-                    VALUES (:debt, :owner, 'Synthetic education loan', 'INR', 75, 100, 1, :day)
-                """),
-                {"debt": debt, "owner": owner, "day": start},
-            )
+        debt = call(
+            "POST",
+            "debts",
+            201,
+            json={
+                "name": "Synthetic education loan",
+                "currency": "INR",
+                "original_principal": "75",
+                "minimum_payment": "100",
+                "term_months": 1,
+                "originated_on": str(start),
+                "annual_rate": "0",
+            },
+        ).json()["id"]
+        assert [
+            (item["id"], item["name"], item["currency"]) for item in call("GET", "debts").json()
+        ] == [(debt, "Synthetic education loan", "INR")]
+        others = client.get("debts", headers={"Authorization": "other"})
+        assert others.status_code == 200 and others.json() == []
         schedule = {
             "debt_id": str(debt),
             "filename": "synthetic.csv",

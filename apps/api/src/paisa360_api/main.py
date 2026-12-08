@@ -9,11 +9,13 @@ from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
 from sqlalchemy import text
 
+from paisa360_api.account_summaries import router as accounts_router
 from paisa360_api.auth import OwnerAuth
 from paisa360_api.auth import router as auth_router
 from paisa360_api.bill_reminders import router as bills_router
 from paisa360_api.budgets import router as budgets_router
 from paisa360_api.config import Settings
+from paisa360_api.debt_records import router as debt_records_router
 from paisa360_api.debt_scenarios import router as debt_router
 from paisa360_api.dependencies import ApiDependencies
 from paisa360_api.errors import register_exception_handlers
@@ -130,11 +132,13 @@ def create_app(*, dependencies: ApiDependencies | None = None) -> FastAPI:
     v1 = APIRouter(prefix="/api/v1")
     v1.get("/health/live", operation_id="getV1Liveness")(liveness)
     v1.include_router(auth_router)
+    v1.include_router(accounts_router)
     v1.include_router(financial_router)
     v1.include_router(manual_accounts_router)
     v1.include_router(transaction_router)
     v1.include_router(payroll_router)
     v1.include_router(budgets_router)
+    v1.include_router(debt_records_router)
     v1.include_router(debt_router)
     v1.include_router(recurring_router)
     v1.include_router(reporting_router)

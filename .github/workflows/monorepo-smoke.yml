@@ -97,6 +97,66 @@ jobs:
           name: feature-screens-${{ github.sha }}
           path: feature-screens.tap
           if-no-files-found: ignore
+      - name: Verify budgets, income and reports (PFA1-123)
+        run: node --test tests/web/finance-screens.test.mjs | tee finance-screens.tap
+        shell: bash
+      - name: Upload budgets, income and reports results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: finance-screens-${{ github.sha }}
+          path: finance-screens.tap
+          if-no-files-found: ignore
+      - name: Verify statement and loan schedule imports (PFA1-124)
+        run: node --test tests/web/imports.test.mjs | tee imports.tap
+        shell: bash
+      - name: Upload import results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: imports-${{ github.sha }}
+          path: imports.tap
+          if-no-files-found: ignore
+      - name: Verify stored debts and forecast prefill (PFA1-126)
+        run: node --test tests/web/debts.test.mjs | tee debts.tap
+        shell: bash
+      - name: Upload debt results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: debts-${{ github.sha }}
+          path: debts.tap
+          if-no-files-found: ignore
+      - name: Verify payroll entry on the Income page (PFA1-128)
+        run: node --test tests/web/income.test.mjs | tee income.tap
+        shell: bash
+      - name: Upload income results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: income-${{ github.sha }}
+          path: income.tap
+          if-no-files-found: ignore
+      - name: Verify budget targets on the Budgets page (PFA1-129)
+        run: node --test tests/web/budgets.test.mjs | tee budgets.tap
+        shell: bash
+      - name: Upload budget results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: budgets-${{ github.sha }}
+          path: budgets.tap
+          if-no-files-found: ignore
+      - name: Verify recurring-expense suggestions on the Bills page (PFA1-130)
+        run: node --test tests/web/bills.test.mjs | tee bills.tap
+        shell: bash
+      - name: Upload bill results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bills-${{ github.sha }}
+          path: bills.tap
+          if-no-files-found: ignore
       - name: Verify PWA metadata and navigation landmarks (PFA1-31)
         run: node --test tests/web/pwa.test.mjs | tee pwa.tap
         shell: bash

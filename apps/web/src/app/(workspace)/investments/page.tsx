@@ -1,6 +1,7 @@
 import type { components } from "@paisa360/api-client";
 import { PlaidProductFallback } from "../../../components/plaid-product-fallback";
-import { readFinance } from "../finance/finance-api";
+import { EmptyState, ErrorState } from "../../../components/ui/feedback";
+import { readFinance } from "../../../lib/finance-api";
 import { deleteHolding, saveHolding } from "./actions";
 import { ReturnsPanel } from "./returns-panel";
 import styles from "./investments.module.css";
@@ -186,7 +187,10 @@ export default async function InvestmentsPage({
       <AllocationPanel allocation={allocation} />
       <ReturnsPanel returns={returns} saveError={error === "activity"} />
       {holdings === null ? (
-        <p role="status">Holdings are temporarily unavailable.</p>
+        <ErrorState
+          title="Holdings are unavailable"
+          message="Reload the page to try again."
+        />
       ) : (
         <>
           <section className={styles.panel}>
@@ -195,7 +199,12 @@ export default async function InvestmentsPage({
           </section>
           <section className={styles.panel}>
             <h2>Holdings</h2>
-            {holdings.length === 0 && <p>No holdings yet.</p>}
+            {holdings.length === 0 && (
+              <EmptyState
+                title="No holdings yet"
+                message="Add a holding above to track its value and returns."
+              />
+            )}
             {holdings.map((holding) => (
               <details key={holding.id}>
                 <summary>

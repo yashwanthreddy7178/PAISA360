@@ -167,3 +167,21 @@
     min-height: 64px;
   }
 }
+
+.month-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.month-nav a {
+  color: var(--workspace-brand);
+  font-weight: 600;
+}
+
+.month-nav a[aria-current="true"] {
+  color: var(--workspace-ink);
+  text-decoration: underline;
+}

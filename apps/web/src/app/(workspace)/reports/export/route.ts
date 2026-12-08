@@ -1,5 +1,5 @@
 import { type NextRequest } from "next/server";
-import { financeRequest } from "../finance-api";
+import { financeRequest } from "../../../../lib/finance-api";
 
 export async function GET(request: NextRequest) {
   const params = new URLSearchParams();

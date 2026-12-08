@@ -89,6 +89,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Accounts */
+        get: operations["listAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Account */
+        get: operations["getAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Account */
+        patch: operations["updateAccount"];
+        trace?: never;
+    };
     "/api/v1/manual-accounts": {
         parameters: {
             query?: never;
@@ -167,11 +202,37 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Transactions */
+        /**
+         * List Transactions
+         * @description Newest first: by effective date, then ID, both descending.
+         */
         get: operations["listTransactions"];
         put?: never;
         /** Record Manual Transaction */
         post: operations["recordManualTransaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transactions/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Summarize Transactions
+         * @description Monthly income and spending in each currency, oldest month first.
+         *
+         *     Split transactions count by allocation, as in budgets and reports, so a category
+         *     filter counts only the matching splits.
+         */
+        get: operations["summarizeTransactions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -294,6 +355,28 @@ export interface paths {
         /** Review Suggestion */
         put: operations["reviewRecurringSuggestion"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recurring-expenses/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Suggestion
+         * @description Accept a suggestion and create its bill, together: if either fails, neither is saved.
+         *
+         *     The accepted expense still appears in the dashboard's upcoming payments.
+         */
+        post: operations["acceptRecurringSuggestion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -517,6 +600,67 @@ export interface paths {
         put?: never;
         /** Create a Plaid Sandbox Link token for the authenticated owner */
         post: operations["createPlaidLinkToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/debts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Debts
+         * @description List the owner's debts by name. Closed debts are left out unless requested.
+         */
+        get: operations["listDebts"];
+        put?: never;
+        /** Create Debt */
+        post: operations["createDebt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/debts/{debt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Debt
+         * @description Rename a debt, change its minimum payment, or close or reopen it.
+         */
+        patch: operations["updateDebt"];
+        trace?: never;
+    };
+    "/api/v1/debts/{debt_id}/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record Debt Rate
+         * @description Record the annual rate from a date on. Recording the same date again replaces it.
+         */
+        put: operations["recordDebtRate"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1867,6 +2011,228 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /**
+         * AccountBalance
+         * @description The latest balance. Manual accounts come from the ledger, linked ones from reports.
+         */
+        AccountBalance: {
+            /** Amount */
+            amount: string | null;
+            /** Source */
+            source: string;
+            /** Effective At */
+            effective_at: string | null;
+            /** Observed At */
+            observed_at: string | null;
+            status: components["schemas"]["BalanceStatus"];
+        };
+        /** AccountSummary */
+        AccountSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            currency: components["schemas"]["Currency"];
+            /** Kind */
+            kind: ("asset" | "liability") | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "manual" | "plaid" | "other";
+            /** Institution */
+            institution: string | null;
+            /** Connection Id */
+            connection_id: string | null;
+            connection_status: components["schemas"]["ConnectionStatus"] | null;
+            /** Archived On */
+            archived_on: string | null;
+            balance: components["schemas"]["AccountBalance"];
+        };
+        /** AccountUpdate */
+        AccountUpdate: {
+            /** Name */
+            name: string;
+        };
+        /** @enum {string} */
+        ConnectionStatus: "connected" | "repair_required" | "disconnected";
+        /** @enum {string} */
+        BalanceStatus: "fresh" | "stale" | "missing";
+        /**
+         * MonthlyActivity
+         * @description Income and spending for one month in one currency. Transfers are left out.
+         */
+        MonthlyActivity: {
+            /** Month */
+            month: string;
+            currency: components["schemas"]["Currency"];
+            /** Income */
+            income: string;
+            /** Expenses */
+            expenses: string;
+            /** Transactions */
+            transactions: number;
+        };
+        /** DebtSummary */
+        DebtSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            currency: components["schemas"]["Currency"];
+        };
+        /** StoredDebt */
+        StoredDebt: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            currency: components["schemas"]["Currency"];
+            /** Original Principal */
+            original_principal: string;
+            /** Minimum Payment */
+            minimum_payment: string;
+            /** Term Months */
+            term_months: number;
+            /**
+             * Originated On
+             * Format: date
+             */
+            originated_on: string;
+            /** Account Id */
+            account_id: string | null;
+            /** Closed On */
+            closed_on: string | null;
+            /**
+             * Annual Rate
+             * @description The rate in effect today, if any.
+             */
+            annual_rate: string | null;
+            /** Rates */
+            rates: components["schemas"]["StoredDebtRate"][];
+        };
+        /** StoredDebtRate */
+        StoredDebtRate: {
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /** Annual Rate */
+            annual_rate: string;
+        };
+        /** DebtCreate */
+        DebtCreate: {
+            /** Name */
+            name: string;
+            currency: components["schemas"]["Currency"];
+            /** Original Principal */
+            original_principal: string;
+            /** Minimum Payment */
+            minimum_payment: string;
+            /** Term Months */
+            term_months: number;
+            /**
+             * Originated On
+             * Format: date
+             */
+            originated_on: string;
+            /**
+             * Annual Rate
+             * @description The rate from the origination date.
+             */
+            annual_rate: string;
+            /**
+             * Account Id
+             * @description An open liability account in the debt's currency.
+             */
+            account_id?: string | null;
+        };
+        /** DebtUpdate */
+        DebtUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Minimum Payment */
+            minimum_payment?: string | null;
+            /** Closed */
+            closed?: boolean | null;
+        };
+        /** DebtRateChange */
+        DebtRateChange: {
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /** Annual Rate */
+            annual_rate: string;
+        };
+        /**
+         * ListedTransaction
+         * @description A transaction in the list. TransactionView stays unchanged for the write endpoints.
+         */
+        ListedTransaction: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "income" | "expense" | "transfer";
+            /** Amount */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /** Merchant */
+            merchant: string | null;
+            /** Category Id */
+            category_id: string | null;
+            /** Category Overridden */
+            category_overridden: boolean;
+            /** Observation Id */
+            observation_id: string | null;
+            /**
+             * Split
+             * @description Whether the amount is allocated across categories.
+             */
+            split: boolean;
+        };
+        /**
+         * Acceptance
+         * @description Track a suggested recurring expense as a bill.
+         */
+        Acceptance: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Merchant */
+            merchant: string;
+            /** @description The bill to create, in the suggestion's currency. */
+            bill: components["schemas"]["BillInput"];
+        };
     };
     responses: {
         /** @description The request could not be completed. */
@@ -2028,6 +2394,89 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listAccounts: {
+        parameters: {
+            query?: {
+                limit?: number;
+                after?: string | null;
+                include_archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSummary"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSummary"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    updateAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSummary"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };
@@ -2234,7 +2683,18 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description The last transaction ID of the previous page. */
                 after?: string | null;
+                /** @description A calendar month, such as 2026-11. Not combined with start or end. */
+                month?: string | null;
+                /** @description First effective date, inclusive. */
+                start?: string | null;
+                /** @description Last effective date, inclusive. */
+                end?: string | null;
+                /** @description Activity on this account, including transfers into it. */
+                account_id?: string | null;
+                /** @description Activity in this category, including split allocations. */
+                category_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -2248,7 +2708,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TransactionView"][];
+                    "application/json": components["schemas"]["ListedTransaction"][];
                 };
             };
             401: components["responses"]["Problem"];
@@ -2283,6 +2743,40 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    summarizeTransactions: {
+        parameters: {
+            query?: {
+                /** @description A calendar month, such as 2026-11. Not combined with start or end. */
+                month?: string | null;
+                /** @description First effective date, inclusive. */
+                start?: string | null;
+                /** @description Last effective date, inclusive. */
+                end?: string | null;
+                /** @description Activity on this account, including transfers into it. */
+                account_id?: string | null;
+                /** @description Activity in this category, including split allocations. */
+                category_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyActivity"][];
+                };
+            };
+            401: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };
@@ -2562,6 +3056,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Suggestion"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    acceptRecurringSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Acceptance"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillView"];
                 };
             };
             401: components["responses"]["Problem"];
@@ -2880,6 +3403,118 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listDebts: {
+        parameters: {
+            query?: {
+                include_closed?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredDebt"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    createDebt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebtCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredDebt"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    updateDebt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                debt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebtUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredDebt"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    recordDebtRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                debt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebtRateChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredDebt"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };
     };

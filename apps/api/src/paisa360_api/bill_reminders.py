@@ -9,8 +9,10 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from paisa360_api.debt_schedule import calendar_month, monthly_due_date
+from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
 from paisa360_api.financial import PRIVATE
 from paisa360_api.manual_accounts import Amount, Name
@@ -48,7 +50,7 @@ class BillView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     name: str
-    amount: Decimal
+    amount: DecimalText
     currency: Currency
     first_due_on: date
     recurrence: Recurrence
@@ -68,8 +70,8 @@ class BillOccurrence(BaseModel):
 class BillDashboard(BaseModel):
     schedules: list[BillView]
     occurrences: list[BillOccurrence]
-    upcoming_by_currency: dict[Currency, Decimal]
-    overdue_by_currency: dict[Currency, Decimal]
+    upcoming_by_currency: dict[Currency, DecimalText]
+    overdue_by_currency: dict[Currency, DecimalText]
 
 
 def due_dates(bill: BillView, end: date) -> list[date]:
@@ -158,18 +160,24 @@ async def list_bills(
     )
 
 
-@router.post("", status_code=201, operation_id="createBillReminder")
-async def create_bill(
-    owner: AuthenticatedOwner, session: FinancialSession, data: BillInput, response: Response
-) -> BillView:
+async def add_bill(session: AsyncSession, owner: UUID, data: BillInput) -> BillView:
+    """Store a bill schedule in the caller's transaction."""
     await session.execute(insert(User).values(id=owner).on_conflict_do_nothing())
     bill = BillSchedule(
         owner_id=owner, **data.model_dump(exclude={"amount"}), amount=Decimal(data.amount)
     )
     session.add(bill)
     await session.flush()
-    response.headers.update(PRIVATE)
     return BillView.model_validate(bill)
+
+
+@router.post("", status_code=201, operation_id="createBillReminder")
+async def create_bill(
+    owner: AuthenticatedOwner, session: FinancialSession, data: BillInput, response: Response
+) -> BillView:
+    bill = await add_bill(session, owner, data)
+    response.headers.update(PRIVATE)
+    return bill
 
 
 @router.put("/{bill_id}/reminders", status_code=204, operation_id="updateBillReminderPreference")

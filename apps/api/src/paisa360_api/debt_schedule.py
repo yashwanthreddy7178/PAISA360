@@ -5,17 +5,18 @@ from decimal import Decimal
 
 from paisa360_api.debt_accounts import DebtAccount, validate_amount
 from paisa360_api.debt_interest import DEFAULT_ROUNDING, InterestRounding, calculate_interest
+from paisa360_api.decimals import DecimalText
 
 
 @dataclass(frozen=True)
 class Installment:
     due_on: date
-    payment: Decimal
-    interest_paid: Decimal
-    fees_paid: Decimal
-    principal_paid: Decimal
-    remaining_balance: Decimal
-    unpaid_interest: Decimal
+    payment: DecimalText
+    interest_paid: DecimalText
+    fees_paid: DecimalText
+    principal_paid: DecimalText
+    remaining_balance: DecimalText
+    unpaid_interest: DecimalText
 
 
 def monthly_due_date(first_due_on: date, offset: int) -> date:

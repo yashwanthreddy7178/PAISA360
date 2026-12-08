@@ -5,12 +5,9 @@ import { test } from "node:test";
 const output = new URL("../../apps/web/.next/server/app/", import.meta.url);
 
 test("workspace pages declare an install manifest and accessible document metadata", async () => {
-  for (const page of [
-    "index",
-    "accounts",
-    "transactions",
-    "accounts/connect",
-  ]) {
+  // dashboard.test.mjs, accounts.test.mjs, transactions.test.mjs and debts.test.mjs
+  // check the same metadata on the pages that render per request.
+  for (const page of ["settings", "assistant", "accounts/connect"]) {
     const html = await readFile(new URL(`${page}.html`, output), "utf8");
     assert.match(html, /<html lang="en">/);
     assert.match(html, /<title>(?:[^<]+ \| )?Paisa360<\/title>/);
