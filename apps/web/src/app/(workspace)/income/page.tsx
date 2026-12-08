@@ -2,7 +2,7 @@ import { EmptyState, ErrorState } from "../../../components/ui/feedback";
 import { Money } from "../../../components/ui/money";
 import { monthLabel, todayUtc } from "../../../lib/months";
 import { readAccounts } from "../accounts/account-data";
-import { FeatureHeader } from "../feature-screen";
+import { FeatureHeader } from "../_shell/feature-screen";
 import { readFinance } from "../../../lib/finance-api";
 import { dayLabel } from "../transactions/transaction-view";
 import {

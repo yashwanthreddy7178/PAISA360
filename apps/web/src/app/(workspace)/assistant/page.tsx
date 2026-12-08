@@ -1,5 +1,5 @@
 import { Button } from "../../../components/ui/form";
-import { FeatureScreen, type Feature } from "../feature-screen";
+import { FeatureScreen, type Feature } from "../_shell/feature-screen";
 import styles from "./assistant.module.css";
 
 export const metadata = { title: "AI Assistant | Paisa360" };

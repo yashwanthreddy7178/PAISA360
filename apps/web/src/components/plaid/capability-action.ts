@@ -1,7 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { apiUrl, sessionCookie } from "../auth/session";
+import { apiUrl, sessionCookie } from "../../auth/session";
 
 type AdvancedProducts = { liabilities: boolean; investments: boolean };
 

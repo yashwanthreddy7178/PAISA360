@@ -1,4 +1,4 @@
-import { FeatureScreen, type Feature } from "../feature-screen";
+import { FeatureScreen, type Feature } from "../_shell/feature-screen";
 import { SignOutForm } from "./sign-out-form";
 import styles from "./settings.module.css";
 

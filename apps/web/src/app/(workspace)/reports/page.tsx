@@ -13,9 +13,9 @@ import {
   incompleteAccounts,
   readCurrency,
 } from "../(overview)/overview/overview-view";
-import { FeatureHeader } from "../feature-screen";
+import { FeatureHeader } from "../_shell/feature-screen";
 import { readFinance } from "../../../lib/finance-api";
-import { MonthNav } from "../month-nav";
+import { MonthNav } from "../_shell/month-nav";
 import {
   type Report,
   isEmpty,

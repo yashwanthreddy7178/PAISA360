@@ -1,5 +1,5 @@
 import { readAccounts } from "../accounts/account-data";
-import { FeatureHeader } from "../feature-screen";
+import { FeatureHeader } from "../_shell/feature-screen";
 import { readFinance } from "../../../lib/finance-api";
 import { ImportPanel } from "./import-panel";
 import type { StoredDebt, Target } from "./import-view";
