@@ -1,6 +1,6 @@
-import { PlaidProductFallback } from "../../../components/plaid-product-fallback";
+import { PlaidProductFallback } from "../../../components/plaid/product-fallback";
 import { readAccounts } from "../accounts/account-data";
-import { FeatureScreen } from "../feature-screen";
+import { FeatureScreen } from "../_shell/feature-screen";
 import { readFinance } from "../../../lib/finance-api";
 import { DebtForecast } from "./debt-forecast";
 import {

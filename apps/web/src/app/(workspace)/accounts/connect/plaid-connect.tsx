@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { PlaidLinkSession } from "../../../../components/plaid-link-session";
+import { PlaidLinkSession } from "../../../../components/plaid/link-session";
 import { Button } from "../../../../components/ui/form";
 import { createLinkToken, exchangePublicToken } from "./plaid-actions";
 import { PlaidConnections } from "./plaid-connections";

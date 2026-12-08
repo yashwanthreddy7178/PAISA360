@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Button } from "../../components/ui/form";
+import { Button } from "../../../components/ui/form";
 import "./feature-views.css";
 
 type Metric = readonly [label: string, value: string, detail?: string];

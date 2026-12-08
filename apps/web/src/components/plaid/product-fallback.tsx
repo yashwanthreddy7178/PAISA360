@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { getPlaidAdvancedCapabilities } from "./plaid-capability-action";
+import { getPlaidAdvancedCapabilities } from "./capability-action";
 
 const fallback = {
   liabilities:

@@ -3,9 +3,9 @@ import { EmptyState, ErrorState } from "../../../components/ui/feedback";
 import { Money } from "../../../components/ui/money";
 import { compareDecimal } from "../../../lib/decimal";
 import { monthLabel, readMonth, todayUtc } from "../../../lib/months";
-import { FeatureHeader } from "../feature-screen";
+import { FeatureHeader } from "../_shell/feature-screen";
 import { readFinance } from "../../../lib/finance-api";
-import { MonthNav } from "../month-nav";
+import { MonthNav } from "../_shell/month-nav";
 import {
   BudgetEditor,
   EditBudgetButton,

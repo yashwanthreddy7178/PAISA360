@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FeatureHeader } from "../../feature-screen";
+import { FeatureHeader } from "../../_shell/feature-screen";
 import styles from "./connect.module.css";
 import { PlaidConnect } from "./plaid-connect";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PlaidLinkSession } from "../../../../components/plaid-link-session";
+import { PlaidLinkSession } from "../../../../components/plaid/link-session";
 import { Button } from "../../../../components/ui/form";
 import styles from "./connect.module.css";
 import {

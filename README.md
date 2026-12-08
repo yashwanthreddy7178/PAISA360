@@ -5,8 +5,8 @@ Personal Finance Application
 
 | Path | Responsibility |
 | --- | --- |
-| `apps/web` | Next.js browser application |
-| `apps/api` | FastAPI backend and Python package |
+| `apps/web` | Next.js browser application. Start with its [code map](apps/web/README.md). |
+| `apps/api` | FastAPI backend and Python package. Start with its [code map](apps/api/README.md). |
 | `packages` | Shared contracts, generated API client, and reusable UI as they are introduced |
 | `infrastructure` | Local services and deployment definitions |
 | `config` | Versioned environment settings |
@@ -65,6 +65,7 @@ On macOS or Linux, activate with `source .venv/bin/activate` and use `npm`. Keep
 
 ## Documentation
 
+- [Web app code map](apps/web/README.md) and [API code map](apps/api/README.md): where each feature lives
 - [Project glossary](docs/glossary.md)
 - [Product requirements](docs/requirements.md)
 - [Debt forecast assumptions](docs/debt-forecasts.md)

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { monthLabel, shiftMonth } from "../../lib/months";
+import { monthLabel, shiftMonth } from "../../../lib/months";
 
 /** Previous and next month links around the month shown. */
 export function MonthNav({

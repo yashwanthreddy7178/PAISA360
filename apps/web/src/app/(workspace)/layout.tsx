@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import "@fontsource-variable/inter";
-import { WorkspaceNavigation } from "./workspace-navigation";
-import "./workspace.css";
+import { WorkspaceNavigation } from "./_shell/workspace-navigation";
+import "./_shell/workspace.css";
 
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   return (
