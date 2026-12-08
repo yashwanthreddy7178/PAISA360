@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from paisa360_api.modules.accounts.application.ports import AccountRepository, BankProvider
 from paisa360_api.modules.ledger.application.ports import JournalRepository
-from paisa360_api.ports import UnitOfWork, UnitOfWorkFactory
+from paisa360_api.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 type OwnerResolver = Callable[[Request], Awaitable[UUID | None]]
 type ExportReader = Callable[[UUID], Awaitable[dict[str, list[dict[str, object]]]]]

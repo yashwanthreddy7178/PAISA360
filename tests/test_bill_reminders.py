@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import uuid4
 
-from paisa360_api.bill_reminders import BillView, bill_dashboard, due_dates
+from paisa360_api.modules.bills.routes import BillView, bill_dashboard, due_dates
 
 
 class BillRemindersTest(unittest.TestCase):

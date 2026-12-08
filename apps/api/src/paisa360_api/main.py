@@ -9,40 +9,40 @@ from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from paisa360_api.account_summaries import router as accounts_router
 from paisa360_api.auth import OwnerAuth
 from paisa360_api.auth import router as auth_router
-from paisa360_api.bill_reminders import router as bills_router
-from paisa360_api.budgets import router as budgets_router
 from paisa360_api.config import Settings
-from paisa360_api.debt_records import router as debt_records_router
-from paisa360_api.debt_scenarios import router as debt_router
 from paisa360_api.dependencies import ApiDependencies
 from paisa360_api.errors import register_exception_handlers
-from paisa360_api.financial import router as financial_router
-from paisa360_api.fx_routes import router as fx_router
-from paisa360_api.goals import router as goals_router
 from paisa360_api.health import router as health_router
-from paisa360_api.holdings import router as holdings_router
-from paisa360_api.loan_schedule_imports import router as loan_schedule_import_router
-from paisa360_api.manual_accounts import router as manual_accounts_router
-from paisa360_api.payroll import router as payroll_router
+from paisa360_api.modules.accounts.manual import router as manual_accounts_router
+from paisa360_api.modules.accounts.summaries import router as accounts_router
+from paisa360_api.modules.bills.recurring import router as recurring_router
+from paisa360_api.modules.bills.routes import router as bills_router
+from paisa360_api.modules.budgets.routes import router as budgets_router
+from paisa360_api.modules.debts.records import router as debt_records_router
+from paisa360_api.modules.debts.scenarios import router as debt_router
+from paisa360_api.modules.export.reader import export_reader, financial_record_reader
+from paisa360_api.modules.export.routes import router as financial_router
+from paisa360_api.modules.fx.routes import router as fx_router
+from paisa360_api.modules.goals.routes import router as goals_router
+from paisa360_api.modules.imports.loan_schedules import router as loan_schedule_import_router
+from paisa360_api.modules.imports.statements import router as statement_import_router
+from paisa360_api.modules.income.payroll import router as payroll_router
+from paisa360_api.modules.investments.allocation import router as portfolio_router
+from paisa360_api.modules.investments.holdings import router as holdings_router
+from paisa360_api.modules.investments.returns import router as returns_router
+from paisa360_api.modules.plaid.connections import PlaidConnections
+from paisa360_api.modules.plaid.exchange import PlaidExchange
+from paisa360_api.modules.plaid.link import PlaidLink
+from paisa360_api.modules.plaid.link import router as plaid_link_router
+from paisa360_api.modules.plaid.token_crypto import PlaidTokenCipher
+from paisa360_api.modules.plaid.webhook import PlaidVerificationKeys, PlaidWebhook
+from paisa360_api.modules.plaid.webhook import router as plaid_webhook_router
+from paisa360_api.modules.reports.routes import router as reporting_router
+from paisa360_api.modules.transactions.routes import router as transaction_router
 from paisa360_api.persistence.database import runtime_engine, session_factory
-from paisa360_api.persistence.export import export_reader, financial_record_reader
-from paisa360_api.persistence.plaid_connections import PlaidConnections
-from paisa360_api.persistence.plaid_exchange import PlaidExchange
 from paisa360_api.persistence.unit_of_work import unit_of_work_factory
-from paisa360_api.plaid_link import PlaidLink
-from paisa360_api.plaid_link import router as plaid_link_router
-from paisa360_api.plaid_token_crypto import PlaidTokenCipher
-from paisa360_api.plaid_webhook import PlaidVerificationKeys, PlaidWebhook
-from paisa360_api.plaid_webhook import router as plaid_webhook_router
-from paisa360_api.portfolio_allocation import router as portfolio_router
-from paisa360_api.portfolio_returns import router as returns_router
-from paisa360_api.recurring_expenses import router as recurring_router
-from paisa360_api.reporting import router as reporting_router
-from paisa360_api.statement_imports import router as statement_import_router
-from paisa360_api.transaction_management import router as transaction_router
 
 logger = logging.getLogger(__name__)
 

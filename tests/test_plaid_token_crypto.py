@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 from uuid import UUID
 
-from paisa360_api.plaid_token_crypto import PlaidTokenCipher, PlaidTokenError
+from paisa360_api.modules.plaid.token_crypto import PlaidTokenCipher, PlaidTokenError
 
 CONTEXT = {"owner_id": UUID(int=1), "connection_id": UUID(int=2)}
 TOKEN = "access-sandbox-synthetic"

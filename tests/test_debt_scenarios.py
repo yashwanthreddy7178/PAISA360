@@ -6,10 +6,15 @@ from uuid import UUID
 from fastapi import Request
 from fastapi.testclient import TestClient
 
-from paisa360_api.debt_accounts import AccrualBasis
-from paisa360_api.debt_scenarios import DebtInput, RateInput, ScenarioInput, forecast_scenario
 from paisa360_api.dependencies import ApiDependencies
 from paisa360_api.main import create_app
+from paisa360_api.modules.debts.debt_account import AccrualBasis
+from paisa360_api.modules.debts.scenarios import (
+    DebtInput,
+    RateInput,
+    ScenarioInput,
+    forecast_scenario,
+)
 
 
 class DebtScenarioTests(TestCase):

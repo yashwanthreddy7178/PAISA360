@@ -5,8 +5,8 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from paisa360_api.holdings import HoldingView
 from paisa360_api.main import create_app
+from paisa360_api.modules.investments.holdings import HoldingView
 
 
 def holding(**overrides: object) -> HoldingView:

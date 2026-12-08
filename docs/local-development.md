@@ -183,7 +183,7 @@ TC-ENV-005 covers readiness with a synthetic SQLite probe and verifies metrics a
 
 ### Request validation and access errors
 
-Use `paisa360_api.schemas.Money` for money payloads. The amount must be a plain decimal string, and the currency must be USD or INR. The request model rejects extra fields and preserves trailing zeros. Convert to `Decimal` in the application when calculating with the amount.
+Use `paisa360_api.api_types.Money` for money payloads. The amount must be a plain decimal string, and the currency must be USD or INR. The request model rejects extra fields and preserves trailing zeros. Convert to `Decimal` in the application when calculating with the amount.
 
 Declare `AuthenticatedOwner` on protected handlers and pass its owner ID to repository lookups. The app factory accepts a verified session resolver via `ApiDependencies.resolve_owner`. Missing or unverified sessions receive 401. Return 404 for a resource absent from the authenticated owner's scope. A client-provided owner ID cannot establish identity. Session verification and CSRF protection are tracked in the identity work.
 
@@ -342,7 +342,7 @@ Provide the key ring through backend secret configuration. Set `PLAID_TOKEN_KEYS
 For rotation, first deploy the key ring containing both keys to every process that reads credentials. Then activate the new key for all writers. With the same key ring and a backend `DATABASE_URL`, run the following command for each active Plaid connection that uses the prior key.
 
 ```powershell
-& .venv/Scripts/python.exe -m paisa360_api.persistence.plaid_credentials --owner <owner-uuid> --connection <connection-uuid>
+& .venv/Scripts/python.exe -m paisa360_api.modules.plaid.credentials --owner <owner-uuid> --connection <connection-uuid>
 ```
 
 The command authenticates the existing record and updates it in one transaction. It prints only the outcome and can be rerun safely. A missing key or invalid ciphertext leaves the row untouched. Confirm all required credentials use the new key before retiring the old key, and retain keys needed to recover backups according to your retention policy.
@@ -358,7 +358,7 @@ If a response is lost, retry with the same public token while it is still in mem
 From the repository root, run the one-shot worker with the same Sandbox credentials, encryption key ring, and backend `DATABASE_URL` used for exchange.
 
 ```powershell
-& .venv/Scripts/python.exe -m paisa360_api.persistence.plaid_initial_sync --limit 20
+& .venv/Scripts/python.exe -m paisa360_api.modules.plaid.initial_sync --limit 20
 ```
 
 In E2 and E3, a scheduled Lambda function runs the same work every minute. See [hosted environments](hosted-environments.md#add-the-plaid-worker-to-an-existing-environment).
@@ -393,7 +393,7 @@ A manual account's balance is its ledger total today, so it has no report times.
 After account import, run Transactions Sync for the owner and connection UUIDs with the same Sandbox and database configuration.
 
 ```powershell
-& .venv/Scripts/python.exe -m paisa360_api.persistence.plaid_transaction_sync --owner <owner-uuid> --connection <connection-uuid>
+& .venv/Scripts/python.exe -m paisa360_api.modules.plaid.transaction_sync --owner <owner-uuid> --connection <connection-uuid>
 ```
 
 The command loads all pages before writing and commits provider observations and the connection cursor together. If Plaid reports a pagination mutation, the next attempt starts from the original cursor. If a write fails, rerun the command to use the last committed cursor. Corrections to already reconciled entries are recorded for review so existing financial records are preserved.

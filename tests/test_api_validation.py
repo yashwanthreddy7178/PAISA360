@@ -8,10 +8,10 @@ from uuid import UUID
 import httpx
 from fastapi import HTTPException, Request
 
+from paisa360_api.api_types import Money
 from paisa360_api.dependencies import ApiDependencies, AuthenticatedOwner
 from paisa360_api.errors import Problem, problem_responses
 from paisa360_api.main import create_app
-from paisa360_api.schemas import Money
 
 
 class ApiValidationTest(unittest.IsolatedAsyncioTestCase):

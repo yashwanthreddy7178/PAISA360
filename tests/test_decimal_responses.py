@@ -17,8 +17,8 @@ from pydantic import TypeAdapter
 from paisa360_api.decimals import DecimalText, fixed_point
 from paisa360_api.dependencies import ApiDependencies, FinancialRecord
 from paisa360_api.main import create_app
-from paisa360_api.manual_accounts import ManualAccount
-from paisa360_api.transaction_management import MonthlyActivity
+from paisa360_api.modules.accounts.manual import ManualAccount
+from paisa360_api.modules.transactions.routes import MonthlyActivity
 
 
 def api_routes(routes: list[Any]) -> Iterator[APIRoute]:

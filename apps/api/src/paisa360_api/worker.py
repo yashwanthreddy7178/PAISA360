@@ -2,7 +2,7 @@
 
 Hosted environments run this app as a separate Lambda function from the same image. EventBridge
 Scheduler invokes it, and the Lambda Web Adapter forwards each non-HTTP event as a POST to
-/events. Locally, `python -m paisa360_api.persistence.plaid_initial_sync` does the same work.
+/events. Locally, `python -m paisa360_api.modules.plaid.initial_sync` does the same work.
 """
 
 import os
@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from paisa360_api.errors import register_exception_handlers
-from paisa360_api.persistence.plaid_initial_sync import drain
+from paisa360_api.modules.plaid.initial_sync import drain
 
 # Jobs per invocation. Unfinished jobs wait for the next invocation. Concurrent invocations
 # skip jobs that another invocation has locked.

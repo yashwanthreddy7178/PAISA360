@@ -13,11 +13,11 @@ from sqlalchemy import select
 from paisa360_api.dependencies import require_owner
 from paisa360_api.main import create_app
 from paisa360_api.modules.jobs.domain.job import PLAID_INITIAL_SYNC
+from paisa360_api.modules.plaid.exchange import PlaidExchange, PlaidItem
+from paisa360_api.modules.plaid.initial_sync import PlaidAccount, PlaidInitialSync
+from paisa360_api.modules.plaid.token_crypto import PlaidTokenCipher
 from paisa360_api.persistence.database import runtime_engine, session_factory
 from paisa360_api.persistence.models import Account, OutboxMessage, User
-from paisa360_api.persistence.plaid_exchange import PlaidExchange, PlaidItem
-from paisa360_api.persistence.plaid_initial_sync import PlaidAccount, PlaidInitialSync
-from paisa360_api.plaid_token_crypto import PlaidTokenCipher
 
 
 async def main() -> None:
