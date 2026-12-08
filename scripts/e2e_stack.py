@@ -161,9 +161,9 @@ def main() -> int:
         )
         try:
             wait_for(f"http://127.0.0.1:{api_port}/health/live", api)
-            npx = shutil.which("npx") or "npx"
+            npm = shutil.which("npm") or "npm"
             return subprocess.run(
-                [npx, "playwright", "test", *sys.argv[1:]],
+                [npm, "run", "test:e2e", "--", *sys.argv[1:]],
                 cwd=ROOT,
                 env={
                     **os.environ,

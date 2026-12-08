@@ -488,13 +488,13 @@ After `npm run build`, run `node --test tests/web/pwa.test.mjs` to check the bui
 
 [Playwright](https://playwright.dev/) drives the real web app, API and database through Chromium. The tests are in `tests/e2e` and the configuration is `playwright.config.ts`.
 
-To run every flow locally, install Chromium once with `npx playwright install chromium`, build the web app with `npm run build`, and with Docker running:
+To run every flow locally, install Chromium once with `npm run e2e:browser`, build the web app with `npm run build`, and with Docker running:
 
 ```bash
 PYTHONPATH=apps/api/src python scripts/e2e_stack.py
 ```
 
-The script starts a disposable full stack and runs `playwright test`. Arguments after the script name are passed through, for example `-g budgets` or `--headed`. The stack is:
+The script starts a disposable full stack and runs `npm run test:e2e`. Arguments after the script name are passed through, for example `-g budgets` or `--headed`. The stack is:
 
 - PostgreSQL 17 in a Testcontainers container, migrated to head, with the runtime role the API uses in hosted environments;
 - a stand-in for Supabase password sign-in on loopback, which E0 allows, accepting one synthetic owner with a password generated for each run;
@@ -531,7 +531,9 @@ Only tests tagged `@e2` run. To keep the password and session out of artifacts:
 - there is no HTML report, because it shows the typed password;
 - only failure screenshots are uploaded.
 
-GitHub masks the secrets in the log. To run it from a terminal, set `E2E_TARGET=e2` and those three values, then run `npx playwright test`.
+GitHub masks the secrets in the log. To run it from a terminal, set `E2E_TARGET=e2` and those three values, then run `npm run test:e2e`.
+
+The workflow installs with `npm ci --ignore-scripts`, which is safe because no locked package or workspace has an install script, and runs Playwright through npm scripts. It doesn't use `npx`, which can download and run a package the lockfile doesn't pin.
 
 ## Synthetic finance fixture
 

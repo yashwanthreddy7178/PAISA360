@@ -37,12 +37,14 @@ jobs:
         run: |
           python -m pip install --require-hashes --only-binary :all: --no-binary plaid-python --no-deps -r apps/api/requirements.lock.txt -r tests/requirements-dev.lock.txt
           python -m pip check
+      # No locked package or workspace has an install script, so none are run. Playwright
+      # comes from the lockfile through npm scripts; nothing is fetched on demand.
       - name: Install web dependencies and build the web app
         run: |
-          npm ci
+          npm ci --ignore-scripts --no-audit
           npm run build
       - name: Install Chromium for Playwright
-        run: npx playwright install --with-deps chromium
+        run: npm run e2e:browser -- --with-deps
       - name: Run every flow against a disposable stack
         env:
           PYTHONPATH: ${{ github.workspace }}/apps/api/src
@@ -75,15 +77,15 @@ jobs:
           cache-dependency-path: package-lock.json
       - name: Install Playwright and Chromium
         run: |
-          npm ci
-          npx playwright install --with-deps chromium
+          npm ci --ignore-scripts --no-audit
+          npm run e2e:browser -- --with-deps
       - name: Sign in to E2 and reach the overview
         env:
           E2E_TARGET: e2
           E2E_BASE_URL: ${{ vars.E2E_BASE_URL }}
           E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
           E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
-        run: npx playwright test
+        run: npm run test:e2e
       # Screenshots only: no traces, and no HTML report, which would include the
       # typed password. The saved session is never uploaded.
       - name: Upload failure screenshots
