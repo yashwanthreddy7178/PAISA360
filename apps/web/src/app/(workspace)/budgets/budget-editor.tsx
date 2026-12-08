@@ -1,38 +1,26 @@
 "use client";
 
 import Link from "next/link";
+import { useId, useRef, type FormEvent, type ReactNode } from "react";
 import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  useTransition,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+  EditorDialog,
+  EditorNotice,
+  Failure,
+  SelectField,
+  useOpenEditor,
+  useSave,
+} from "../../../components/ui/editing";
 import { Button, TextField } from "../../../components/ui/form";
 import { trimDecimal } from "../../../lib/decimal";
 import { setBudget } from "./actions";
-import {
-  type ActionResult,
-  type FieldErrors,
-  failureMessages,
-  parseBudget,
-} from "./budget-edit";
+import { type FieldErrors, failureMessages, parseBudget } from "./budget-edit";
 import type { BudgetActual } from "./budget-view";
 import styles from "./budgets.module.css";
 
 export type ExpenseCategory = { id: string; name: string };
 type Editing = { kind: "new" } | { kind: "edit"; budget: BudgetActual };
 
-const EditorContext = createContext<{
-  open: (editing: Editing) => void;
-  notice: string;
-}>({ open: () => undefined, notice: "" });
+export { EditorNotice };
 
 /** Holds the page's one dialog. Buttons in the header and rows open it. */
 export function BudgetEditor({
@@ -46,67 +34,29 @@ export function BudgetEditor({
   monthName: string;
   children: ReactNode;
 }) {
-  const [editing, setEditing] = useState<Editing | null>(null);
-  const [notice, setNotice] = useState("");
-  const dialog = useRef<HTMLDialogElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (editing && !dialog.current?.open) dialog.current?.showModal();
-  }, [editing]);
-
-  const open = useCallback((next: Editing) => {
-    opener.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    setNotice("");
-    setEditing(next);
-  }, []);
-  const context = useMemo(() => ({ open, notice }), [open, notice]);
-
-  function finish(message: string) {
-    setNotice(message);
-    dialog.current?.close();
-  }
-
   return (
-    <EditorContext.Provider value={context}>
+    <EditorDialog<Editing>
+      className={styles.dialog}
+      titleId="budget-dialog-title"
+      title={(editing) =>
+        editing.kind === "new"
+          ? "Set a budget"
+          : `Edit the ${editing.budget.category} budget`
+      }
+      render={(editing, { finish, close }) => (
+        <BudgetForm
+          budget={editing.kind === "edit" ? editing.budget : null}
+          categories={categories}
+          month={month}
+          monthName={monthName}
+          onDone={finish}
+          onCancel={close}
+        />
+      )}
+    >
       {children}
-      <dialog
-        ref={dialog}
-        className={styles.dialog}
-        aria-labelledby="budget-dialog-title"
-        onClose={() => {
-          setEditing(null);
-          if (opener.current?.isConnected) opener.current.focus();
-        }}
-      >
-        {editing && (
-          <>
-            <h2 id="budget-dialog-title">
-              {editing.kind === "new"
-                ? "Set a budget"
-                : `Edit the ${editing.budget.category} budget`}
-            </h2>
-            <BudgetForm
-              budget={editing.kind === "edit" ? editing.budget : null}
-              categories={categories}
-              month={month}
-              monthName={monthName}
-              onDone={finish}
-              onCancel={() => dialog.current?.close()}
-            />
-          </>
-        )}
-      </dialog>
-    </EditorContext.Provider>
+    </EditorDialog>
   );
-}
-
-export function EditorNotice() {
-  const { notice } = useContext(EditorContext);
-  return <p role="status">{notice}</p>;
 }
 
 export function NewBudgetButton({
@@ -116,7 +66,7 @@ export function NewBudgetButton({
   id?: string;
   children: ReactNode;
 }) {
-  const { open } = useContext(EditorContext);
+  const open = useOpenEditor<Editing>();
   return (
     <Button id={id} onClick={() => open({ kind: "new" })}>
       {children}
@@ -125,7 +75,7 @@ export function NewBudgetButton({
 }
 
 export function EditBudgetButton({ budget }: { budget: BudgetActual }) {
-  const { open } = useContext(EditorContext);
+  const open = useOpenEditor<Editing>();
   return (
     <Button
       className={styles.edit}
@@ -152,11 +102,12 @@ function BudgetForm({
   onDone: (message: string) => void;
   onCancel: () => void;
 }) {
-  const [pending, startTransition] = useTransition();
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [failure, setFailure] = useState("");
+  const { pending, errors, setErrors, failure, save } = useSave<FieldErrors>(
+    onDone,
+    failureMessages,
+  );
   const form = useRef<HTMLFormElement>(null);
-  const ids = { category: useId(), month: useId(), currency: useId() };
+  const monthId = useId();
 
   if (!budget && categories === null) {
     return (
@@ -184,23 +135,14 @@ function BudgetForm({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const input = budget
-      ? {
-          categoryId: budget.category_id,
-          month: budget.month.slice(0, 7),
-          currency: budget.currency,
-          planned: data.get("planned"),
-          rollover: data.get("rollover") === "on",
-        }
-      : {
-          categoryId: data.get("categoryId"),
-          month: data.get("month"),
-          currency: data.get("currency"),
-          planned: data.get("planned"),
-          rollover: data.get("rollover") === "on",
-        };
     const parsed = parseBudget(
-      input,
+      {
+        categoryId: budget?.category_id ?? data.get("categoryId"),
+        month: budget?.month.slice(0, 7) ?? data.get("month"),
+        currency: budget?.currency ?? data.get("currency"),
+        planned: data.get("planned"),
+        rollover: data.get("rollover") === "on",
+      },
       budget ? null : (categories ?? []).map(({ id }) => id),
     );
     if (!parsed.ok) {
@@ -212,25 +154,12 @@ function BudgetForm({
       return;
     }
     setErrors({});
-    setFailure("");
-    const saved =
+    save(
+      () => setBudget(parsed.value),
       parsed.value.month === month
         ? "Budget saved."
-        : `Budget saved for ${parsed.value.month}.`;
-    startTransition(async () => {
-      let result: ActionResult;
-      try {
-        result = await setBudget(parsed.value);
-      } catch {
-        result = { ok: false, reason: "unavailable" };
-      }
-      if (result.ok) {
-        onDone(saved);
-        return;
-      }
-      setErrors(result.errors ?? {});
-      setFailure(failureMessages[result.reason]);
-    });
+        : `Budget saved for ${parsed.value.month}.`,
+    );
   }
 
   return (
@@ -247,29 +176,22 @@ function BudgetForm({
         </p>
       ) : (
         <>
-          <div className="ui-field">
-            <label htmlFor={ids.category}>Spending category</label>
-            <select
-              id={ids.category}
-              className="ui-input"
-              name="categoryId"
-              aria-invalid={errors.categoryId ? true : undefined}
-            >
-              {(categories ?? []).map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            {errors.categoryId && (
-              <p className="ui-field-error">{errors.categoryId}</p>
-            )}
-          </div>
+          <SelectField
+            label="Spending category"
+            name="categoryId"
+            error={errors.categoryId}
+          >
+            {(categories ?? []).map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </SelectField>
           <div className={styles.pair}>
             <div className="ui-field">
-              <label htmlFor={ids.month}>Month</label>
+              <label htmlFor={monthId}>Month</label>
               <input
-                id={ids.month}
+                id={monthId}
                 className="ui-input"
                 type="month"
                 name="month"
@@ -279,18 +201,10 @@ function BudgetForm({
               />
               {errors.month && <p className="ui-field-error">{errors.month}</p>}
             </div>
-            <div className="ui-field">
-              <label htmlFor={ids.currency}>Currency</label>
-              <select
-                id={ids.currency}
-                className="ui-input"
-                name="currency"
-                defaultValue="USD"
-              >
-                <option value="USD">USD</option>
-                <option value="INR">INR</option>
-              </select>
-            </div>
+            <SelectField label="Currency" name="currency" defaultValue="USD">
+              <option value="USD">USD</option>
+              <option value="INR">INR</option>
+            </SelectField>
           </div>
         </>
       )}
@@ -312,11 +226,7 @@ function BudgetForm({
         />{" "}
         Carry unused money over from the month before
       </label>
-      {failure && (
-        <p className={styles.failed} role="alert">
-          {failure}
-        </p>
-      )}
+      <Failure message={failure} className={styles.failed} />
       <div className={styles.actions}>
         <Button className={styles.secondary} onClick={onCancel}>
           Cancel

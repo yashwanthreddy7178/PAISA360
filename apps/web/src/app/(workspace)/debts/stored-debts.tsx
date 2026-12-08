@@ -1,13 +1,12 @@
 "use client";
 
+import { useRef, type FormEvent, type ReactNode } from "react";
 import {
-  useEffect,
-  useRef,
-  useState,
-  useTransition,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+  DateField,
+  Failure as FailureText,
+  useDialog,
+  useSave as useActionSave,
+} from "../../../components/ui/editing";
 import { EmptyState, ErrorState } from "../../../components/ui/feedback";
 import { Button, TextField } from "../../../components/ui/form";
 import { Money } from "../../../components/ui/money";
@@ -19,7 +18,6 @@ import {
   updateDebt,
 } from "./actions";
 import {
-  type ActionResult,
   type FieldErrors,
   type StoredDebt,
   failureMessages,
@@ -52,37 +50,8 @@ function showDate(value: string) {
   return Number.isNaN(parsed.getTime()) ? value : dateFormat.format(parsed);
 }
 
-// A failed or interrupted action resolves to a result, so the dialog keeps the input.
-async function attempt(
-  save: () => Promise<ActionResult>,
-): Promise<ActionResult> {
-  try {
-    return await save();
-  } catch {
-    return { ok: false, reason: "unavailable" };
-  }
-}
-
-function useSave(onDone: (message: string) => void) {
-  const [pending, startTransition] = useTransition();
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [failure, setFailure] = useState("");
-
-  function save(run: () => Promise<ActionResult>, message: string) {
-    setFailure("");
-    startTransition(async () => {
-      const result = await attempt(run);
-      if (result.ok) {
-        onDone(message);
-        return;
-      }
-      setErrors(result.errors ?? {});
-      setFailure(failureMessages[result.reason]);
-    });
-  }
-
-  return { pending, errors, setErrors, failure, setFailure, save };
-}
+const useSave = (onDone: (message: string) => void) =>
+  useActionSave<FieldErrors>(onDone, failureMessages);
 
 export function StoredDebts({
   debts,
@@ -95,23 +64,16 @@ export function StoredDebts({
   accountNames: Record<string, string>;
   today: string;
 }) {
-  const [action, setAction] = useState<DialogAction | null>(null);
-  const [notice, setNotice] = useState("");
-  const dialog = useRef<HTMLDialogElement>(null);
-  const addButton = useRef<HTMLButtonElement>(null);
+  const {
+    editing: action,
+    notice,
+    setNotice,
+    open: openDialog,
+    close,
+    finish,
+    dialog,
+  } = useDialog<DialogAction>();
   const reopen = useSave(setNotice);
-
-  useEffect(() => {
-    if (action && !dialog.current?.open) dialog.current?.showModal();
-  }, [action]);
-
-  function finish(message: string) {
-    setNotice(message);
-    dialog.current?.close();
-    addButton.current?.focus();
-  }
-
-  const close = () => dialog.current?.close();
   const open = debts?.filter((debt) => !debt.closed_on) ?? [];
   const closed = debts?.filter((debt) => debt.closed_on) ?? [];
 
@@ -150,21 +112,21 @@ export function StoredDebts({
                       <Button
                         className={styles.secondary}
                         aria-label={`Edit ${debt.name}`}
-                        onClick={() => setAction({ kind: "edit", debt })}
+                        onClick={() => openDialog({ kind: "edit", debt })}
                       >
                         Edit
                       </Button>
                       <Button
                         className={styles.secondary}
                         aria-label={`Record a rate change for ${debt.name}`}
-                        onClick={() => setAction({ kind: "rate", debt })}
+                        onClick={() => openDialog({ kind: "rate", debt })}
                       >
                         Rate change
                       </Button>
                       <Button
                         className={styles.secondary}
                         aria-label={`Close ${debt.name}`}
-                        onClick={() => setAction({ kind: "close", debt })}
+                        onClick={() => openDialog({ kind: "close", debt })}
                       >
                         Close
                       </Button>
@@ -180,11 +142,7 @@ export function StoredDebts({
             />
           )}
           <div className={styles.actions}>
-            <Button
-              id="add-debt"
-              ref={addButton}
-              onClick={() => setAction({ kind: "add" })}
-            >
+            <Button id="add-debt" onClick={() => openDialog({ kind: "add" })}>
               Add a debt
             </Button>
           </div>
@@ -219,10 +177,9 @@ export function StoredDebts({
         </>
       )}
       <dialog
-        ref={dialog}
+        {...dialog}
         className={styles.dialog}
         aria-labelledby="debt-dialog-title"
-        onClose={() => setAction(null)}
       >
         {action && (
           <>
@@ -319,11 +276,7 @@ type FormProps = {
 };
 
 function Failure({ message }: { message: string }) {
-  return message ? (
-    <p className={styles.failed} role="alert">
-      {message}
-    </p>
-  ) : null;
+  return <FailureText message={message} className={styles.failed} />;
 }
 
 function FormActions({
@@ -343,43 +296,6 @@ function FormActions({
       <Button type="submit" disabled={pending}>
         {pending ? "Saving…" : label}
       </Button>
-    </div>
-  );
-}
-
-function DateField({
-  id,
-  name,
-  label,
-  error,
-  ...props
-}: {
-  id: string;
-  name: string;
-  label: string;
-  error?: string;
-  min?: string;
-  max?: string;
-  defaultValue?: string;
-}) {
-  return (
-    <div className="ui-field">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        className="ui-input"
-        name={name}
-        type="date"
-        required
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        {...props}
-      />
-      {error && (
-        <p id={`${id}-error`} className="ui-field-error">
-          {error}
-        </p>
-      )}
     </div>
   );
 }
@@ -475,7 +391,6 @@ function AddDebtForm({
         error={errors.termMonths}
       />
       <DateField
-        id="debt-originated-on"
         name="originatedOn"
         label="Start date"
         max={today}
@@ -629,7 +544,6 @@ function RateForm({
         </ul>
       )}
       <DateField
-        id="debt-rate-from"
         name="effectiveFrom"
         label="Effective from"
         min={debt.originated_on}

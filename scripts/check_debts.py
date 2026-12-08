@@ -1,58 +1,22 @@
 """Check stored debts against synthetic PostgreSQL data (PFA1-126)."""
 
-import asyncio
-import os
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any, cast
-from uuid import UUID, uuid4
+from uuid import uuid4
 
-import httpx
-from check_migrations import runtime_url
-from fastapi import Request
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
-from sqlalchemy.engine import make_url
-
-from paisa360_api.dependencies import ApiDependencies
-from paisa360_api.main import create_app, database_lifespan
+from api_checks import api_client, migration_engine, synthetic_owners
+from sqlalchemy import text
 
 
 def main() -> None:
-    url = make_url(os.environ["MIGRATION_DATABASE_URL"])
-    if url.database != "paisa360_migration_test":
-        raise ValueError("Use the disposable paisa360_migration_test database.")
-    os.environ["DATABASE_URL"] = runtime_url(os.environ["MIGRATION_DATABASE_URL"])
-    engine = create_engine(url.set(drivername="postgresql+psycopg"), hide_parameters=True)
-    # The new owner has no paisa360.users row yet; creating a debt must add it.
-    owner, other, newcomer = uuid4(), uuid4(), uuid4()
-    with engine.begin() as db:
-        for user in (owner, other, newcomer):
-            db.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), {"id": user})
-
-    async def resolve(request: Request) -> UUID | None:
-        return {"owner": owner, "other": other, "newcomer": newcomer}.get(
-            request.headers.get("Authorization", "")
-        )
-
-    application = create_app(dependencies=ApiDependencies(resolve_owner=resolve))
-    application.router.lifespan_context = database_lifespan
+    engine = migration_engine()
+    # The newcomer has no paisa360.users row yet; creating a debt must add it.
+    owners = synthetic_owners(engine, "owner", "other", "newcomer")
+    owner = owners["owner"]
     today = datetime.now(UTC).date()
     originated = today - timedelta(days=400)
-    with TestClient(
-        application,
-        base_url="http://testserver/api/v1",
-        backend_options={"loop_factory": asyncio.SelectorEventLoop},
-    ) as client:
-
-        def call(
-            method: str, path: str, status: int = 200, who: str = "owner", **kwargs: Any
-        ) -> httpx.Response:
-            response = client.request(method, path, headers={"Authorization": who}, **kwargs)
-            assert response.status_code == status, (path, response.status_code, response.text)
-            if status < 300:
-                assert response.headers.get("Cache-Control") == "private, no-store"
-            return cast(httpx.Response, response)
+    with api_client(owners, private_statuses=(200, 201)) as check:
+        client, call = check.client, check.call
 
         def manual(name: str, kind: str, currency: str, who: str = "owner") -> str:
             body = {

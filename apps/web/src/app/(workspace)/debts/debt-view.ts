@@ -2,7 +2,18 @@
 // browser, the server and the web tests all load the same code.
 import type { components } from "@paisa360/api-client";
 import { shiftDecimal, trimDecimal } from "../../../lib/decimal.ts";
+import {
+  type ActionResult as Result,
+  amountPattern,
+  failureMessages as messages,
+  isId,
+  record,
+  resultFor as result,
+  text,
+  validDate,
+} from "../../../lib/forms.ts";
 
+export { todayUtc } from "../../../lib/forms.ts";
 export type StoredDebt = components["schemas"]["StoredDebt"];
 type AccountSummary = components["schemas"]["AccountSummary"];
 type Currency = StoredDebt["currency"];
@@ -22,9 +33,7 @@ export type RateInput = { effectiveFrom: string; annualRatePercent: string };
 export type FieldErrors = Partial<
   Record<keyof DebtInput | keyof RateInput, string>
 >;
-export type ActionFailure = "invalid" | "session" | "missing" | "unavailable";
-export type ActionResult =
-  { ok: true } | { ok: false; reason: ActionFailure; errors?: FieldErrors };
+export type ActionResult = Result<FieldErrors>;
 
 /** What a stored debt fills in on the payoff forecast. */
 export type ForecastPrefill = {
@@ -41,44 +50,16 @@ export type ForecastPrefill = {
 // The API's own limits for stored debts.
 const NAME_LIMIT = 120;
 const TERM_LIMIT = 600;
-const amountPattern = /^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,8})?$/;
 // A percentage with up to six decimals is a rate with up to eight, within numeric(12,8).
 const percentPattern = /^(?:0|[1-9][0-9]{0,5})(?:\.[0-9]{1,6})?$/;
-const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-const idPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const failureMessages: Record<ActionFailure, string> = {
-  invalid: "Check the highlighted fields and try again.",
-  session: "Your session has ended. Sign in again, then retry.",
-  missing: "This debt no longer exists. Reload the page.",
-  unavailable:
-    "Debts are unavailable right now, so nothing was saved. Try again.",
-};
-
-export function todayUtc(now = new Date()) {
-  return now.toISOString().slice(0, 10);
-}
-
-export function isDebtId(value: unknown): value is string {
-  return typeof value === "string" && idPattern.test(value);
-}
-
-function text(value: unknown) {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function record(value: unknown): Record<string, unknown> {
-  return typeof value === "object" && value !== null
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-function validDate(value: string) {
-  if (!datePattern.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && todayUtc(parsed) === value;
-}
+export const failureMessages = messages(
+  "This debt no longer exists. Reload the page.",
+  "Debts are unavailable right now, so nothing was saved. Try again.",
+);
+export const isDebtId = isId;
+export const resultFor = (status: number | null): ActionResult =>
+  result<FieldErrors>(status);
 
 function nameError(name: string) {
   if (!name) return "Enter a name for the debt.";
@@ -207,17 +188,6 @@ export function parseRateChange(
   if (rateProblem) errors.annualRatePercent = rateProblem;
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return { ok: true, input: { effectiveFrom, annualRatePercent } };
-}
-
-/** Map the API's answer to a save. `null` means the API couldn't be reached. */
-export function resultFor(status: number | null): ActionResult {
-  if (status !== null && status >= 200 && status < 300) return { ok: true };
-  if (status === 401) return { ok: false, reason: "session" };
-  if (status === 404) return { ok: false, reason: "missing" };
-  if (status === 400 || status === 409 || status === 422) {
-    return { ok: false, reason: "invalid" };
-  }
-  return { ok: false, reason: "unavailable" };
 }
 
 /** Open liability accounts a debt can be linked to. */

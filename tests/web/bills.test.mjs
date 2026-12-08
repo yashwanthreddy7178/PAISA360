@@ -1,18 +1,12 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import {
   parseAcceptance,
   resultFor,
 } from "../../apps/web/src/app/(workspace)/bills/suggestion-edit.ts";
-import {
-  renderPage,
-  sendJson,
-  sessionCookie,
-  startApp,
-} from "./support/app-server.mjs";
-
-const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+import { actionResult as callBills, syntheticApi } from "./support/actions.mjs";
+import { renderPage, startApp } from "./support/app-server.mjs";
+import { accountSummary, id } from "./support/fixtures.mjs";
 
 const acceptance = {
   accountId: id(1),
@@ -85,7 +79,6 @@ test("PFA1-130 a bill for a suggestion is validated as the API validates it", ()
 
 // The rendering tests run the built app against a synthetic API. The session token
 // chooses the scenario, and the API records the writes it receives.
-const writes = new Map();
 let app;
 
 const suggestion = {
@@ -96,61 +89,29 @@ const suggestion = {
   next_on: "2026-12-20",
 };
 
+const api = syntheticApi({
+  statuses: { conflict: 409, rejected: 422, gone: 404, down: 503 },
+  read(path, _url, token) {
+    if (path === "bills") {
+      return {
+        schedules: [],
+        occurrences: [],
+        upcoming_by_currency: {},
+        overdue_by_currency: {},
+      };
+    }
+    if (path === "recurring-expenses/suggestions") {
+      if (token === "down") return null;
+      return token === "none" ? [] : [suggestion];
+    }
+    if (path === "accounts") return [accountSummary(1, "Everyday checking")];
+    return undefined;
+  },
+});
+const writes = api.writes;
+
 before(async () => {
-  app = await startApp((url, token, request, response) => {
-    let sent = "";
-    request.on("data", (chunk) => (sent += chunk));
-    request.on("end", () => {
-      const path = url.pathname.replace("/api/v1/", "");
-      if (request.method !== "GET") {
-        writes.set(token, [
-          ...(writes.get(token) ?? []),
-          `${request.method} ${path} ${sent}`,
-        ]);
-        const status = { conflict: 409, rejected: 422, gone: 404, down: 503 }[
-          token
-        ];
-        if (status) return response.writeHead(status).end();
-        return sendJson(response, {}, request.method === "POST" ? 201 : 200);
-      }
-      if (path === "bills") {
-        return sendJson(response, {
-          schedules: [],
-          occurrences: [],
-          upcoming_by_currency: {},
-          overdue_by_currency: {},
-        });
-      }
-      if (path === "recurring-expenses/suggestions") {
-        if (token === "down") return response.writeHead(503).end();
-        if (token === "none") return sendJson(response, []);
-        return sendJson(response, [suggestion]);
-      }
-      if (path === "accounts") {
-        return sendJson(response, [
-          {
-            id: id(1),
-            name: "Everyday checking",
-            currency: "USD",
-            kind: "asset",
-            source: "manual",
-            institution: null,
-            connection_id: null,
-            connection_status: null,
-            archived_on: null,
-            balance: {
-              amount: "100.00000000",
-              source: "ledger",
-              effective_at: null,
-              observed_at: null,
-              status: "fresh",
-            },
-          },
-        ]);
-      }
-      response.writeHead(404).end();
-    });
-  });
+  app = await startApp(api.handle);
 });
 
 after(() => app?.stop());
@@ -185,39 +146,8 @@ test("PFA1-130 the bills page lists suggestions to track or dismiss", async () =
   assert.match(down, /<h2>Add a bill<\/h2>/);
 });
 
-async function actionResult(name, token, args) {
-  const manifest = JSON.parse(
-    await readFile(
-      new URL(
-        "../../apps/web/.next/server/server-reference-manifest.json",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-  );
-  const [actionId] = Object.entries(manifest.node).find(
-    ([, entry]) =>
-      entry.exportedName === name &&
-      entry.filename.replaceAll("\\", "/").endsWith("bills/actions.ts"),
-  );
-  const response = await fetch(`${app.base}/bills`, {
-    method: "POST",
-    headers: {
-      "Next-Action": actionId,
-      "Content-Type": "text/plain;charset=UTF-8",
-      Accept: "text/x-component",
-      Origin: app.base,
-      Cookie: `${sessionCookie}=${token}`,
-    },
-    body: JSON.stringify(args),
-  });
-  assert.equal(response.status, 200);
-  const found = (await response.text()).match(
-    /\{"ok":(?:true|false)[^\n]*?\}(?=\n|$)/,
-  )?.[0];
-  assert.ok(found, `${name} returned a result`);
-  return JSON.parse(found);
-}
+const actionResult = (name, token, args) =>
+  callBills(app.base, "/bills", "bills/actions.ts", name, token, args);
 
 test("PFA1-130 tracking and dismissing send the API what it expects", async () => {
   assert.deepEqual(

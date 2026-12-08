@@ -2,18 +2,21 @@
 
 import Link from "next/link";
 import {
-  createContext,
-  useCallback,
-  useContext,
   useEffect,
-  useId,
-  useMemo,
   useRef,
   useState,
-  useTransition,
   type FormEvent,
   type ReactNode,
 } from "react";
+import {
+  DateField,
+  EditorDialog,
+  EditorNotice as Notice,
+  Failure as FailureText,
+  SelectField,
+  useOpenEditor,
+  useSave as useActionSave,
+} from "../../../components/ui/editing";
 import { Button, TextField } from "../../../components/ui/form";
 import { Money } from "../../../components/ui/money";
 import { trimDecimal } from "../../../lib/decimal";
@@ -26,7 +29,6 @@ import {
   setCategory,
 } from "./actions";
 import {
-  type ActionResult,
   type FieldErrors,
   type Kind,
   type SplitLine,
@@ -60,44 +62,10 @@ const titles: Record<Editing["kind"], string> = {
   split: "Split across categories",
 };
 
-const EditorContext = createContext<{
-  open: (editing: Editing) => void;
-  notice: string;
-}>({ open: () => undefined, notice: "" });
+const useSave = (onDone: (message: string) => void) =>
+  useActionSave<FieldErrors>(onDone, failureMessages);
 
-// A failed or interrupted action resolves to a result, so the dialog keeps the input.
-async function attempt(
-  save: () => Promise<ActionResult>,
-): Promise<ActionResult> {
-  try {
-    return await save();
-  } catch {
-    return { ok: false, reason: "unavailable" };
-  }
-}
-
-function useSave(onDone: (message: string) => void) {
-  const [pending, startTransition] = useTransition();
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [failure, setFailure] = useState("");
-
-  function save(run: () => Promise<ActionResult>, message: string) {
-    setFailure("");
-    startTransition(async () => {
-      const result = await attempt(run);
-      if (result.ok) {
-        onDone(message);
-        return;
-      }
-      setErrors(result.errors ?? {});
-      setFailure(failureMessages[result.reason]);
-    });
-  }
-
-  return { pending, errors, setErrors, failure, save };
-}
-
-/** Holds the page's one dialog. The header and each row open it through context. */
+/** Holds the page's one dialog. The header and each row open it. */
 export function TransactionEditor({
   accounts,
   categories,
@@ -109,96 +77,57 @@ export function TransactionEditor({
   today: string;
   children: ReactNode;
 }) {
-  const [editing, setEditing] = useState<Editing | null>(null);
-  const [notice, setNotice] = useState("");
-  const dialog = useRef<HTMLDialogElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (editing && !dialog.current?.open) dialog.current?.showModal();
-  }, [editing]);
-
-  const open = useCallback((next: Editing) => {
-    opener.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    setNotice("");
-    setEditing(next);
-  }, []);
-  const context = useMemo(() => ({ open, notice }), [open, notice]);
-
-  function finish(message: string) {
-    setNotice(message);
-    dialog.current?.close();
-  }
-  const close = () => dialog.current?.close();
-
   return (
-    <EditorContext.Provider value={context}>
+    <EditorDialog<Editing>
+      className="transactions-dialog"
+      titleId="transaction-dialog-title"
+      title={(editing) => titles[editing.kind]}
+      render={(editing, { finish, close }) =>
+        editing.kind === "record" ? (
+          <RecordForm
+            accounts={accounts}
+            categories={categories}
+            today={today}
+            onDone={finish}
+            onCancel={close}
+          />
+        ) : editing.kind === "category" ? (
+          <CategoryForm onDone={finish} onCancel={close} />
+        ) : editing.kind === "rule" ? (
+          <RuleForm
+            categories={categories}
+            today={today}
+            onDone={finish}
+            onCancel={close}
+          />
+        ) : editing.kind === "recategorize" ? (
+          <RecategorizeForm
+            transaction={editing.transaction}
+            categories={categories}
+            onDone={finish}
+            onCancel={close}
+          />
+        ) : (
+          <SplitForm
+            transaction={editing.transaction}
+            categories={categories}
+            onDone={finish}
+            onCancel={close}
+          />
+        )
+      }
+    >
       {children}
-      <dialog
-        ref={dialog}
-        className="transactions-dialog"
-        aria-labelledby="transaction-dialog-title"
-        onClose={() => {
-          setEditing(null);
-          if (opener.current?.isConnected) opener.current.focus();
-        }}
-      >
-        {editing && (
-          <>
-            <h2 id="transaction-dialog-title">{titles[editing.kind]}</h2>
-            {editing.kind === "record" ? (
-              <RecordForm
-                accounts={accounts}
-                categories={categories}
-                today={today}
-                onDone={finish}
-                onCancel={close}
-              />
-            ) : editing.kind === "category" ? (
-              <CategoryForm onDone={finish} onCancel={close} />
-            ) : editing.kind === "rule" ? (
-              <RuleForm
-                categories={categories}
-                today={today}
-                onDone={finish}
-                onCancel={close}
-              />
-            ) : editing.kind === "recategorize" ? (
-              <RecategorizeForm
-                transaction={editing.transaction}
-                categories={categories}
-                onDone={finish}
-                onCancel={close}
-              />
-            ) : (
-              <SplitForm
-                transaction={editing.transaction}
-                categories={categories}
-                onDone={finish}
-                onCancel={close}
-              />
-            )}
-          </>
-        )}
-      </dialog>
-    </EditorContext.Provider>
+    </EditorDialog>
   );
 }
 
 export function EditorNotice() {
-  const { notice } = useContext(EditorContext);
-  return (
-    <p className="transactions-note" role="status">
-      {notice}
-    </p>
-  );
+  return <Notice className="transactions-note" />;
 }
 
 export function HeaderActions() {
-  const { open } = useContext(EditorContext);
+  const open = useOpenEditor<Editing>();
   return (
     <div className="transactions-actions">
       <Button
@@ -221,7 +150,7 @@ export function HeaderActions() {
 }
 
 export function RowActions({ transaction }: { transaction: Transaction }) {
-  const { open } = useContext(EditorContext);
+  const open = useOpenEditor<Editing>();
   if (transaction.kind === "transfer") return null;
   const name = transaction.merchant ?? "this transaction";
   return (
@@ -255,11 +184,7 @@ type FormProps = {
 };
 
 function Failure({ message }: { message: string }) {
-  return message ? (
-    <p className="transactions-failed" role="alert">
-      {message}
-    </p>
-  ) : null;
+  return <FailureText message={message} className="transactions-failed" />;
 }
 
 function FormActions({
@@ -282,85 +207,6 @@ function FormActions({
       <Button type="submit" disabled={pending}>
         {pending ? "Saving…" : label}
       </Button>
-    </div>
-  );
-}
-
-function SelectField({
-  label,
-  name,
-  error,
-  children,
-  ...props
-}: {
-  label: string;
-  name: string;
-  error?: string;
-  children: ReactNode;
-  value?: string;
-  defaultValue?: string;
-  onChange?: (value: string) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="ui-field">
-      <label htmlFor={id}>{label}</label>
-      <select
-        id={id}
-        className="ui-input"
-        name={name}
-        value={props.value}
-        defaultValue={props.defaultValue}
-        onChange={
-          props.onChange && ((event) => props.onChange?.(event.target.value))
-        }
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-      >
-        {children}
-      </select>
-      {error && (
-        <p id={`${id}-error`} className="ui-field-error">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function DateInput({
-  label,
-  name,
-  error,
-  max,
-  defaultValue,
-}: {
-  label: string;
-  name: string;
-  error?: string;
-  max?: string;
-  defaultValue: string;
-}) {
-  const id = useId();
-  return (
-    <div className="ui-field">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        className="ui-input"
-        type="date"
-        name={name}
-        max={max}
-        defaultValue={defaultValue}
-        required
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-      />
-      {error && (
-        <p id={`${id}-error`} className="ui-field-error">
-          {error}
-        </p>
-      )}
     </div>
   );
 }
@@ -491,7 +337,7 @@ function RecordForm({
         required
         error={errors.merchant}
       />
-      <DateInput
+      <DateField
         label="Date"
         name="effectiveDate"
         max={today}
@@ -642,7 +488,7 @@ function RuleForm({
       <SelectField label="Category" name="categoryId" error={errors.categoryId}>
         <CategoryOptions categories={categories} />
       </SelectField>
-      <DateInput
+      <DateField
         label="Applies from"
         name="effectiveFrom"
         defaultValue={today}

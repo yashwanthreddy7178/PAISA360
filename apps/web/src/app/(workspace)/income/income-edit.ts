@@ -5,7 +5,22 @@ import {
   subtractDecimal,
   sumDecimals,
 } from "../../../lib/decimal.ts";
+import {
+  type ActionResult as Result,
+  type Parsed,
+  amountPattern,
+  failureMessages as messages,
+  filledLines,
+  isId,
+  isPositiveAmount,
+  parsed,
+  record,
+  resultFor as result,
+  text,
+  validDate,
+} from "../../../lib/forms.ts";
 
+export { isId } from "../../../lib/forms.ts";
 export type DeductionLine = { name: string; amount: string };
 export type NewPayroll = {
   accountId: string;
@@ -17,49 +32,18 @@ export type NewPayroll = {
   net: string;
 };
 export type FieldErrors = Record<string, string>;
-export type ActionFailure = "invalid" | "session" | "missing" | "unavailable";
-export type ActionResult =
-  { ok: true } | { ok: false; reason: ActionFailure; errors?: FieldErrors };
-type Parsed<T> = { ok: true; value: T } | { ok: false; errors: FieldErrors };
+export type ActionResult = Result<FieldErrors>;
 
 // The API's own limits.
 const NAME_LIMIT = 200;
 export const DEDUCTION_LIMIT = 50;
-const amountPattern = /^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,8})?$/;
-const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-const idPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const failureMessages: Record<ActionFailure, string> = {
-  invalid: "Check the highlighted fields and try again.",
-  session: "Your session has ended. Sign in again, then retry.",
-  missing: "This pay period or account no longer exists. Reload the page.",
-  unavailable:
-    "Income is unavailable right now, so nothing was saved. Try again.",
-};
-
-export function isId(value: unknown): value is string {
-  return typeof value === "string" && idPattern.test(value);
-}
-
-function text(value: unknown) {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function record(value: unknown): Record<string, unknown> {
-  return typeof value === "object" && value !== null
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-function validDate(value: string) {
-  if (!datePattern.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return (
-    !Number.isNaN(parsed.getTime()) &&
-    parsed.toISOString().slice(0, 10) === value
-  );
-}
+export const failureMessages = messages(
+  "This pay period or account no longer exists. Reload the page.",
+  "Income is unavailable right now, so nothing was saved. Try again.",
+);
+export const resultFor = (status: number | null): ActionResult =>
+  result<FieldErrors>(status);
 
 /**
  * Gross pay less the deductions entered so far, or null while an amount isn't a number.
@@ -100,19 +84,11 @@ export function parsePayroll(
   }
   if (!validDate(expectedOn)) errors.expectedOn = "Enter a date.";
   const gross = text(raw.gross);
-  if (!amountPattern.test(gross) || !/[1-9]/.test(gross)) {
+  if (!isPositiveAmount(gross)) {
     errors.gross =
       "Enter gross pay, such as 2800.00, with up to 8 decimal places.";
   }
-  const rows: unknown[] = Array.isArray(raw.deductions) ? raw.deductions : [];
-  // Blank lines are ignored. Errors keep each line's position in the form.
-  const entries = rows
-    .map((row, index) => ({
-      index,
-      name: text(record(row).name),
-      amount: text(record(row).amount),
-    }))
-    .filter(({ name, amount }) => name || amount);
+  const entries = filledLines(raw.deductions, ["name", "amount"] as const);
   if (entries.length > DEDUCTION_LIMIT) {
     errors.deductions = `Enter ${DEDUCTION_LIMIT} deductions or fewer.`;
   }
@@ -128,7 +104,7 @@ export function parsePayroll(
   }
   const deductions = entries.map(({ name, amount }) => ({ name, amount }));
   const net = text(raw.net);
-  if (!amountPattern.test(net) || !/[1-9]/.test(net)) {
+  if (!isPositiveAmount(net)) {
     errors.net = "Enter net pay, such as 2450.00, with up to 8 decimal places.";
   } else if (Object.keys(errors).length === 0) {
     const expected = netFromGross(gross, deductions);
@@ -136,20 +112,15 @@ export function parsePayroll(
       errors.net = `Net pay must equal gross pay less deductions: ${expected ?? "check the amounts"}.`;
     }
   }
-  return Object.keys(errors).length > 0
-    ? { ok: false, errors }
-    : {
-        ok: true,
-        value: {
-          accountId,
-          periodStart,
-          periodEnd,
-          expectedOn,
-          gross,
-          deductions,
-          net,
-        },
-      };
+  return parsed(errors, () => ({
+    accountId,
+    periodStart,
+    periodEnd,
+    expectedOn,
+    gross,
+    deductions,
+    net,
+  }));
 }
 
 /** The date pay arrived. It can't be in the future. `today` is a UTC date. */
@@ -168,15 +139,4 @@ export function parseReceipt(
     };
   }
   return { ok: true, value: { receivedOn } };
-}
-
-/** Map the API's answer to a save. `null` means the API couldn't be reached. */
-export function resultFor(status: number | null): ActionResult {
-  if (status !== null && status >= 200 && status < 300) return { ok: true };
-  if (status === 401) return { ok: false, reason: "session" };
-  if (status === 404) return { ok: false, reason: "missing" };
-  if (status === 400 || status === 409 || status === 422) {
-    return { ok: false, reason: "invalid" };
-  }
-  return { ok: false, reason: "unavailable" };
 }

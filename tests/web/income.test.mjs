@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import {
   netFromGross,
@@ -8,13 +7,12 @@ import {
   resultFor,
 } from "../../apps/web/src/app/(workspace)/income/income-edit.ts";
 import {
-  renderPage,
-  sendJson,
-  sessionCookie,
-  startApp,
-} from "./support/app-server.mjs";
+  actionResult as callIncome,
+  syntheticApi,
+} from "./support/actions.mjs";
+import { renderPage, startApp } from "./support/app-server.mjs";
+import { accountSummary, id } from "./support/fixtures.mjs";
 
-const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const today = new Date().toISOString().slice(0, 10);
 
 const valid = {
@@ -101,31 +99,7 @@ test("PFA1-128 expected pay is validated, and net pay is gross less deductions",
 
 // The rendering tests run the built app against a synthetic API. The session token
 // chooses the scenario, and the API records the writes it receives.
-const writes = new Map();
-const writeStatus = { conflict: 409, rejected: 422, unavailable: 503 };
 let app;
-
-function account(n, name, overrides = {}) {
-  return {
-    id: id(n),
-    name,
-    currency: "USD",
-    kind: "asset",
-    source: "manual",
-    institution: null,
-    connection_id: null,
-    connection_status: null,
-    archived_on: null,
-    balance: {
-      amount: "100.00000000",
-      source: "ledger",
-      effective_at: null,
-      observed_at: null,
-      status: "fresh",
-    },
-    ...overrides,
-  };
-}
 
 function pay(n, overrides = {}) {
   return {
@@ -143,48 +117,35 @@ function pay(n, overrides = {}) {
   };
 }
 
+const api = syntheticApi({
+  statuses: { conflict: 409, rejected: 422, unavailable: 503 },
+  saved: () => pay(60),
+  read(path, _url, token) {
+    if (path === "accounts") {
+      if (token === "no-accounts") return [];
+      return [
+        accountSummary(1, "Everyday checking"),
+        accountSummary(2, "Credit card", { kind: "liability" }),
+        accountSummary(3, "Old savings", { archived_on: "2026-01-01" }),
+        accountSummary(4, "Linked checking", { source: "plaid" }),
+        accountSummary(5, "Rupee savings", { currency: "INR" }),
+      ];
+    }
+    if (path === "payroll") {
+      if (token === "down") return null;
+      if (token === "empty" || token === "no-accounts") return [];
+      return [
+        pay(51, { received_on: today }),
+        pay(52, { period_start: "2026-11-16", period_end: "2026-11-30" }),
+      ];
+    }
+    return undefined;
+  },
+});
+const writes = api.writes;
+
 before(async () => {
-  app = await startApp((url, token, request, response) => {
-    let sent = "";
-    request.on("data", (chunk) => (sent += chunk));
-    request.on("end", () => {
-      const path = url.pathname.replace("/api/v1/", "");
-      if (request.method !== "GET") {
-        writes.set(token, [
-          ...(writes.get(token) ?? []),
-          `${request.method} ${path} ${sent}`,
-        ]);
-        const status = writeStatus[token];
-        if (status) return response.writeHead(status).end();
-        return sendJson(
-          response,
-          pay(60),
-          request.method === "POST" ? 201 : 200,
-        );
-      }
-      if (path === "accounts") {
-        if (token === "no-accounts") return sendJson(response, []);
-        return sendJson(response, [
-          account(1, "Everyday checking"),
-          account(2, "Credit card", { kind: "liability" }),
-          account(3, "Old savings", { archived_on: "2026-01-01" }),
-          account(4, "Linked checking", { source: "plaid" }),
-          account(5, "Rupee savings", { currency: "INR" }),
-        ]);
-      }
-      if (path === "payroll") {
-        if (token === "down") return response.writeHead(503).end();
-        if (token === "empty" || token === "no-accounts") {
-          return sendJson(response, []);
-        }
-        return sendJson(response, [
-          pay(51, { received_on: today }),
-          pay(52, { period_start: "2026-11-16", period_end: "2026-11-30" }),
-        ]);
-      }
-      response.writeHead(404).end();
-    });
-  });
+  app = await startApp(api.handle);
 });
 
 after(() => app?.stop());
@@ -230,39 +191,8 @@ test("PFA1-128 a new owner can start from the empty state", async () => {
   );
 });
 
-async function actionResult(name, token, args) {
-  const manifest = JSON.parse(
-    await readFile(
-      new URL(
-        "../../apps/web/.next/server/server-reference-manifest.json",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-  );
-  const [actionId] = Object.entries(manifest.node).find(
-    ([, entry]) =>
-      entry.exportedName === name &&
-      entry.filename.replaceAll("\\", "/").endsWith("income/actions.ts"),
-  );
-  const response = await fetch(`${app.base}/income`, {
-    method: "POST",
-    headers: {
-      "Next-Action": actionId,
-      "Content-Type": "text/plain;charset=UTF-8",
-      Accept: "text/x-component",
-      Origin: app.base,
-      Cookie: `${sessionCookie}=${token}`,
-    },
-    body: JSON.stringify(args),
-  });
-  assert.equal(response.status, 200);
-  const found = (await response.text()).match(
-    /\{"ok":(?:true|false)[^\n]*?\}(?=\n|$)/,
-  )?.[0];
-  assert.ok(found, `${name} returned a result`);
-  return JSON.parse(found);
-}
+const actionResult = (name, token, args) =>
+  callIncome(app.base, "/income", "income/actions.ts", name, token, args);
 
 test("PFA1-128 recording pay and its receipt sends the API what it expects", async () => {
   assert.deepEqual(await actionResult("recordPayroll", "write", [valid]), {

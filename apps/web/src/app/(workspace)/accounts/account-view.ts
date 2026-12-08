@@ -1,7 +1,17 @@
 // Rules shared by the Accounts page and its server actions. No runtime imports, so the
 // browser, the server and the web tests all load the same code.
 import type { components } from "@paisa360/api-client";
+import {
+  type ActionResult as Result,
+  failureMessages as messages,
+  isId,
+  resultFor as result,
+  signedAmountPattern,
+  text,
+  validDate,
+} from "../../../lib/forms.ts";
 
+export { todayUtc } from "../../../lib/forms.ts";
 export type AccountSummary = components["schemas"]["AccountSummary"];
 type Currency = AccountSummary["currency"];
 type Kind = "asset" | "liability";
@@ -14,36 +24,18 @@ export type ManualAccountInput = {
   openedOn: string;
 };
 export type FieldErrors = Partial<Record<keyof ManualAccountInput, string>>;
-export type ActionFailure = "invalid" | "session" | "missing" | "unavailable";
-export type ActionResult =
-  { ok: true } | { ok: false; reason: ActionFailure; errors?: FieldErrors };
+export type ActionResult = Result<FieldErrors>;
 
-// The API's own limits for manual accounts.
+// The API's own limit for account names.
 const NAME_LIMIT = 200;
-const amountPattern = /^-?(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,8})?$/;
-const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-const idPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const failureMessages: Record<ActionFailure, string> = {
-  invalid: "Check the highlighted fields and try again.",
-  session: "Your session has ended. Sign in again, then retry.",
-  missing: "This account no longer exists. Reload the page.",
-  unavailable:
-    "Accounts are unavailable right now, so nothing was saved. Try again.",
-};
-
-export function todayUtc(now = new Date()) {
-  return now.toISOString().slice(0, 10);
-}
-
-export function isAccountId(value: unknown): value is string {
-  return typeof value === "string" && idPattern.test(value);
-}
-
-function text(value: unknown) {
-  return typeof value === "string" ? value.trim() : "";
-}
+export const failureMessages = messages(
+  "This account no longer exists. Reload the page.",
+  "Accounts are unavailable right now, so nothing was saved. Try again.",
+);
+export const isAccountId = isId;
+export const resultFor = (status: number | null): ActionResult =>
+  result<FieldErrors>(status);
 
 export function parseName(
   value: unknown,
@@ -57,12 +49,6 @@ export function parseName(
     };
   }
   return { ok: true, name };
-}
-
-function validDate(value: string) {
-  if (!datePattern.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && todayUtc(parsed) === value;
 }
 
 /** Validate untrusted input for a new manual account. `today` is a UTC date. */
@@ -85,7 +71,7 @@ export function parseManualAccount(
     errors.currency = "Choose USD or INR.";
   }
   const openingBalance = text(raw.openingBalance);
-  if (!amountPattern.test(openingBalance)) {
+  if (!signedAmountPattern.test(openingBalance)) {
     errors.openingBalance =
       "Use a decimal amount such as 125.00, with up to 8 decimal places.";
   } else if (kind === "liability" && openingBalance.startsWith("-")) {
@@ -108,17 +94,6 @@ export function parseManualAccount(
       openedOn,
     },
   };
-}
-
-/** Map the API's answer to a save. `null` means the API couldn't be reached. */
-export function resultFor(status: number | null): ActionResult {
-  if (status !== null && status >= 200 && status < 300) return { ok: true };
-  if (status === 401) return { ok: false, reason: "session" };
-  if (status === 404) return { ok: false, reason: "missing" };
-  if (status === 400 || status === 409 || status === 422) {
-    return { ok: false, reason: "invalid" };
-  }
-  return { ok: false, reason: "unavailable" };
 }
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {

@@ -1,6 +1,19 @@
-// Rules for tracking a suggested recurring expense as a bill. No runtime imports, so
+// Rules for tracking a suggested recurring expense as a bill. Only `.ts` imports, so
 // the browser, the server actions and the web tests all load the same code.
+import {
+  type ActionResult as Result,
+  type Parsed,
+  failureMessages as messages,
+  isId,
+  isPositiveAmount,
+  parsed,
+  record,
+  resultFor as result,
+  text,
+  validDate,
+} from "../../../lib/forms.ts";
 
+export { isId } from "../../../lib/forms.ts";
 export type Recurrence = "once" | "weekly" | "monthly";
 export type NewBill = {
   name: string;
@@ -14,50 +27,19 @@ export type NewBill = {
 };
 export type Acceptance = { accountId: string; merchant: string; bill: NewBill };
 export type FieldErrors = Partial<Record<keyof NewBill, string>>;
-export type ActionFailure = "invalid" | "session" | "missing" | "unavailable";
-export type ActionResult =
-  { ok: true } | { ok: false; reason: ActionFailure; errors?: FieldErrors };
+export type ActionResult = Result<FieldErrors>;
 
 // The API's own limits for bills.
 const NAME_LIMIT = 200;
-const amountPattern = /^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,8})?$/;
-const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 // An IANA name such as America/Phoenix or UTC. The API checks that it exists.
 const zonePattern = /^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+){0,2}$/;
-const idPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const failureMessages: Record<ActionFailure, string> = {
-  invalid: "Check the highlighted fields and try again.",
-  session: "Your session has ended. Sign in again, then retry.",
-  missing:
-    "This suggestion is no longer available, because its charges changed. Reload the page.",
-  unavailable:
-    "Bills are unavailable right now, so nothing was saved. Try again.",
-};
-
-function text(value: unknown) {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function record(value: unknown): Record<string, unknown> {
-  return typeof value === "object" && value !== null
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-function validDate(value: string) {
-  if (!datePattern.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return (
-    !Number.isNaN(parsed.getTime()) &&
-    parsed.toISOString().slice(0, 10) === value
-  );
-}
-
-export function isId(value: unknown): value is string {
-  return typeof value === "string" && idPattern.test(value);
-}
+export const failureMessages = messages(
+  "This suggestion is no longer available, because its charges changed. Reload the page.",
+  "Bills are unavailable right now, so nothing was saved. Try again.",
+);
+export const resultFor = (status: number | null): ActionResult =>
+  result<FieldErrors>(status);
 
 /**
  * A bill for a suggested expense. Its currency must be the expense's `currency`, as the
@@ -66,7 +48,7 @@ export function isId(value: unknown): value is string {
 export function parseAcceptance(
   input: unknown,
   currency: string,
-): { ok: true; value: Acceptance } | { ok: false; errors: FieldErrors } {
+): Parsed<Acceptance, FieldErrors> {
   const raw = record(input);
   const bill = record(raw.bill);
   const errors: FieldErrors = {};
@@ -78,7 +60,7 @@ export function parseAcceptance(
     errors.name = `Use ${NAME_LIMIT} characters or fewer.`;
   }
   const amount = text(bill.amount);
-  if (!amountPattern.test(amount) || !/[1-9]/.test(amount)) {
+  if (!isPositiveAmount(amount)) {
     errors.amount = "Enter a positive amount, such as 49.99.";
   }
   if (
@@ -118,33 +100,18 @@ export function parseAcceptance(
       },
     };
   }
-  if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return {
-    ok: true,
-    value: {
-      accountId,
-      merchant,
-      bill: {
-        name,
-        amount,
-        currency: currency as NewBill["currency"],
-        firstDueOn,
-        recurrence: recurrence as Recurrence,
-        timeZone,
-        reminderDays,
-        remindersEnabled: bill.remindersEnabled === true,
-      },
+  return parsed(errors, () => ({
+    accountId,
+    merchant,
+    bill: {
+      name,
+      amount,
+      currency: currency as NewBill["currency"],
+      firstDueOn,
+      recurrence: recurrence as Recurrence,
+      timeZone,
+      reminderDays,
+      remindersEnabled: bill.remindersEnabled === true,
     },
-  };
-}
-
-/** Map the API's answer to a save. `null` means the API couldn't be reached. */
-export function resultFor(status: number | null): ActionResult {
-  if (status !== null && status >= 200 && status < 300) return { ok: true };
-  if (status === 401) return { ok: false, reason: "session" };
-  if (status === 404) return { ok: false, reason: "missing" };
-  if (status === 400 || status === 409 || status === 422) {
-    return { ok: false, reason: "invalid" };
-  }
-  return { ok: false, reason: "unavailable" };
+  }));
 }

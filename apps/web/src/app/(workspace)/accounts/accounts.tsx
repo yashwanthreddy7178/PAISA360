@@ -1,19 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  useEffect,
-  useRef,
-  useState,
-  useTransition,
-  type FormEvent,
-} from "react";
+  Failure as FailureText,
+  useSave as useActionSave,
+} from "../../../components/ui/editing";
 import { EmptyState, ErrorState } from "../../../components/ui/feedback";
 import { Button, TextField } from "../../../components/ui/form";
 import { Money } from "../../../components/ui/money";
 import {
   type AccountSummary,
-  type ActionResult,
   type FieldErrors,
   accountMetrics,
   accountNote,
@@ -37,17 +34,6 @@ const titles: Record<DialogAction["kind"], string> = {
   edit: "Rename manual account",
   archive: "Archive account",
 };
-
-// A failed or interrupted action resolves to a result, so the dialog keeps the input.
-async function attempt(
-  save: () => Promise<ActionResult>,
-): Promise<ActionResult> {
-  try {
-    return await save();
-  } catch {
-    return { ok: false, reason: "unavailable" };
-  }
-}
 
 export function Accounts({
   accounts,
@@ -261,33 +247,11 @@ type FormProps = {
   onCancel: () => void;
 };
 
-function useSave(onDone: (message: string) => void) {
-  const [pending, startTransition] = useTransition();
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [failure, setFailure] = useState("");
-
-  function save(run: () => Promise<ActionResult>, message: string) {
-    setFailure("");
-    startTransition(async () => {
-      const result = await attempt(run);
-      if (result.ok) {
-        onDone(message);
-        return;
-      }
-      setErrors(result.errors ?? {});
-      setFailure(failureMessages[result.reason]);
-    });
-  }
-
-  return { pending, errors, setErrors, failure, save };
-}
+const useSave = (onDone: (message: string) => void) =>
+  useActionSave<FieldErrors>(onDone, failureMessages);
 
 function Failure({ message }: { message: string }) {
-  return message ? (
-    <p className="accounts-failed" role="alert">
-      {message}
-    </p>
-  ) : null;
+  return <FailureText message={message} className="accounts-failed" />;
 }
 
 function AddAccountForm({

@@ -1,20 +1,19 @@
 "use client";
 
 import type { components } from "@paisa360/api-client";
+import { useState, type FormEvent } from "react";
 import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  useTransition,
-  type FormEvent,
-} from "react";
+  DateField,
+  Failure,
+  SelectField,
+  useDialog,
+  useSave as useActionSave,
+} from "../../../components/ui/editing";
 import { Button, TextField } from "../../../components/ui/form";
 import { Money } from "../../../components/ui/money";
 import { trimDecimal } from "../../../lib/decimal";
 import { acceptSuggestion, dismissSuggestion } from "./actions";
 import {
-  type ActionResult,
   type FieldErrors,
   failureMessages,
   parseAcceptance,
@@ -23,15 +22,8 @@ import styles from "./bills.module.css";
 
 type Suggestion = components["schemas"]["Suggestion"];
 
-async function attempt(
-  save: () => Promise<ActionResult>,
-): Promise<ActionResult> {
-  try {
-    return await save();
-  } catch {
-    return { ok: false, reason: "unavailable" };
-  }
-}
+const useSave = (onDone: (message: string) => void) =>
+  useActionSave<FieldErrors>(onDone, failureMessages);
 
 /** Expenses that repeat, from past charges, to track as bills or dismiss. */
 export function BillSuggestions({
@@ -41,36 +33,23 @@ export function BillSuggestions({
   suggestions: Suggestion[] | null;
   accountNames: Record<string, string>;
 }) {
-  const [tracking, setTracking] = useState<Suggestion | null>(null);
-  const [notice, setNotice] = useState("");
-  const [failure, setFailure] = useState("");
-  const [pending, startTransition] = useTransition();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (tracking && !dialog.current?.open) dialog.current?.showModal();
-  }, [tracking]);
-
-  function track(item: Suggestion) {
-    opener.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    setNotice("");
-    setTracking(item);
-  }
+  const {
+    editing: tracking,
+    notice,
+    setNotice,
+    open: track,
+    close,
+    finish,
+    dialog,
+  } = useDialog<Suggestion>();
+  const dismissal = useSave(setNotice);
 
   function dismiss(item: Suggestion) {
     setNotice("");
-    setFailure("");
-    startTransition(async () => {
-      const result = await attempt(() =>
-        dismissSuggestion(item.account_id, item.merchant),
-      );
-      if (result.ok) setNotice(`${item.merchant} won't be suggested again.`);
-      else setFailure(failureMessages[result.reason]);
-    });
+    dismissal.save(
+      () => dismissSuggestion(item.account_id, item.merchant),
+      `${item.merchant} won't be suggested again.`,
+    );
   }
 
   return (
@@ -81,11 +60,7 @@ export function BillSuggestions({
         and see it in the payment calendar.
       </p>
       <p role="status">{notice}</p>
-      {failure && (
-        <p className={styles.failed} role="alert">
-          {failure}
-        </p>
-      )}
+      <Failure message={dismissal.failure} className={styles.failed} />
       {suggestions === null ? (
         <p role="alert">Suggestions are unavailable right now.</p>
       ) : suggestions.length === 0 ? (
@@ -103,14 +78,14 @@ export function BillSuggestions({
               </p>
               <div className={styles.actions}>
                 <Button
-                  disabled={pending}
+                  disabled={dismissal.pending}
                   aria-label={`Track ${item.merchant} as a bill`}
                   onClick={() => track(item)}
                 >
                   Track as a bill
                 </Button>
                 <Button
-                  disabled={pending}
+                  disabled={dismissal.pending}
                   aria-label={`Dismiss ${item.merchant}`}
                   onClick={() => dismiss(item)}
                 >
@@ -122,27 +97,16 @@ export function BillSuggestions({
         </ul>
       )}
       <dialog
-        ref={dialog}
+        {...dialog}
         className={styles.dialog}
         aria-labelledby="suggestion-dialog-title"
-        onClose={() => {
-          setTracking(null);
-          if (opener.current?.isConnected) opener.current.focus();
-        }}
       >
         {tracking && (
           <>
             <h2 id="suggestion-dialog-title">
               Track {tracking.merchant} as a bill
             </h2>
-            <TrackForm
-              suggestion={tracking}
-              onDone={(message) => {
-                setNotice(message);
-                dialog.current?.close();
-              }}
-              onCancel={() => dialog.current?.close()}
-            />
+            <TrackForm suggestion={tracking} onDone={finish} onCancel={close} />
           </>
         )}
       </dialog>
@@ -159,10 +123,7 @@ function TrackForm({
   onDone: (message: string) => void;
   onCancel: () => void;
 }) {
-  const [pending, startTransition] = useTransition();
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [failure, setFailure] = useState("");
-  const ids = { due: useId(), repeats: useId() };
+  const { pending, errors, setErrors, failure, save } = useSave(onDone);
   // The browser's own zone, which the owner can change.
   const [zone] = useState(
     () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
@@ -193,18 +154,10 @@ function TrackForm({
       return;
     }
     setErrors({});
-    setFailure("");
-    startTransition(async () => {
-      const result = await attempt(() =>
-        acceptSuggestion(parsed.value, suggestion.currency),
-      );
-      if (result.ok) {
-        onDone(`${parsed.value.bill.name} added to your bills.`);
-        return;
-      }
-      setErrors(result.errors ?? {});
-      setFailure(failureMessages[result.reason]);
-    });
+    save(
+      () => acceptSuggestion(parsed.value, suggestion.currency),
+      `${parsed.value.bill.name} added to your bills.`,
+    );
   }
 
   return (
@@ -232,38 +185,23 @@ function TrackForm({
         error={errors.amount}
       />
       {errors.currency && <p className="ui-field-error">{errors.currency}</p>}
-      <div className="ui-field">
-        <label htmlFor={ids.due}>First due date</label>
-        <input
-          id={ids.due}
-          className="ui-input"
-          type="date"
-          name="firstDueOn"
-          defaultValue={suggestion.next_on}
-          required
-          aria-invalid={errors.firstDueOn ? true : undefined}
-        />
-        <p>Estimated from past charges. Change it to the real due date.</p>
-        {errors.firstDueOn && (
-          <p className="ui-field-error">{errors.firstDueOn}</p>
-        )}
-      </div>
-      <div className="ui-field">
-        <label htmlFor={ids.repeats}>Repeats</label>
-        <select
-          id={ids.repeats}
-          className="ui-input"
-          name="recurrence"
-          defaultValue="monthly"
-        >
-          <option value="monthly">Monthly</option>
-          <option value="weekly">Weekly</option>
-          <option value="once">Once</option>
-        </select>
-        {errors.recurrence && (
-          <p className="ui-field-error">{errors.recurrence}</p>
-        )}
-      </div>
+      <DateField
+        label="First due date"
+        name="firstDueOn"
+        defaultValue={suggestion.next_on}
+        hint="Estimated from past charges. Change it to the real due date."
+        error={errors.firstDueOn}
+      />
+      <SelectField
+        label="Repeats"
+        name="recurrence"
+        defaultValue="monthly"
+        error={errors.recurrence}
+      >
+        <option value="monthly">Monthly</option>
+        <option value="weekly">Weekly</option>
+        <option value="once">Once</option>
+      </SelectField>
       <TextField
         name="timeZone"
         label="Time zone"
@@ -286,11 +224,7 @@ function TrackForm({
         <input type="checkbox" name="remindersEnabled" defaultChecked /> Remind
         me in the app
       </label>
-      {failure && (
-        <p className={styles.failed} role="alert">
-          {failure}
-        </p>
-      )}
+      <Failure message={failure} className={styles.failed} />
       <div className={styles.actions}>
         <Button onClick={onCancel}>Cancel</Button>
         <Button type="submit" disabled={pending}>

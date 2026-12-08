@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import {
   canSplit,
@@ -22,13 +21,12 @@ import {
   transactionQuery,
 } from "../../apps/web/src/app/(workspace)/transactions/transaction-view.ts";
 import {
-  renderPage,
-  sendJson,
-  sessionCookie,
-  startApp,
-} from "./support/app-server.mjs";
-
-const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  actionResult as callTransactions,
+  callAction as sendAction,
+  syntheticApi,
+} from "./support/actions.mjs";
+import { renderPage, startApp } from "./support/app-server.mjs";
+import { id } from "./support/fixtures.mjs";
 const checking = id(1);
 const card = id(2);
 const rupees = id(3);
@@ -164,7 +162,6 @@ test("TC-FE-005 amounts are signed by kind, and refunds show as money in", () =>
 
 // Rendering tests run the built app against a synthetic API. The session token chooses
 // the scenario, and the API records the queries it receives.
-const queries = new Map();
 let app;
 
 function account(accountId, name, currency, archived = null) {
@@ -300,42 +297,22 @@ function respond(url, token) {
 }
 
 // Writes the server actions send, by session token. The token chooses the answer.
-const writes = new Map();
-const writeStatus = { conflict: 409, rejected: 422, unavailable: 503 };
-
-before(async () => {
-  app = await startApp((url, token, request, response) => {
-    let sent = "";
-    request.on("data", (chunk) => (sent += chunk));
-    request.on("end", () => {
-      const path = url.pathname.replace("/api/v1/", "");
-      if (request.method !== "GET") {
-        writes.set(token, [
-          ...(writes.get(token) ?? []),
-          `${request.method} ${path} ${sent}`,
-        ]);
-        const status = writeStatus[token];
-        if (status) return response.writeHead(status).end();
-        return sendJson(response, {}, request.method === "POST" ? 201 : 200);
-      }
-      queries.set(token, [
-        ...(queries.get(token) ?? []),
-        `${path}${url.search}`,
-      ]);
-      if (path === `transactions/${id(106)}/splits`) {
-        return sendJson(response, {
+const api = syntheticApi({
+  statuses: { conflict: 409, rejected: 422, unavailable: 503 },
+  read: (path, url, token) =>
+    path === `transactions/${id(106)}/splits`
+      ? {
           allocations: [
             { category_id: groceries, amount: "80.00000000" },
             { category_id: id(13), amount: "40.00000000" },
           ],
-        });
-      }
-      const body = respond(url, token);
-      if (body === undefined) response.writeHead(404).end();
-      else if (body === null) response.writeHead(503).end();
-      else sendJson(response, body);
-    });
-  });
+        }
+      : respond(url, token),
+});
+const { queries, writes } = api;
+
+before(async () => {
+  app = await startApp(api.handle);
 });
 
 after(() => app?.stop());
@@ -650,42 +627,11 @@ test("PFA1-127 the page records, categorizes and splits without leaving it", asy
   assert.doesNotMatch(html, /aria-label="Actions for this transaction"/);
 });
 
-async function callAction(name, token, args) {
-  const manifest = JSON.parse(
-    await readFile(
-      new URL(
-        "../../apps/web/.next/server/server-reference-manifest.json",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-  );
-  const [actionId] = Object.entries(manifest.node).find(
-    ([, entry]) =>
-      entry.exportedName === name &&
-      entry.filename.replaceAll("\\", "/").endsWith("transactions/actions.ts"),
-  );
-  const response = await fetch(`${app.base}/transactions`, {
-    method: "POST",
-    headers: {
-      "Next-Action": actionId,
-      "Content-Type": "text/plain;charset=UTF-8",
-      Accept: "text/x-component",
-      Origin: app.base,
-      Cookie: `${sessionCookie}=${token}`,
-    },
-    body: JSON.stringify(args),
-  });
-  assert.equal(response.status, 200);
-  return response.text();
-}
-
-async function actionResult(name, token, args) {
-  const text = await callAction(name, token, args);
-  const found = text.match(/\{"ok":(?:true|false)[^\n]*?\}(?=\n|$)/)?.[0];
-  assert.ok(found, `${name} returned a result`);
-  return JSON.parse(found);
-}
+const page = ["/transactions", "transactions/actions.ts"];
+const callAction = (name, token, args) =>
+  sendAction(app.base, ...page, name, token, args);
+const actionResult = (name, token, args) =>
+  callTransactions(app.base, ...page, name, token, args);
 
 test("PFA1-127 each action sends the API what it expects", async () => {
   const recorded = {

@@ -1,18 +1,15 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import {
   parseBudget,
   resultFor,
 } from "../../apps/web/src/app/(workspace)/budgets/budget-edit.ts";
 import {
-  renderPage,
-  sendJson,
-  sessionCookie,
-  startApp,
-} from "./support/app-server.mjs";
-
-const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  actionResult as callBudgets,
+  syntheticApi,
+} from "./support/actions.mjs";
+import { renderPage, startApp } from "./support/app-server.mjs";
+import { id } from "./support/fixtures.mjs";
 const housing = id(1);
 const groceries = id(2);
 const salary = id(3);
@@ -62,8 +59,6 @@ test("PFA1-129 budget targets are validated as the API validates them", () => {
 
 // The rendering tests run the built app against a synthetic API. The session token
 // chooses the scenario, and the API records the writes it receives.
-const writes = new Map();
-const queries = new Map();
 let app;
 
 function budget(overrides) {
@@ -81,54 +76,41 @@ function budget(overrides) {
   };
 }
 
+const api = syntheticApi({
+  statuses: { rejected: 422, gone: 404, unavailable: 503 },
+  saved: (_path, body) => JSON.parse(body),
+  read(path, _url, token) {
+    if (path === "categories") {
+      if (token === "no-categories") return [];
+      if (token === "categories-down") return null;
+      return [
+        { id: housing, name: "Housing", kind: "expense" },
+        { id: groceries, name: "Groceries", kind: "expense" },
+        { id: salary, name: "Salary", kind: "income" },
+      ];
+    }
+    if (path === "budgets") {
+      if (token === "empty" || token === "no-categories") return [];
+      return [
+        budget({}),
+        budget({
+          category_id: groceries,
+          category: "Groceries",
+          currency: "INR",
+          planned: "8000.00000000",
+          actual: "7000.00000000",
+          variance: "1000.00000000",
+          rollover: true,
+        }),
+      ];
+    }
+    return undefined;
+  },
+});
+const { queries, writes } = api;
+
 before(async () => {
-  app = await startApp((url, token, request, response) => {
-    let sent = "";
-    request.on("data", (chunk) => (sent += chunk));
-    request.on("end", () => {
-      const path = url.pathname.replace("/api/v1/", "");
-      if (request.method !== "GET") {
-        writes.set(token, [
-          ...(writes.get(token) ?? []),
-          `${request.method} ${path} ${sent}`,
-        ]);
-        const status = { rejected: 422, gone: 404, unavailable: 503 }[token];
-        if (status) return response.writeHead(status).end();
-        return sendJson(response, JSON.parse(sent));
-      }
-      queries.set(token, [
-        ...(queries.get(token) ?? []),
-        `${path}${url.search}`,
-      ]);
-      if (path === "categories") {
-        if (token === "no-categories") return sendJson(response, []);
-        if (token === "categories-down") return response.writeHead(503).end();
-        return sendJson(response, [
-          { id: housing, name: "Housing", kind: "expense" },
-          { id: groceries, name: "Groceries", kind: "expense" },
-          { id: salary, name: "Salary", kind: "income" },
-        ]);
-      }
-      if (path === "budgets") {
-        if (token === "empty" || token === "no-categories") {
-          return sendJson(response, []);
-        }
-        return sendJson(response, [
-          budget({}),
-          budget({
-            category_id: groceries,
-            category: "Groceries",
-            currency: "INR",
-            planned: "8000.00000000",
-            actual: "7000.00000000",
-            variance: "1000.00000000",
-            rollover: true,
-          }),
-        ]);
-      }
-      response.writeHead(404).end();
-    });
-  });
+  app = await startApp(api.handle);
 });
 
 after(() => app?.stop());
@@ -172,39 +154,15 @@ test("PFA1-129 an owner without budgets or categories sees how to start", async 
   assert.doesNotMatch(none, /Housing/);
 });
 
-async function actionResult(token, args) {
-  const manifest = JSON.parse(
-    await readFile(
-      new URL(
-        "../../apps/web/.next/server/server-reference-manifest.json",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
+const actionResult = (token, args) =>
+  callBudgets(
+    app.base,
+    "/budgets?month=2026-11",
+    "budgets/actions.ts",
+    "setBudget",
+    token,
+    args,
   );
-  const [actionId] = Object.entries(manifest.node).find(
-    ([, entry]) =>
-      entry.exportedName === "setBudget" &&
-      entry.filename.replaceAll("\\", "/").endsWith("budgets/actions.ts"),
-  );
-  const response = await fetch(`${app.base}/budgets?month=2026-11`, {
-    method: "POST",
-    headers: {
-      "Next-Action": actionId,
-      "Content-Type": "text/plain;charset=UTF-8",
-      Accept: "text/x-component",
-      Origin: app.base,
-      Cookie: `${sessionCookie}=${token}`,
-    },
-    body: JSON.stringify(args),
-  });
-  assert.equal(response.status, 200);
-  const found = (await response.text()).match(
-    /\{"ok":(?:true|false)[^\n]*?\}(?=\n|$)/,
-  )?.[0];
-  assert.ok(found, "setBudget returned a result");
-  return JSON.parse(found);
-}
 
 test("PFA1-129 saving a budget sends the API the month's first day", async () => {
   assert.deepEqual(await actionResult("write", [valid]), { ok: true });

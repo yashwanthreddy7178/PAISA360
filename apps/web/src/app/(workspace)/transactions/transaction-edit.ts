@@ -5,8 +5,22 @@ import {
   subtractDecimal,
   sumDecimals,
 } from "../../../lib/decimal.ts";
+import {
+  type ActionResult as Result,
+  type Parsed as ParsedInput,
+  failureMessages as messages,
+  filledLines,
+  isId,
+  parsed,
+  record,
+  resultFor as result,
+  signedAmountPattern as amountPattern,
+  text,
+  validDate,
+} from "../../../lib/forms.ts";
 import type { Category, Transaction } from "./transaction-view.ts";
 
+export { isId } from "../../../lib/forms.ts";
 export type Kind = "income" | "expense";
 export type NewTransaction = {
   accountId: string;
@@ -25,50 +39,20 @@ export type NewRule = {
 };
 export type SplitLine = { categoryId: string; amount: string };
 export type FieldErrors = Record<string, string>;
-export type ActionFailure = "invalid" | "session" | "missing" | "unavailable";
-export type ActionResult =
-  { ok: true } | { ok: false; reason: ActionFailure; errors?: FieldErrors };
-type Parsed<T> = { ok: true; value: T } | { ok: false; errors: FieldErrors };
+export type ActionResult = Result<FieldErrors>;
+type Parsed<T> = ParsedInput<T, FieldErrors>;
 
 // The API's own limits.
 const NAME_LIMIT = 200;
 const PRIORITY_LIMIT = 10000;
 export const SPLIT_LIMIT = 50;
-const amountPattern = /^-?(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,8})?$/;
-const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-const idPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const failureMessages: Record<ActionFailure, string> = {
-  invalid: "Check the highlighted fields and try again.",
-  session: "Your session has ended. Sign in again, then retry.",
-  missing: "This transaction or category no longer exists. Reload the page.",
-  unavailable:
-    "Transactions are unavailable right now, so nothing was saved. Try again.",
-};
-
-export function isId(value: unknown): value is string {
-  return typeof value === "string" && idPattern.test(value);
-}
-
-function text(value: unknown) {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function record(value: unknown): Record<string, unknown> {
-  return typeof value === "object" && value !== null
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-function validDate(value: string) {
-  if (!datePattern.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return (
-    !Number.isNaN(parsed.getTime()) &&
-    parsed.toISOString().slice(0, 10) === value
-  );
-}
+export const failureMessages = messages(
+  "This transaction or category no longer exists. Reload the page.",
+  "Transactions are unavailable right now, so nothing was saved. Try again.",
+);
+export const resultFor = (status: number | null): ActionResult =>
+  result<FieldErrors>(status);
 
 function nameError(value: string, what: string) {
   if (!value) return `Enter ${what}.`;
@@ -95,12 +79,6 @@ function categoryError(
     return `Choose ${kind === "income" ? "an income" : "a spending"} category.`;
   }
   return null;
-}
-
-function result<T>(errors: FieldErrors, value: () => T): Parsed<T> {
-  return Object.keys(errors).length > 0
-    ? { ok: false, errors }
-    : { ok: true, value: value() };
 }
 
 /** A posted income or expense on a manual account. `today` is a UTC date. */
@@ -137,7 +115,7 @@ export function parseTransaction(
     const problem = categoryError(categoryId, kind, categories);
     if (problem) errors.categoryId = problem;
   }
-  return result(errors, () => ({
+  return parsed(errors, () => ({
     accountId,
     kind: kind as Kind,
     merchant,
@@ -155,7 +133,7 @@ export function parseCategory(input: unknown): Parsed<NewCategory> {
   if (nameProblem) errors.name = nameProblem;
   const kind = kindOf(raw.kind);
   if (!kind) errors.kind = "Choose income or spending.";
-  return result(errors, () => ({ name, kind: kind as Kind }));
+  return parsed(errors, () => ({ name, kind: kind as Kind }));
 }
 
 /** A rule that files a merchant's transactions under a category from a date on. */
@@ -181,7 +159,7 @@ export function parseRule(
   if (priority < 0 || priority > PRIORITY_LIMIT) {
     errors.priority = `Enter a whole number from 0 to ${PRIORITY_LIMIT}.`;
   }
-  return result(errors, () => ({
+  return parsed(errors, () => ({
     merchant,
     categoryId,
     effectiveFrom,
@@ -239,15 +217,7 @@ export function parseSplit(
   transaction: Pick<Transaction, "kind" | "amount">,
   categories: Category[] | null = null,
 ): Parsed<SplitLine[]> {
-  const rows: unknown[] = Array.isArray(input) ? input : [];
-  // Blank lines are ignored. Errors keep each line's position in the form.
-  const entries = rows
-    .map((row, index) => ({
-      index,
-      categoryId: text(record(row).categoryId),
-      amount: text(record(row).amount),
-    }))
-    .filter(({ categoryId, amount }) => categoryId || amount);
+  const entries = filledLines(input, ["categoryId", "amount"] as const);
   const lines = entries.map(({ categoryId, amount }) => ({
     categoryId,
     amount,
@@ -285,16 +255,5 @@ export function parseSplit(
       errors.split = "The allocations must add up to the transaction amount.";
     }
   }
-  return result(errors, () => lines);
-}
-
-/** Map the API's answer to a save. `null` means the API couldn't be reached. */
-export function resultFor(status: number | null): ActionResult {
-  if (status !== null && status >= 200 && status < 300) return { ok: true };
-  if (status === 401) return { ok: false, reason: "session" };
-  if (status === 404) return { ok: false, reason: "missing" };
-  if (status === 400 || status === 409 || status === 422) {
-    return { ok: false, reason: "invalid" };
-  }
-  return { ok: false, reason: "unavailable" };
+  return parsed(errors, () => lines);
 }

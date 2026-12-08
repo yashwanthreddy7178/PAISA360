@@ -1,24 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  useTransition,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+  DateField,
+  EditorDialog,
+  EditorNotice,
+  Failure as FailureText,
+  useOpenEditor,
+  useSave as useActionSave,
+} from "../../../components/ui/editing";
 import { Button, TextField } from "../../../components/ui/form";
 import { Money } from "../../../components/ui/money";
 import { recordPayroll, recordReceipt } from "./actions";
 import {
-  type ActionResult,
   type DeductionLine,
   type FieldErrors,
   DEDUCTION_LIMIT,
@@ -33,41 +28,10 @@ import styles from "./income.module.css";
 export type DepositAccount = { id: string; name: string; currency: string };
 type Editing = { kind: "payroll" } | { kind: "receipt"; entry: Payroll };
 
-const EditorContext = createContext<{
-  open: (editing: Editing) => void;
-  notice: string;
-}>({ open: () => undefined, notice: "" });
+const useSave = (onDone: (message: string) => void) =>
+  useActionSave<FieldErrors>(onDone, failureMessages);
 
-async function attempt(
-  save: () => Promise<ActionResult>,
-): Promise<ActionResult> {
-  try {
-    return await save();
-  } catch {
-    return { ok: false, reason: "unavailable" };
-  }
-}
-
-function useSave(onDone: (message: string) => void) {
-  const [pending, startTransition] = useTransition();
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [failure, setFailure] = useState("");
-
-  function save(run: () => Promise<ActionResult>, message: string) {
-    setFailure("");
-    startTransition(async () => {
-      const result = await attempt(run);
-      if (result.ok) {
-        onDone(message);
-        return;
-      }
-      setErrors(result.errors ?? {});
-      setFailure(failureMessages[result.reason]);
-    });
-  }
-
-  return { pending, errors, setErrors, failure, save };
-}
+export { EditorNotice };
 
 /** Holds the page's one dialog. Buttons in the header and rows open it. */
 export function IncomeEditor({
@@ -79,79 +43,38 @@ export function IncomeEditor({
   today: string;
   children: ReactNode;
 }) {
-  const [editing, setEditing] = useState<Editing | null>(null);
-  const [notice, setNotice] = useState("");
-  const dialog = useRef<HTMLDialogElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (editing && !dialog.current?.open) dialog.current?.showModal();
-  }, [editing]);
-
-  const open = useCallback((next: Editing) => {
-    opener.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    setNotice("");
-    setEditing(next);
-  }, []);
-  const context = useMemo(() => ({ open, notice }), [open, notice]);
-
-  function finish(message: string) {
-    setNotice(message);
-    dialog.current?.close();
-  }
-  const close = () => dialog.current?.close();
-
   return (
-    <EditorContext.Provider value={context}>
+    <EditorDialog<Editing>
+      className={styles.dialog}
+      titleId="income-dialog-title"
+      title={(editing) =>
+        editing.kind === "payroll" ? "Add expected pay" : "Record pay received"
+      }
+      render={(editing, { finish, close }) =>
+        editing.kind === "payroll" ? (
+          <PayrollForm
+            accounts={accounts}
+            today={today}
+            onDone={finish}
+            onCancel={close}
+          />
+        ) : (
+          <ReceiptForm
+            entry={editing.entry}
+            today={today}
+            onDone={finish}
+            onCancel={close}
+          />
+        )
+      }
+    >
       {children}
-      <dialog
-        ref={dialog}
-        className={styles.dialog}
-        aria-labelledby="income-dialog-title"
-        onClose={() => {
-          setEditing(null);
-          if (opener.current?.isConnected) opener.current.focus();
-        }}
-      >
-        {editing && (
-          <>
-            <h2 id="income-dialog-title">
-              {editing.kind === "payroll"
-                ? "Add expected pay"
-                : "Record pay received"}
-            </h2>
-            {editing.kind === "payroll" ? (
-              <PayrollForm
-                accounts={accounts}
-                today={today}
-                onDone={finish}
-                onCancel={close}
-              />
-            ) : (
-              <ReceiptForm
-                entry={editing.entry}
-                today={today}
-                onDone={finish}
-                onCancel={close}
-              />
-            )}
-          </>
-        )}
-      </dialog>
-    </EditorContext.Provider>
+    </EditorDialog>
   );
 }
 
-export function EditorNotice() {
-  const { notice } = useContext(EditorContext);
-  return <p role="status">{notice}</p>;
-}
-
 export function AddPayButton({ id }: { id?: string }) {
-  const { open } = useContext(EditorContext);
+  const open = useOpenEditor<Editing>();
   return (
     <Button id={id} onClick={() => open({ kind: "payroll" })}>
       Add expected pay
@@ -166,7 +89,7 @@ export function ReceiptButton({
   entry: Payroll;
   label: string;
 }) {
-  const { open } = useContext(EditorContext);
+  const open = useOpenEditor<Editing>();
   return (
     <Button
       className={styles.secondary}
@@ -181,11 +104,7 @@ export function ReceiptButton({
 type FormProps = { onDone: (message: string) => void; onCancel: () => void };
 
 function Failure({ message }: { message: string }) {
-  return message ? (
-    <p className={styles.failed} role="alert">
-      {message}
-    </p>
-  ) : null;
+  return <FailureText message={message} className={styles.failed} />;
 }
 
 function Actions({
@@ -205,43 +124,6 @@ function Actions({
       <Button type="submit" disabled={pending}>
         {pending ? "Saving…" : label}
       </Button>
-    </div>
-  );
-}
-
-function DateInput({
-  label,
-  name,
-  error,
-  defaultValue,
-  max,
-}: {
-  label: string;
-  name: string;
-  error?: string;
-  defaultValue?: string;
-  max?: string;
-}) {
-  const id = useId();
-  return (
-    <div className="ui-field">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        className="ui-input"
-        type="date"
-        name={name}
-        defaultValue={defaultValue}
-        max={max}
-        required
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-      />
-      {error && (
-        <p id={`${id}-error`} className="ui-field-error">
-          {error}
-        </p>
-      )}
     </div>
   );
 }
@@ -344,18 +226,18 @@ function PayrollForm({
         )}
       </div>
       <div className={styles.pair}>
-        <DateInput
+        <DateField
           label="Pay period starts"
           name="periodStart"
           error={errors.periodStart}
         />
-        <DateInput
+        <DateField
           label="Pay period ends"
           name="periodEnd"
           error={errors.periodEnd}
         />
       </div>
-      <DateInput
+      <DateField
         label="Expected on"
         name="expectedOn"
         defaultValue={today}
@@ -477,7 +359,7 @@ function ReceiptForm({
         expected on {entry.expected_on}. Recording it adds the income to the
         deposit account.
       </p>
-      <DateInput
+      <DateField
         label="Received on"
         name="receivedOn"
         defaultValue={today}

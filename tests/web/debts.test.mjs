@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import {
   forecastPrefill,
@@ -12,37 +11,19 @@ import {
   resultFor,
 } from "../../apps/web/src/app/(workspace)/debts/debt-view.ts";
 import { shiftDecimal, trimDecimal } from "../../apps/web/src/lib/decimal.ts";
-import {
-  renderPage,
-  sendJson,
-  sessionCookie,
-  startApp,
-} from "./support/app-server.mjs";
-
-const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+import { actionResult, syntheticApi } from "./support/actions.mjs";
+import { renderPage, startApp } from "./support/app-server.mjs";
+import { accountSummary, id } from "./support/fixtures.mjs";
 const today = "2026-12-07";
 
+// A manual INR loan account owing 250,000 unless overridden.
 function account(n, name, overrides = {}) {
-  return {
-    id: id(n),
-    name,
+  return accountSummary(n, name, {
     currency: "INR",
     kind: "liability",
-    source: "manual",
-    institution: null,
-    connection_id: null,
-    connection_status: null,
-    archived_on: null,
     ...overrides,
-    balance: {
-      amount: "250000.00000000",
-      source: "ledger",
-      effective_at: null,
-      observed_at: null,
-      status: "fresh",
-      ...overrides.balance,
-    },
-  };
+    balance: { amount: "250000.00000000", ...overrides.balance },
+  });
 }
 
 function debt(n, name, overrides = {}) {
@@ -218,7 +199,6 @@ test("PFA1-126 a stored debt fills in what the forecast needs", () => {
 
 // The rendering tests run the built app against a synthetic API. The session token
 // chooses the scenario.
-const requests = new Map();
 let app;
 
 function debtsFor(token) {
@@ -236,34 +216,24 @@ function debtsFor(token) {
   ];
 }
 
+const api = syntheticApi({
+  statuses: { rejected: 422 },
+  saved: () => debt(1, "Saved"),
+  read(path, _url, token) {
+    if (path === "debts") return token === "down" ? null : debtsFor(token);
+    if (path === "accounts") {
+      if (token === "accounts-down") return null;
+      return [
+        account(5, "Synthetic loan account"),
+        account(9, "Synthetic old card", { archived_on: "2026-06-01" }),
+      ];
+    }
+    return undefined;
+  },
+});
+
 before(async () => {
-  app = await startApp((url, token, request, response) => {
-    let body = "";
-    request.on("data", (chunk) => (body += chunk));
-    request.on("end", () => {
-      const path = url.pathname.replace("/api/v1/", "");
-      requests.set(token, [
-        ...(requests.get(token) ?? []),
-        `${request.method} ${path}${url.search}${body ? ` ${body}` : ""}`,
-      ]);
-      if (path === "debts" && request.method === "GET") {
-        if (token === "down") return response.writeHead(503).end();
-        return sendJson(response, debtsFor(token));
-      }
-      if (path === "accounts") {
-        if (token === "accounts-down") return response.writeHead(503).end();
-        return sendJson(response, [
-          account(5, "Synthetic loan account"),
-          account(9, "Synthetic old card", { archived_on: "2026-06-01" }),
-        ]);
-      }
-      if (request.method !== "GET" && path.startsWith("debts")) {
-        if (token === "rejected") return response.writeHead(422).end();
-        return sendJson(response, debt(1, "Saved"), 201);
-      }
-      response.writeHead(404).end();
-    });
-  });
+  app = await startApp(api.handle);
 });
 
 after(() => app?.stop());
@@ -276,9 +246,9 @@ async function debtsPage(token) {
 
 test("PFA1-126 the page lists stored debts and offers them to the forecast", async () => {
   const html = await debtsPage("synthetic");
-  assert.deepEqual(requests.get("synthetic").sort(), [
-    "GET accounts?limit=100&include_archived=true",
-    "GET debts?include_closed=true",
+  assert.deepEqual(api.queries.get("synthetic").sort(), [
+    "accounts?limit=100&include_archived=true",
+    "debts?include_closed=true",
   ]);
   assert.match(html, /<h1 class="font-semibold">Debt repayment<\/h1>/);
   assert.match(html, /<h2 id="stored-debts-heading">Stored debts<\/h2>/);
@@ -345,42 +315,10 @@ test("PFA1-126 an API failure is shown without signing the owner out", async () 
 });
 
 // Server actions run in the built app, so these check what reaches the API.
-async function callAction(name, token, args) {
-  const manifest = JSON.parse(
-    await readFile(
-      new URL(
-        "../../apps/web/.next/server/server-reference-manifest.json",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-  );
-  const [actionId] = Object.entries(manifest.node).find(
-    ([, entry]) =>
-      entry.exportedName === name &&
-      entry.filename.replaceAll("\\", "/").endsWith("debts/actions.ts"),
-  );
-  const response = await fetch(`${app.base}/debts`, {
-    method: "POST",
-    headers: {
-      "Next-Action": actionId,
-      "Content-Type": "text/plain;charset=UTF-8",
-      Accept: "text/x-component",
-      Origin: app.base,
-      Cookie: `${sessionCookie}=${token}`,
-    },
-    body: JSON.stringify(args),
-  });
-  assert.equal(response.status, 200);
-  const result = (await response.text()).match(
-    /\{"ok":(?:true|false)[^\n]*?\}(?=\n|$)/,
-  )?.[0];
-  assert.ok(result, `${name} returned a result`);
-  return JSON.parse(result);
-}
+const callAction = (name, token, args) =>
+  actionResult(app.base, "/debts", "debts/actions.ts", name, token, args);
 
-const writes = (token) =>
-  (requests.get(token) ?? []).filter((line) => !line.startsWith("GET "));
+const writes = (token) => api.writes.get(token) ?? [];
 
 test("PFA1-126 adding a debt sends the rate as a fraction", async () => {
   const input = {
