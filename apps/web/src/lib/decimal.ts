@@ -82,10 +82,17 @@ export function compareDecimal(left: string, right: string) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+// A loop, not /0+$/: an unanchored pattern backtracks on long runs of zeros.
+function withoutTrailingZeros(digits: string) {
+  let end = digits.length;
+  while (end > 0 && digits[end - 1] === "0") end--;
+  return digits.slice(0, end);
+}
+
 /** The same amount without trailing fractional zeros: "0.09500000" becomes "0.095". */
 export function trimDecimal(value: string) {
   const { negative, whole, fraction } = parts(value);
-  const kept = fraction.replace(/0+$/, "");
+  const kept = withoutTrailingZeros(fraction);
   const sign = negative && /[1-9]/.test(whole + kept) ? "-" : "";
   return `${sign}${whole.replace(/^0+(?=\d)/, "")}${kept ? `.${kept}` : ""}`;
 }

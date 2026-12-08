@@ -73,6 +73,10 @@ test("PFA1-126 rates convert to and from percentages exactly", () => {
   assert.equal(trimDecimal("500000.00000000"), "500000");
   assert.equal(trimDecimal("0010.50"), "10.5");
   assert.equal(trimDecimal("-0.000"), "0");
+  // Long runs of zeros stay linear: no backtracking regular expression.
+  const zeros = "0".repeat(100_000);
+  assert.equal(trimDecimal(`1.${zeros}1`), `1.${zeros}1`);
+  assert.equal(trimDecimal(`1.5${zeros}`), "1.5");
   assert.throws(() => shiftDecimal("1e3", 2));
   assert.equal(percentToRate("9.5"), "0.095");
   assert.equal(percentToRate("0.000001"), "0.00000001");
