@@ -1,9 +1,10 @@
 ﻿import type { components } from "@paisa360/api-client";
-import Link from "next/link";
 import { ErrorState } from "../../../components/ui/feedback";
+import { readAccounts } from "../accounts/account-data";
 import { readFinance } from "../finance/finance-api";
 import { createBill, markBillPaid, setBillReminders } from "./actions";
 import styles from "./bills.module.css";
+import { BillSuggestions } from "./suggestions";
 
 export const metadata = { title: "Bills | Paisa360" };
 type Bills = components["schemas"]["BillDashboard"];
@@ -13,8 +14,12 @@ export default async function BillsPage({
 }: {
   searchParams: Promise<{ status?: string; error?: string }>;
 }) {
-  const [bills, { status, error }] = await Promise.all([
+  const [bills, suggestions, accounts, { status, error }] = await Promise.all([
     readFinance<Bills>("bills"),
+    readFinance<components["schemas"]["Suggestion"][]>(
+      "recurring-expenses/suggestions",
+    ),
+    readAccounts({ includeArchived: true }),
     searchParams,
   ]);
   const schedules = new Map(bills?.schedules.map((bill) => [bill.id, bill]));
@@ -26,7 +31,6 @@ export default async function BillsPage({
       <header>
         <h1>Bills and subscriptions</h1>
         <p>Upcoming obligations and in-app reminders.</p>
-        <Link href="/finance#bills">Review recurring expense suggestions</Link>
       </header>
       {error && (
         <p role="alert">
@@ -101,6 +105,12 @@ export default async function BillsPage({
               <button type="submit">Add bill</button>
             </form>
           </section>
+          <BillSuggestions
+            suggestions={Array.isArray(suggestions) ? suggestions : null}
+            accountNames={Object.fromEntries(
+              (accounts ?? []).map(({ id, name }) => [id, name]),
+            )}
+          />
           <section className={styles.panel}>
             <h2>Cash-flow impact</h2>
             <dl>

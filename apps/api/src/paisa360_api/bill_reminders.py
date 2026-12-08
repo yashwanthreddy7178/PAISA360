@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from paisa360_api.debt_schedule import calendar_month, monthly_due_date
 from paisa360_api.decimals import DecimalText
@@ -159,18 +160,24 @@ async def list_bills(
     )
 
 
-@router.post("", status_code=201, operation_id="createBillReminder")
-async def create_bill(
-    owner: AuthenticatedOwner, session: FinancialSession, data: BillInput, response: Response
-) -> BillView:
+async def add_bill(session: AsyncSession, owner: UUID, data: BillInput) -> BillView:
+    """Store a bill schedule in the caller's transaction."""
     await session.execute(insert(User).values(id=owner).on_conflict_do_nothing())
     bill = BillSchedule(
         owner_id=owner, **data.model_dump(exclude={"amount"}), amount=Decimal(data.amount)
     )
     session.add(bill)
     await session.flush()
-    response.headers.update(PRIVATE)
     return BillView.model_validate(bill)
+
+
+@router.post("", status_code=201, operation_id="createBillReminder")
+async def create_bill(
+    owner: AuthenticatedOwner, session: FinancialSession, data: BillInput, response: Response
+) -> BillView:
+    bill = await add_bill(session, owner, data)
+    response.headers.update(PRIVATE)
+    return bill
 
 
 @router.put("/{bill_id}/reminders", status_code=204, operation_id="updateBillReminderPreference")

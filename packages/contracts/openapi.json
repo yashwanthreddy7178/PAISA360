@@ -1645,6 +1645,55 @@
         ]
       }
     },
+    "/api/v1/recurring-expenses/accept": {
+      "post": {
+        "summary": "Accept Suggestion",
+        "description": "Accept a suggestion and create its bill, together: if either fails, neither is saved.\n\nThe accepted expense still appears in the dashboard's upcoming payments.",
+        "operationId": "acceptRecurringSuggestion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Acceptance"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillView"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ]
+      }
+    },
     "/api/v1/reports/financial": {
       "get": {
         "summary": "Financial Report",
@@ -6393,6 +6442,30 @@
         ],
         "title": "ListedTransaction",
         "description": "A transaction in the list. TransactionView stays unchanged for the write endpoints."
+      },
+      "Acceptance": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Account Id"
+          },
+          "merchant": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Merchant"
+          },
+          "bill": {
+            "$ref": "#/components/schemas/BillInput",
+            "description": "The bill to create, in the suggestion's currency."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["account_id", "merchant", "bill"],
+        "title": "Acceptance",
+        "description": "Track a suggested recurring expense as a bill."
       }
     },
     "responses": {

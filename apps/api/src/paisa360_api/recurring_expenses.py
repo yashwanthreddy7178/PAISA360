@@ -3,14 +3,17 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, ConfigDict
+from fastapi import APIRouter, HTTPException, Response
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from paisa360_api.bill_reminders import BillInput, BillView, add_bill
 from paisa360_api.decimals import DecimalText
 from paisa360_api.dependencies import AuthenticatedOwner, FinancialSession
+from paisa360_api.errors import problem_responses
+from paisa360_api.financial import PRIVATE
 from paisa360_api.manual_accounts import Name
 from paisa360_api.modules.ledger.domain.entities import Currency
 from paisa360_api.persistence.category_rules import merchant_key
@@ -104,30 +107,37 @@ async def list_suggestions(
     ]
 
 
-@router.put("/decision", operation_id="reviewRecurringSuggestion")
-async def review_suggestion(
-    owner: AuthenticatedOwner,
-    session: FinancialSession,
-    data: Decision,
-) -> Suggestion:
-    key = merchant_key(data.merchant)
+class Acceptance(Input):
+    """Track a suggested recurring expense as a bill."""
+
+    account_id: UUID
+    merchant: Name
+    bill: BillInput = Field(description="The bill to create, in the suggestion's currency.")
+
+
+async def record_decision(
+    session: AsyncSession, owner: UUID, account_id: UUID, merchant: str, dismissed: bool
+) -> tuple[Suggestion, bool | None]:
+    """Save a decision. Also returns the earlier decision: None, or whether it was dismissed."""
+    key = merchant_key(merchant)
     existing = await session.scalar(
         select(RecurringExpense)
         .where(
             RecurringExpense.owner_id == owner,
-            RecurringExpense.account_id == data.account_id,
+            RecurringExpense.account_id == account_id,
             RecurringExpense.merchant_key == key,
         )
         .with_for_update()
     )
     if existing is not None:
-        existing.dismissed = data.dismissed
-        return Suggestion.model_validate(existing)
+        earlier = existing.dismissed
+        existing.dismissed = dismissed
+        return Suggestion.model_validate(existing), earlier
     item = next(
         (
             candidate
             for candidate in await detect_suggestions(session, owner, datetime.now(UTC).date())
-            if candidate.account_id == data.account_id and merchant_key(candidate.merchant) == key
+            if candidate.account_id == account_id and merchant_key(candidate.merchant) == key
         ),
         None,
     )
@@ -136,7 +146,7 @@ async def review_suggestion(
     statement = insert(RecurringExpense).values(
         owner_id=owner,
         merchant_key=key,
-        dismissed=data.dismissed,
+        dismissed=dismissed,
         **item.model_dump(),
     )
     await session.execute(
@@ -146,7 +156,47 @@ async def review_suggestion(
                 RecurringExpense.account_id,
                 RecurringExpense.merchant_key,
             ],
-            set_={"dismissed": data.dismissed},
+            set_={"dismissed": dismissed},
         )
     )
-    return item
+    return item, None
+
+
+@router.put("/decision", operation_id="reviewRecurringSuggestion")
+async def review_suggestion(
+    owner: AuthenticatedOwner,
+    session: FinancialSession,
+    data: Decision,
+) -> Suggestion:
+    suggestion, _ = await record_decision(
+        session, owner, data.account_id, data.merchant, data.dismissed
+    )
+    return suggestion
+
+
+@router.post(
+    "/accept",
+    status_code=201,
+    operation_id="acceptRecurringSuggestion",
+    responses=problem_responses(401, 404, 409, 422),
+)
+async def accept_suggestion(
+    owner: AuthenticatedOwner,
+    session: FinancialSession,
+    data: Acceptance,
+    response: Response,
+) -> BillView:
+    """Accept a suggestion and create its bill, together: if either fails, neither is saved.
+
+    The accepted expense still appears in the dashboard's upcoming payments.
+    """
+    suggestion, earlier = await record_decision(
+        session, owner, data.account_id, data.merchant, dismissed=False
+    )
+    if earlier is False:
+        raise HTTPException(status_code=409, detail="This expense is already tracked.")
+    if data.bill.currency != suggestion.currency:
+        raise HTTPException(status_code=422, detail="Use the expense's currency.")
+    bill = await add_bill(session, owner, data.bill)
+    response.headers.update(PRIVATE)
+    return bill

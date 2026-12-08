@@ -361,6 +361,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recurring-expenses/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Suggestion
+         * @description Accept a suggestion and create its bill, together: if either fails, neither is saved.
+         *
+         *     The accepted expense still appears in the dashboard's upcoming payments.
+         */
+        post: operations["acceptRecurringSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/financial": {
         parameters: {
             query?: never;
@@ -2196,6 +2218,21 @@ export interface components {
              */
             split: boolean;
         };
+        /**
+         * Acceptance
+         * @description Track a suggested recurring expense as a bill.
+         */
+        Acceptance: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Merchant */
+            merchant: string;
+            /** @description The bill to create, in the suggestion's currency. */
+            bill: components["schemas"]["BillInput"];
+        };
     };
     responses: {
         /** @description The request could not be completed. */
@@ -3019,6 +3056,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Suggestion"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    acceptRecurringSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Acceptance"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillView"];
                 };
             };
             401: components["responses"]["Problem"];
