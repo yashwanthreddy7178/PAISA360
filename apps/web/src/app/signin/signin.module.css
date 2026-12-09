@@ -26,30 +26,11 @@
   font-weight: 700;
 }
 
-.form,
-.form label {
-  display: grid;
-  gap: 0.5rem;
-}
-
 .form {
+  display: grid;
   gap: 1rem;
 }
 
-.form input,
-.form button {
-  min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--workspace-muted);
-  border-radius: 0.5rem;
-}
-
-.form button {
-  background: var(--workspace-brand);
-  color: white;
-  font-weight: 600;
-}
-
-.form p {
-  color: #8b2525;
+.form > p {
+  color: var(--destructive);
 }

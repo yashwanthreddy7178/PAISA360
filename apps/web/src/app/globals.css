@@ -1,11 +1,110 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
+/* Paisa360 has no dark theme. Keep `dark:` utilities tied to a class that is never set,
+   so the operating system's dark mode can't restyle half of a component. */
+@custom-variant dark (&:is(.dark *));
+
+/* Paisa360's palette as shadcn/ui theme tokens. Components use these through Tailwind
+   classes such as bg-primary and text-muted-foreground. */
 :root {
-  --workspace-background: #f3f6f5;
-  --workspace-surface: #fff;
-  --workspace-ink: #142d2a;
-  --workspace-muted: #526963;
-  --workspace-brand: #126b57;
-  --workspace-selected: #e3f3ec;
-  --workspace-line: #dce5e1;
+  --background: #fff;
+  --foreground: #142d2a;
+  --card: #fff;
+  --card-foreground: #142d2a;
+  --popover: #fff;
+  --popover-foreground: #142d2a;
+  --primary: #126b57;
+  --primary-foreground: #fff;
+  --secondary: #e3f3ec;
+  --secondary-foreground: #126b57;
+  --muted: #f3f6f5;
+  --muted-foreground: #526963;
+  --accent: #e3f3ec;
+  --accent-foreground: #126b57;
+  --destructive: #9e3026;
+  /* Dividers and card edges. */
+  --border: #dce5e1;
+  /* Form control borders: dark enough for 3:1 contrast against white (WCAG 1.4.11). */
+  --input: #526963;
+  --ring: #126b57;
+  --chart-1: #126b57;
+  --chart-2: #3f9b7f;
+  --chart-3: #8cc7ae;
+  --chart-4: #c27c2c;
+  --chart-5: #9e3026;
+  --radius: 0.625rem;
+  --sidebar: #fff;
+  --sidebar-foreground: #142d2a;
+  --sidebar-primary: #126b57;
+  --sidebar-primary-foreground: #fff;
+  --sidebar-accent: #e3f3ec;
+  --sidebar-accent-foreground: #126b57;
+  --sidebar-border: #dce5e1;
+  --sidebar-ring: #126b57;
+
+  /* Older names that page stylesheets still use, until PFA1-134 replaces them. */
+  --workspace-background: var(--muted);
+  --workspace-surface: var(--card);
+  --workspace-ink: var(--foreground);
+  --workspace-muted: var(--muted-foreground);
+  --workspace-brand: var(--primary);
+  --workspace-selected: var(--accent);
+  --workspace-line: var(--border);
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", Inter, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
 }

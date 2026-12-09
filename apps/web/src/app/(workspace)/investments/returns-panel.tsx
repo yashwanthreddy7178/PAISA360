@@ -1,4 +1,6 @@
 import type { components } from "@paisa360/api-client";
+import { DateField, SelectField, TextField } from "@/components/fields";
+import { Button } from "@/components/ui/button";
 import { recordActivity } from "./actions";
 import styles from "./investments.module.css";
 
@@ -67,38 +69,33 @@ export function ReturnsPanel({
       </ul>
       <h3>Record investment activity</h3>
       <form action={recordActivity} className={styles.form}>
-        <label>
-          Activity
-          <select name="kind">
-            <option value="sale">Sale</option>
-            <option value="dividend">Dividend</option>
-            <option value="contribution">Contribution</option>
-          </select>
-        </label>
-        <label>
-          Date
-          <input type="date" name="occurred_on" required />
-        </label>
-        <label>
-          Currency
-          <select name="currency" defaultValue={returns.currency}>
-            <option>USD</option>
-            <option>INR</option>
-          </select>
-        </label>
-        <label>
-          Amount or sale proceeds
-          <input name="amount" inputMode="decimal" required />
-        </label>
-        <label>
-          Disposed cost for sales
-          <input name="disposed_cost" inputMode="decimal" />
-        </label>
-        <p>
-          When recording a sale, update the holding to reflect its remaining
-          quantity and cost basis.
-        </p>
-        <button type="submit">Record activity</button>
+        <SelectField label="Activity" name="kind">
+          <option value="sale">Sale</option>
+          <option value="dividend">Dividend</option>
+          <option value="contribution">Contribution</option>
+        </SelectField>
+        <DateField label="Date" name="occurred_on" />
+        <SelectField
+          label="Currency"
+          name="currency"
+          defaultValue={returns.currency}
+        >
+          <option>USD</option>
+          <option>INR</option>
+        </SelectField>
+        <TextField
+          label="Amount or sale proceeds"
+          name="amount"
+          inputMode="decimal"
+          required
+        />
+        <TextField
+          label="Disposed cost for sales"
+          name="disposed_cost"
+          inputMode="decimal"
+          hint="When recording a sale, update the holding to reflect its remaining quantity and cost basis."
+        />
+        <Button type="submit">Record activity</Button>
       </form>
       {returns.activity.length > 0 && (
         <ul>

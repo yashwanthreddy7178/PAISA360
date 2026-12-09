@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Button } from "../../../components/ui/form";
+import { Button } from "@/components/ui/button";
 import "./feature-views.css";
 
 type Metric = readonly [label: string, value: string, detail?: string];
@@ -41,9 +41,9 @@ export function FeatureScreen({
       <FeatureHeader title={feature.title} description={feature.description}>
         {feature.action &&
           (feature.actionHref ? (
-            <Link className="ui-button" href={feature.actionHref}>
-              {feature.action}
-            </Link>
+            <Button asChild>
+              <Link href={feature.actionHref}>{feature.action}</Link>
+            </Button>
           ) : (
             <Button disabled>{feature.action}</Button>
           ))}
@@ -100,16 +100,20 @@ function FeaturePanel({ panel }: { panel: FeatureSection }) {
                 <p>{detail}</p>
               </div>
               {href && download ? (
-                <a href={href} download>
-                  {value}
-                </a>
+                <Button asChild variant="link" className="h-auto px-0">
+                  <a href={href} download>
+                    {value}
+                  </a>
+                </Button>
               ) : href ? (
-                <Link
-                  href={href}
-                  aria-label={`${value} ${label.toLowerCase()}`}
-                >
-                  {value}
-                </Link>
+                <Button asChild variant="link" className="h-auto px-0">
+                  <Link
+                    href={href}
+                    aria-label={`${value} ${label.toLowerCase()}`}
+                  >
+                    {value}
+                  </Link>
+                </Button>
               ) : (
                 <strong>{value}</strong>
               )}

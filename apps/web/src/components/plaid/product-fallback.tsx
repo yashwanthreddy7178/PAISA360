@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { getPlaidAdvancedCapabilities } from "./capability-action";
 
 const fallback = {
@@ -39,7 +40,9 @@ export function PlaidProductFallback({
       className="feature-card feature-panel"
     >
       <p>{fallback[product]}</p>
-      <Link href="/accounts#add-manual-account">Add a manual account</Link>
+      <Button asChild variant="outline">
+        <Link href="/accounts#add-manual-account">Add a manual account</Link>
+      </Button>
     </aside>
   );
 }

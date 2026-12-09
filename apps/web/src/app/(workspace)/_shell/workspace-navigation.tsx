@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef } from "react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { sectionIds, sections, type Section } from "./sections";
 
 const mobileLinks = [
@@ -17,14 +23,14 @@ const moreSections = sectionIds.filter(
 export function WorkspaceNavigation() {
   const pathname = usePathname();
   const section = pathname.split("/")[1] || "overview";
-  const more = useRef<HTMLDivElement>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   function sectionLink(id: Section, label: string) {
     return (
       <Link
         href={`/${id}`}
         aria-current={section === id ? "page" : undefined}
-        onNavigate={() => more.current?.hidePopover()}
+        onNavigate={() => setMoreOpen(false)}
       >
         {label}
       </Link>
@@ -48,23 +54,25 @@ export function WorkspaceNavigation() {
         {mobileLinks.map(([id, label]) => (
           <div key={id}>{sectionLink(id, label)}</div>
         ))}
-        <button
-          type="button"
-          popoverTarget="workspace-more"
-          data-active={moreSections.some((id) => id === section)}
-        >
-          More
-        </button>
-        <div
-          ref={more}
-          id="workspace-more"
-          popover="auto"
-          className="workspace-more workspace-section-links"
-        >
-          {moreSections.map((id) => (
-            <div key={id}>{sectionLink(id, sections[id])}</div>
-          ))}
-        </div>
+        <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              variant="ghost"
+              data-active={moreSections.some((id) => id === section)}
+            >
+              More
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            side="top"
+            align="end"
+            className="workspace-section-links grid w-56 gap-2 p-2"
+          >
+            {moreSections.map((id) => (
+              <div key={id}>{sectionLink(id, sections[id])}</div>
+            ))}
+          </PopoverContent>
+        </Popover>
       </nav>
     </>
   );

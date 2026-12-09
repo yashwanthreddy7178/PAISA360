@@ -1,5 +1,5 @@
-import { EmptyState, ErrorState } from "../../../components/ui/feedback";
-import { Money } from "../../../components/ui/money";
+import { EmptyState, ErrorState } from "@/components/feedback";
+import { Money } from "@/components/money";
 import { monthLabel, todayUtc } from "../../../lib/months";
 import { readAccounts } from "../accounts/account-data";
 import { FeatureHeader } from "../_shell/feature-screen";

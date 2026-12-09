@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { EmptyState, ErrorState } from "../../../components/ui/feedback";
-import { Money } from "../../../components/ui/money";
+import { EmptyState, ErrorState } from "@/components/feedback";
+import { Button } from "@/components/ui/button";
+import { Money } from "@/components/money";
 import { compareDecimal } from "../../../lib/decimal";
 import {
   monthLabel,
@@ -53,9 +54,11 @@ export default async function ReportsPage({
         title="Reports and analytics"
         description="Review financial trends and export results"
       >
-        <a className="ui-button" href={exportHref} download>
-          Export CSV
-        </a>
+        <Button asChild>
+          <a href={exportHref} download>
+            Export CSV
+          </a>
+        </Button>
       </FeatureHeader>
       <div
         className="feature-chips"
@@ -65,13 +68,19 @@ export default async function ReportsPage({
         <MonthNav month={month} link={link} />
         <span role="group" aria-label="Report currency" className="month-nav">
           {CURRENCIES.map((option) => (
-            <Link
+            <Button
               key={option}
-              href={link(month, option)}
-              aria-current={option === currency ? "true" : undefined}
+              asChild
+              size="sm"
+              variant={option === currency ? "secondary" : "ghost"}
             >
-              {option}
-            </Link>
+              <Link
+                href={link(month, option)}
+                aria-current={option === currency ? "true" : undefined}
+              >
+                {option}
+              </Link>
+            </Button>
           ))}
         </span>
       </div>

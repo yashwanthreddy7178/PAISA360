@@ -1,6 +1,13 @@
 import type { components } from "@paisa360/api-client";
 import { PlaidProductFallback } from "../../../components/plaid/product-fallback";
-import { EmptyState, ErrorState } from "../../../components/ui/feedback";
+import { EmptyState, ErrorState } from "@/components/feedback";
+import { SelectField, TextField } from "@/components/fields";
+import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { readFinance } from "../../../lib/finance-api";
 import { deleteHolding, saveHolding } from "./actions";
 import { ReturnsPanel } from "./returns-panel";
@@ -16,14 +23,17 @@ function AllocationPanel({ allocation }: { allocation: Allocation | null }) {
     <section className={styles.panel}>
       <h2>Portfolio allocation</h2>
       <form method="get" className={styles.form}>
-        <label>
-          Valuation currency
-          <select name="currency" defaultValue={allocation?.currency ?? "USD"}>
-            <option>USD</option>
-            <option>INR</option>
-          </select>
-        </label>
-        <button type="submit">Apply currency</button>
+        <SelectField
+          label="Valuation currency"
+          name="currency"
+          defaultValue={allocation?.currency ?? "USD"}
+        >
+          <option>USD</option>
+          <option>INR</option>
+        </SelectField>
+        <Button type="submit" variant="outline">
+          Apply currency
+        </Button>
       </form>
       {allocation === null && <p>Allocation is temporarily unavailable.</p>}
       {allocation?.status === "empty" && (
@@ -73,81 +83,65 @@ function HoldingForm({ holding }: { holding?: Holding }) {
       className={styles.form}
       action={saveHolding.bind(null, holding?.id ?? null)}
     >
-      <label>
-        Instrument
-        <input
-          name="instrument_key"
-          defaultValue={holding?.instrument_key}
-          required
-          maxLength={200}
-        />
-      </label>
-      <label>
-        Quantity
-        <input
-          name="quantity"
-          defaultValue={holding?.quantity}
-          inputMode="decimal"
-          required
-        />
-      </label>
-      <label>
-        Total acquisition cost
-        <input
-          name="acquisition_cost"
-          defaultValue={holding?.acquisition_cost}
-          inputMode="decimal"
-          required
-        />
-      </label>
-      <label>
-        Currency
-        <select name="currency" defaultValue={holding?.currency ?? "USD"}>
-          <option>USD</option>
-          <option>INR</option>
-        </select>
-      </label>
-      <label>
-        Asset class
-        <input
-          name="asset_class"
-          defaultValue={holding?.asset_class}
-          required
-          maxLength={200}
-        />
-      </label>
-      <label>
-        Country code
-        <input
-          name="country"
-          defaultValue={holding?.country}
-          placeholder="US"
-          required
-          pattern="[A-Z]{2}"
-          maxLength={2}
-        />
-      </label>
-      <label>
-        Manual unit price
-        <input
-          name="unit_price"
-          defaultValue={holding?.unit_price ?? ""}
-          inputMode="decimal"
-        />
-      </label>
-      <label>
-        Price timestamp
-        <input
-          name="price_as_of"
-          defaultValue={holding?.price_as_of ?? ""}
-          placeholder="2026-01-01T16:00:00Z"
-        />
-      </label>
-      <p>
-        Enter the price and its ISO 8601 timestamp together, including the time
-        zone.
-      </p>
-      <button type="submit">{holding ? "Save holding" : "Add holding"}</button>
+      <TextField
+        label="Instrument"
+        name="instrument_key"
+        defaultValue={holding?.instrument_key}
+        required
+        maxLength={200}
+      />
+      <TextField
+        label="Quantity"
+        name="quantity"
+        defaultValue={holding?.quantity}
+        inputMode="decimal"
+        required
+      />
+      <TextField
+        label="Total acquisition cost"
+        name="acquisition_cost"
+        defaultValue={holding?.acquisition_cost}
+        inputMode="decimal"
+        required
+      />
+      <SelectField
+        label="Currency"
+        name="currency"
+        defaultValue={holding?.currency ?? "USD"}
+      >
+        <option>USD</option>
+        <option>INR</option>
+      </SelectField>
+      <TextField
+        label="Asset class"
+        name="asset_class"
+        defaultValue={holding?.asset_class}
+        required
+        maxLength={200}
+      />
+      <TextField
+        label="Country code"
+        name="country"
+        defaultValue={holding?.country}
+        placeholder="US"
+        required
+        pattern="[A-Z]{2}"
+        maxLength={2}
+      />
+      <TextField
+        label="Manual unit price"
+        name="unit_price"
+        defaultValue={holding?.unit_price ?? ""}
+        inputMode="decimal"
+      />
+      <TextField
+        label="Price timestamp"
+        name="price_as_of"
+        defaultValue={holding?.price_as_of ?? ""}
+        placeholder="2026-01-01T16:00:00Z"
+        hint="Enter the price and its ISO 8601 timestamp together, including the time zone."
+      />
+      <Button type="submit">{holding ? "Save holding" : "Add holding"}</Button>
     </form>
   );
 }
@@ -206,18 +200,28 @@ export default async function InvestmentsPage({
               />
             )}
             {holdings.map((holding) => (
-              <details key={holding.id}>
-                <summary>
-                  {holding.instrument_key} ·{" "}
-                  {holding.market_value === null
-                    ? "Price unavailable"
-                    : `${holding.currency} ${holding.market_value.replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1")}`}
-                </summary>
-                <HoldingForm holding={holding} />
-                <form action={deleteHolding.bind(null, holding.id)}>
-                  <button type="submit">Delete holding</button>
-                </form>
-              </details>
+              <Collapsible key={holding.id}>
+                <CollapsibleTrigger asChild>
+                  <Button variant="ghost" className="w-full justify-start">
+                    {holding.instrument_key} ·{" "}
+                    {holding.market_value === null
+                      ? "Price unavailable"
+                      : `${holding.currency} ${holding.market_value.replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1")}`}
+                  </Button>
+                </CollapsibleTrigger>
+                {/* Kept in the page while closed, as the <details> it replaced was. */}
+                <CollapsibleContent
+                  forceMount
+                  className="data-[state=closed]:hidden"
+                >
+                  <HoldingForm holding={holding} />
+                  <form action={deleteHolding.bind(null, holding.id)}>
+                    <Button type="submit" variant="destructive">
+                      Delete holding
+                    </Button>
+                  </form>
+                </CollapsibleContent>
+              </Collapsible>
             ))}
           </section>
         </>

@@ -1,4 +1,5 @@
-import { Button } from "../../../components/ui/form";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { FeatureScreen, type Feature } from "../_shell/feature-screen";
 import styles from "./assistant.module.css";
 
@@ -28,16 +29,21 @@ function AssistantPanel() {
         role="group"
         aria-label="Suggested questions"
       >
-        <Button disabled>Summarize spending</Button>
-        <Button disabled>Compare debt strategies</Button>
-        <Button disabled>Explain cash flow</Button>
+        <Button variant="outline" disabled>
+          Summarize spending
+        </Button>
+        <Button variant="outline" disabled>
+          Compare debt strategies
+        </Button>
+        <Button variant="outline" disabled>
+          Explain cash flow
+        </Button>
       </div>
       <div className={`feature-callout ${styles.conversation}`}>
         <p>No conversation yet.</p>
       </div>
       <div className={styles.composer}>
-        <input
-          className="ui-input"
+        <Input
           aria-label="Financial question"
           placeholder="Ask a financial question…"
           disabled

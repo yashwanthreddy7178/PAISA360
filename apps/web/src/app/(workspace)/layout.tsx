@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import "@fontsource-variable/inter";
 import { WorkspaceNavigation } from "./_shell/workspace-navigation";
 import "./_shell/workspace.css";
 

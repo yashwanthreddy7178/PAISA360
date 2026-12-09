@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, type FormEvent, type ReactNode } from "react";
+import { useRef, type FormEvent, type ReactNode } from "react";
 import {
   EditorDialog,
   EditorNotice,
   Failure,
-  SelectField,
   useOpenEditor,
   useSave,
-} from "../../../components/ui/editing";
-import { Button, TextField } from "../../../components/ui/form";
+} from "@/components/editing";
+import { SelectField, TextField } from "@/components/fields";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { trimDecimal } from "../../../lib/decimal";
 import { setBudget } from "./actions";
 import { type FieldErrors, failureMessages, parseBudget } from "./budget-edit";
@@ -36,8 +38,6 @@ export function BudgetEditor({
 }) {
   return (
     <EditorDialog<Editing>
-      className={styles.dialog}
-      titleId="budget-dialog-title"
       title={(editing) =>
         editing.kind === "new"
           ? "Set a budget"
@@ -78,6 +78,7 @@ export function EditBudgetButton({ budget }: { budget: BudgetActual }) {
   const open = useOpenEditor<Editing>();
   return (
     <Button
+      variant="link"
       className={styles.edit}
       aria-label={`Edit the ${budget.category} budget in ${budget.currency}`}
       onClick={() => open({ kind: "edit", budget })}
@@ -107,7 +108,6 @@ function BudgetForm({
     failureMessages,
   );
   const form = useRef<HTMLFormElement>(null);
-  const monthId = useId();
 
   if (!budget && categories === null) {
     return (
@@ -188,19 +188,14 @@ function BudgetForm({
             ))}
           </SelectField>
           <div className={styles.pair}>
-            <div className="ui-field">
-              <label htmlFor={monthId}>Month</label>
-              <input
-                id={monthId}
-                className="ui-input"
-                type="month"
-                name="month"
-                defaultValue={month}
-                required
-                aria-invalid={errors.month ? true : undefined}
-              />
-              {errors.month && <p className="ui-field-error">{errors.month}</p>}
-            </div>
+            <TextField
+              label="Month"
+              type="month"
+              name="month"
+              defaultValue={month}
+              required
+              error={errors.month}
+            />
             <SelectField label="Currency" name="currency" defaultValue="USD">
               <option value="USD">USD</option>
               <option value="INR">INR</option>
@@ -218,17 +213,19 @@ function BudgetForm({
         hint="Saving a category and month that already has a budget replaces it."
         error={errors.planned}
       />
-      <label className={styles.check}>
-        <input
-          type="checkbox"
+      <Field orientation="horizontal">
+        <Checkbox
+          id="budget-rollover"
           name="rollover"
           defaultChecked={budget?.rollover ?? false}
-        />{" "}
-        Carry unused money over from the month before
-      </label>
-      <Failure message={failure} className={styles.failed} />
+        />
+        <FieldLabel htmlFor="budget-rollover">
+          Carry unused money over from the month before
+        </FieldLabel>
+      </Field>
+      <Failure message={failure} />
       <div className={styles.actions}>
-        <Button className={styles.secondary} onClick={onCancel}>
+        <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" disabled={pending}>
@@ -242,7 +239,7 @@ function BudgetForm({
 function Close({ onCancel }: { onCancel: () => void }) {
   return (
     <div className={styles.actions}>
-      <Button className={styles.secondary} onClick={onCancel}>
+      <Button variant="outline" onClick={onCancel}>
         Close
       </Button>
     </div>

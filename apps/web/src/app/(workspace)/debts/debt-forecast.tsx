@@ -8,7 +8,10 @@ import {
   useTransition,
   type SubmitEvent,
 } from "react";
-import { Button, TextField } from "../../../components/ui/form";
+import { Button } from "@/components/ui/button";
+import { DateField, SelectField, TextField } from "@/components/fields";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
 import { forecastDebt } from "./actions";
 import type { ForecastPrefill } from "./debt-view";
 import styles from "./debts.module.css";
@@ -31,15 +34,12 @@ function DebtFields({
     <fieldset className={styles.fields}>
       <legend>Debt {id}</legend>
       {prefills.length > 0 && (
-        <label className={styles.wide}>
-          Fill in from a stored debt
-          <select
-            className="ui-input"
+        <div className={styles.wide}>
+          <SelectField
+            label="Fill in from a stored debt"
             value={chosen?.id ?? ""}
-            onChange={(event) =>
-              setChosen(
-                prefills.find((prefill) => prefill.id === event.target.value),
-              )
+            onChange={(id) =>
+              setChosen(prefills.find((prefill) => prefill.id === id))
             }
           >
             <option value="">Enter the details yourself</option>
@@ -48,15 +48,19 @@ function DebtFields({
                 {prefill.name} ({prefill.currency})
               </option>
             ))}
-          </select>
-        </label>
+          </SelectField>
+        </div>
       )}
       {/* A new key remounts the fields, so they take the chosen debt's values. */}
       <Fragment key={chosen?.id ?? "blank"}>
         <DebtDetails id={id} prefill={chosen} />
       </Fragment>
       {remove && (
-        <Button onClick={remove} aria-label={`Remove debt ${id}`}>
+        <Button
+          variant="outline"
+          onClick={remove}
+          aria-label={`Remove debt ${id}`}
+        >
           Remove debt
         </Button>
       )}
@@ -80,17 +84,14 @@ function DebtDetails({
         defaultValue={prefill?.name}
         required
       />
-      <label>
-        Contractual currency
-        <select
-          className="ui-input"
-          name={`${id}-currency`}
-          defaultValue={prefill?.currency ?? "USD"}
-        >
-          <option>USD</option>
-          <option>INR</option>
-        </select>
-      </label>
+      <SelectField
+        label="Contractual currency"
+        name={`${id}-currency`}
+        defaultValue={prefill?.currency ?? "USD"}
+      >
+        <option>USD</option>
+        <option>INR</option>
+      </SelectField>
       <TextField
         label="Original principal"
         name={`${id}-principal`}
@@ -105,25 +106,12 @@ function DebtDetails({
         defaultValue={prefill?.lenderBalance}
         required
       />
-      <label>
-        Balance date
-        <input
-          className="ui-input"
-          name={`${id}-balance-date`}
-          type="date"
-          defaultValue={prefill?.balanceDate}
-          required
-        />
-      </label>
-      <label>
-        Next due date
-        <input
-          className="ui-input"
-          name={`${id}-due-date`}
-          type="date"
-          required
-        />
-      </label>
+      <DateField
+        label="Balance date"
+        name={`${id}-balance-date`}
+        defaultValue={prefill?.balanceDate}
+      />
+      <DateField label="Next due date" name={`${id}-due-date`} />
       <TextField
         label="Minimum payment"
         name={`${id}-minimum`}
@@ -141,27 +129,24 @@ function DebtDetails({
         inputMode="decimal"
         defaultValue="0"
       />
-      <label>
-        Accrual basis
-        <select className="ui-input" name={`${id}-basis`}>
-          <option value="monthly">Monthly</option>
-          <option value="daily_simple">Daily simple</option>
-        </select>
-      </label>
-      <label className={styles.wide}>
-        APR history
-        <small id={`debt-rate-help-${id}`}>
+      <SelectField label="Accrual basis" name={`${id}-basis`}>
+        <option value="monthly">Monthly</option>
+        <option value="daily_simple">Daily simple</option>
+      </SelectField>
+      <Field className={styles.wide}>
+        <FieldLabel htmlFor={`debt-rates-${id}`}>APR history</FieldLabel>
+        <FieldDescription id={`debt-rate-help-${id}`}>
           Enter one effective date and annual rate per line, for example
           2026-01-01 0.12 for 12%. Leave blank if APR is unavailable.
-        </small>
-        <textarea
-          className="ui-input"
+        </FieldDescription>
+        <Textarea
+          id={`debt-rates-${id}`}
           name={`${id}-rates`}
           aria-describedby={`debt-rate-help-${id}`}
           defaultValue={prefill?.rates}
           rows={3}
         />
-      </label>
+      </Field>
     </>
   );
 }
@@ -235,18 +220,15 @@ export function DebtForecast({ prefills }: { prefills: ForecastPrefill[] }) {
       <form onSubmit={submit} className={styles.form}>
         <fieldset className={styles.fields} disabled={pending}>
           <legend>Scenario assumptions</legend>
-          <label>
-            Forecast length (months)
-            <input
-              className="ui-input"
-              name="months"
-              type="number"
-              min="24"
-              max="96"
-              defaultValue="24"
-              required
-            />
-          </label>
+          <TextField
+            label="Forecast length (months)"
+            name="months"
+            type="number"
+            min="24"
+            max="96"
+            defaultValue="24"
+            required
+          />
           <TextField
             label="Monthly income (USD)"
             name="income"
@@ -293,6 +275,7 @@ export function DebtForecast({ prefills }: { prefills: ForecastPrefill[] }) {
             />
           ))}
           <Button
+            variant="outline"
             disabled={ids.length === 30}
             onClick={() => setIds([...ids, nextId.current++])}
           >

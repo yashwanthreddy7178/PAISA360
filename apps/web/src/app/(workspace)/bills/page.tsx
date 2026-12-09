@@ -1,5 +1,10 @@
 ﻿import type { components } from "@paisa360/api-client";
-import { ErrorState } from "../../../components/ui/feedback";
+import { ErrorState } from "@/components/feedback";
+import { DateField, SelectField, TextField } from "@/components/fields";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { readAccounts } from "../accounts/account-data";
 import { readFinance } from "../../../lib/finance-api";
 import { createBill, markBillPaid, setBillReminders } from "./actions";
@@ -33,9 +38,11 @@ export default async function BillsPage({
         <p>Upcoming obligations and in-app reminders.</p>
       </header>
       {error && (
-        <p role="alert">
-          Could not save the bill change. Check the details and try again.
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>
+            Could not save the bill change. Check the details and try again.
+          </AlertDescription>
+        </Alert>
       )}
       {bills === null ? (
         <ErrorState
@@ -47,62 +54,55 @@ export default async function BillsPage({
           <section className={styles.panel}>
             <h2>Add a bill</h2>
             <form action={createBill} className={styles.form}>
-              <label>
-                Bill name
-                <input name="name" required maxLength={200} />
-              </label>
-              <label>
-                Amount
-                <input name="amount" inputMode="decimal" required />
-              </label>
-              <label>
-                Currency
-                <select name="currency">
-                  <option>USD</option>
-                  <option>INR</option>
-                </select>
-              </label>
-              <label>
-                First due date
-                <input name="first_due_on" type="date" required />
-              </label>
-              <label>
-                Repeats
-                <select name="recurrence">
-                  <option value="once">Once</option>
-                  <option value="weekly">Weekly</option>
-                  <option value="monthly">Monthly</option>
-                </select>
-              </label>
-              <label>
-                Time zone
-                <input
-                  name="time_zone"
-                  placeholder="America/Phoenix"
-                  required
-                  maxLength={128}
-                />
-              </label>
-              <label>
-                Reminder days before due date
-                <input
-                  name="reminder_days"
-                  type="number"
-                  min={0}
-                  max={30}
-                  defaultValue={3}
-                  required
-                />
-              </label>
-              <label>
-                <input
+              <TextField
+                label="Bill name"
+                name="name"
+                required
+                maxLength={200}
+              />
+              <TextField
+                label="Amount"
+                name="amount"
+                inputMode="decimal"
+                required
+              />
+              <SelectField label="Currency" name="currency">
+                <option>USD</option>
+                <option>INR</option>
+              </SelectField>
+              <DateField label="First due date" name="first_due_on" />
+              <SelectField label="Repeats" name="recurrence">
+                <option value="once">Once</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+              </SelectField>
+              <TextField
+                label="Time zone"
+                name="time_zone"
+                placeholder="America/Phoenix"
+                required
+                maxLength={128}
+              />
+              <TextField
+                label="Reminder days before due date"
+                name="reminder_days"
+                type="number"
+                min={0}
+                max={30}
+                defaultValue={3}
+                required
+              />
+              <Field orientation="horizontal">
+                <Checkbox
+                  id="bill-reminders-enabled"
                   name="reminders_enabled"
-                  type="checkbox"
                   defaultChecked
-                />{" "}
-                Enable in-app reminders
-              </label>
-              <button type="submit">Add bill</button>
+                />
+                <FieldLabel htmlFor="bill-reminders-enabled">
+                  Enable in-app reminders
+                </FieldLabel>
+              </Field>
+              <Button type="submit">Add bill</Button>
             </form>
           </section>
           <BillSuggestions
@@ -134,17 +134,20 @@ export default async function BillsPage({
           <section className={styles.panel}>
             <h2>Payment calendar</h2>
             <form method="get" className={styles.form}>
-              <label>
-                Status
-                <select name="status" defaultValue={status ?? ""}>
-                  <option value="">All</option>
-                  <option value="upcoming">Upcoming</option>
-                  <option value="due">Due today</option>
-                  <option value="overdue">Overdue</option>
-                  <option value="paid">Paid</option>
-                </select>
-              </label>
-              <button type="submit">Filter bills</button>
+              <SelectField
+                label="Status"
+                name="status"
+                defaultValue={status ?? ""}
+              >
+                <option value="">All</option>
+                <option value="upcoming">Upcoming</option>
+                <option value="due">Due today</option>
+                <option value="overdue">Overdue</option>
+                <option value="paid">Paid</option>
+              </SelectField>
+              <Button type="submit" variant="outline">
+                Filter bills
+              </Button>
             </form>
             {occurrences?.length === 0 && <p>No bills match this view.</p>}
             <ul className={styles.list}>
@@ -176,7 +179,9 @@ export default async function BillsPage({
                       <form
                         action={markBillPaid.bind(null, bill.id, item.due_on)}
                       >
-                        <button type="submit">Record as paid</button>
+                        <Button type="submit" variant="outline">
+                          Record as paid
+                        </Button>
                       </form>
                     )}
                   </li>
@@ -203,11 +208,11 @@ export default async function BillsPage({
                   {bill.name} · Reminders{" "}
                   {bill.reminders_enabled ? "enabled" : "disabled"}
                 </span>
-                <button type="submit">
+                <Button type="submit" variant="outline">
                   {bill.reminders_enabled
                     ? "Disable reminders"
                     : "Enable reminders"}
-                </button>
+                </Button>
               </form>
             ))}
           </section>

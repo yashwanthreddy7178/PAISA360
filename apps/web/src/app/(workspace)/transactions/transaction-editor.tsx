@@ -8,17 +8,23 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { DateField, SelectField, TextField } from "@/components/fields";
 import {
-  DateField,
   EditorDialog,
   EditorNotice as Notice,
   Failure as FailureText,
-  SelectField,
   useOpenEditor,
   useSave as useActionSave,
-} from "../../../components/ui/editing";
-import { Button, TextField } from "../../../components/ui/form";
-import { Money } from "../../../components/ui/money";
+} from "@/components/editing";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { MoreHorizontalIcon } from "lucide-react";
+import { Money } from "@/components/money";
 import { trimDecimal } from "../../../lib/decimal";
 import {
   createCategory,
@@ -79,8 +85,6 @@ export function TransactionEditor({
 }) {
   return (
     <EditorDialog<Editing>
-      className="transactions-dialog"
-      titleId="transaction-dialog-title"
       title={(editing) => titles[editing.kind]}
       render={(editing, { finish, close }) =>
         editing.kind === "record" ? (
@@ -130,16 +134,10 @@ export function HeaderActions() {
   const open = useOpenEditor<Editing>();
   return (
     <div className="transactions-actions">
-      <Button
-        className="transactions-secondary"
-        onClick={() => open({ kind: "category" })}
-      >
+      <Button variant="outline" onClick={() => open({ kind: "category" })}>
         Add category
       </Button>
-      <Button
-        className="transactions-secondary"
-        onClick={() => open({ kind: "rule" })}
-      >
+      <Button variant="outline" onClick={() => open({ kind: "rule" })}>
         Add merchant rule
       </Button>
       <Button id="record-transaction" onClick={() => open({ kind: "record" })}>
@@ -154,27 +152,30 @@ export function RowActions({ transaction }: { transaction: Transaction }) {
   if (transaction.kind === "transfer") return null;
   const name = transaction.merchant ?? "this transaction";
   return (
-    <details className="transactions-row-menu">
-      <summary aria-label={`Actions for ${name}`}>···</summary>
-      <div className="transactions-row-options">
-        <Button
-          className="transactions-secondary"
+    // Not modal: a modal menu that opens a dialog can leave the page unclickable.
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={`Actions for ${name}`}>
+          <MoreHorizontalIcon aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem
           aria-label={`Change the category of ${name}`}
-          onClick={() => open({ kind: "recategorize", transaction })}
+          onSelect={() => open({ kind: "recategorize", transaction })}
         >
           Category
-        </Button>
+        </DropdownMenuItem>
         {canSplit(transaction) && (
-          <Button
-            className="transactions-secondary"
+          <DropdownMenuItem
             aria-label={`${transaction.split ? "Edit the split of" : "Split"} ${name}`}
-            onClick={() => open({ kind: "split", transaction })}
+            onSelect={() => open({ kind: "split", transaction })}
           >
             {transaction.split ? "Edit split" : "Split"}
-          </Button>
+          </DropdownMenuItem>
         )}
-      </div>
-    </details>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -184,7 +185,7 @@ type FormProps = {
 };
 
 function Failure({ message }: { message: string }) {
-  return <FailureText message={message} className="transactions-failed" />;
+  return <FailureText message={message} />;
 }
 
 function FormActions({
@@ -200,7 +201,7 @@ function FormActions({
 }) {
   return (
     <div className="transactions-actions transactions-form-actions">
-      <Button className="transactions-secondary" onClick={onCancel}>
+      <Button variant="outline" onClick={onCancel}>
         Cancel
       </Button>
       {children}
@@ -277,7 +278,7 @@ function RecordForm({
           first.
         </p>
         <div className="transactions-actions transactions-form-actions">
-          <Button className="transactions-secondary" onClick={onCancel}>
+          <Button variant="outline" onClick={onCancel}>
             Close
           </Button>
         </div>
@@ -437,7 +438,7 @@ function RuleForm({
       <div className="transactions-form">
         <p>A rule files transactions under a category. Add a category first.</p>
         <div className="transactions-actions transactions-form-actions">
-          <Button className="transactions-secondary" onClick={onCancel}>
+          <Button variant="outline" onClick={onCancel}>
             Close
           </Button>
         </div>
@@ -619,11 +620,9 @@ function SplitForm({
   if (loadFailed) {
     return (
       <div className="transactions-form">
-        <p className="transactions-failed" role="alert">
-          The current split can&apos;t be loaded right now. Try again later.
-        </p>
+        <FailureText message="The current split can't be loaded right now. Try again later." />
         <div className="transactions-actions transactions-form-actions">
-          <Button className="transactions-secondary" onClick={onCancel}>
+          <Button variant="outline" onClick={onCancel}>
             Close
           </Button>
         </div>
@@ -701,7 +700,7 @@ function SplitForm({
             />
             {lines.length > 2 && (
               <Button
-                className="transactions-secondary"
+                variant="outline"
                 aria-label={`Remove line ${index + 1}`}
                 onClick={() => setLines(lines.filter((_, at) => at !== index))}
               >
@@ -725,13 +724,9 @@ function SplitForm({
           </>
         )}
       </p>
-      {errors.split && (
-        <p className="transactions-failed" role="alert">
-          {errors.split}
-        </p>
-      )}
+      <FailureText message={errors.split ?? ""} />
       <Button
-        className="transactions-secondary"
+        variant="outline"
         disabled={lines.length >= SPLIT_LIMIT}
         onClick={() => setLines([...lines, { categoryId: "", amount: "" }])}
       >
@@ -741,7 +736,7 @@ function SplitForm({
       <FormActions pending={pending} label="Save split" onCancel={onCancel}>
         {transaction.split && (
           <Button
-            className="transactions-secondary"
+            variant="outline"
             disabled={pending}
             onClick={() =>
               save(

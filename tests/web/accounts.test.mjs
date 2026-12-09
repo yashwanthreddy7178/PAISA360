@@ -275,7 +275,8 @@ test("TC-FE-002 the page lists manual and linked accounts from the API", async (
     html,
     /<dt>Active accounts<\/dt><dd>5<\/dd>.*<dt>Linked institutions<\/dt><dd>1<\/dd>.*<dt>Need attention<\/dt><dd>2<\/dd>/s,
   );
-  assert.match(html, /<dialog[^>]*aria-labelledby="account-dialog-title"/);
+  // A shadcn/ui dialog renders only when opened; the end-to-end tests check it.
+  assert.doesNotMatch(html, /<dialog/);
   // The install manifest and document metadata that pwa.test.mjs checks on static pages.
   assert.match(html, /<html lang="en">/);
   assert.match(html, /<title>Accounts \| Paisa360<\/title>/);
@@ -297,7 +298,7 @@ test("TC-FE-002 the page follows the API cursor past the first 100 accounts", as
 
 test("TC-FE-003 an API failure is shown without signing the owner out", async () => {
   const html = await accountsPage("down");
-  assert.match(html, /role="alert"><h2>Accounts are unavailable<\/h2>/);
+  assert.match(html, /role="alert"[^>]*>.*?<h2>Accounts are unavailable<\/h2>/);
   assert.doesNotMatch(html, /Add manual account/);
 });
 
@@ -309,8 +310,11 @@ test("TC-FE-002 an owner without accounts sees how to start", async () => {
 
 test("PFA1-132 a zero balance shows as zero, never as unavailable", async () => {
   const html = await accountsPage("zero");
-  assert.match(html, /Spent wallet[\s\S]*?<span class="ui-money">\$0\.00 /);
-  assert.match(html, /Paid-off card[\s\S]*?<span class="ui-money">\$0\.00 /);
+  assert.match(html, /Spent wallet[\s\S]*?<span class="tabular-nums">\$0\.00 /);
+  assert.match(
+    html,
+    /Paid-off card[\s\S]*?<span class="tabular-nums">\$0\.00 /,
+  );
   // What the owner sees. The client component's props still carry the API's value.
   const visible = html.replace(/<script\b[\s\S]*?<\/script>/g, "");
   assert.doesNotMatch(visible, /Unavailable|0E-8/);

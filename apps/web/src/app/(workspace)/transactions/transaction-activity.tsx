@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { EmptyState, ErrorState } from "../../../components/ui/feedback";
-import { Money } from "../../../components/ui/money";
+import { Button } from "@/components/ui/button";
+import { EmptyState, ErrorState } from "@/components/feedback";
+import { Money } from "@/components/money";
 import { RowActions } from "./transaction-editor";
 import {
   type Filters,
@@ -35,9 +36,9 @@ export function TransactionActivity({
         message="Reload the page to try again."
         action={
           filters.after && (
-            <Link className="ui-button" href={pageLink(filters)}>
-              Back to newest
-            </Link>
+            <Button asChild variant="outline">
+              <Link href={pageLink(filters)}>Back to newest</Link>
+            </Button>
           )
         }
       />
@@ -138,17 +139,16 @@ export function TransactionActivity({
         {(filters.after || transactions.length === PAGE_SIZE) && (
           <nav className="transactions-paging" aria-label="Transaction pages">
             {filters.after && (
-              <Link className="ui-button" href={pageLink(filters)}>
-                Back to newest
-              </Link>
+              <Button asChild variant="outline">
+                <Link href={pageLink(filters)}>Back to newest</Link>
+              </Button>
             )}
             {transactions.length === PAGE_SIZE && (
-              <Link
-                className="ui-button"
-                href={pageLink(filters, transactions[PAGE_SIZE - 1].id)}
-              >
-                Next page
-              </Link>
+              <Button asChild variant="outline">
+                <Link href={pageLink(filters, transactions[PAGE_SIZE - 1].id)}>
+                  Next page
+                </Link>
+              </Button>
             )}
           </nav>
         )}

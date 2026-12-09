@@ -15,10 +15,6 @@
   justify-content: space-between;
 }
 
-.transactions-header .ui-button {
-  font-size: 14px;
-}
-
 .transactions-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -47,22 +43,6 @@
   overflow-wrap: anywhere;
 }
 
-.transactions-filters select,
-.transactions-filters input {
-  min-height: 40px;
-  max-width: 100%;
-  padding: 6px 12px;
-  border: 1px solid var(--workspace-line);
-  border-radius: 8px;
-  background: var(--workspace-surface);
-  color: var(--workspace-ink);
-  font-size: 13px;
-}
-
-.transactions-filters input {
-  width: min(160px, 100%);
-}
-
 .transactions-activity h2 {
   font-size: 19px;
   font-weight: 600;
@@ -83,10 +63,6 @@
 
 .transactions-activity li strong {
   text-align: end;
-}
-
-.transactions-activity .ui-feedback {
-  margin-top: 12px;
 }
 
 @media (width < 768px) {
@@ -137,67 +113,6 @@
   gap: 8px;
 }
 
-.transactions .transactions-secondary,
-.transactions-dialog .transactions-secondary {
-  border-color: var(--workspace-line);
-  background: var(--workspace-surface);
-  color: var(--workspace-brand);
-}
-
-.transactions-row-menu {
-  position: relative;
-}
-
-.transactions-row-menu summary {
-  display: grid;
-  min-height: 44px;
-  place-items: center;
-  border-radius: 8px;
-  color: var(--workspace-muted);
-  cursor: pointer;
-  list-style: none;
-}
-
-.transactions-row-menu summary::-webkit-details-marker {
-  display: none;
-}
-
-.transactions-row-menu summary:hover {
-  background: var(--workspace-selected);
-}
-
-.transactions-row-options {
-  position: absolute;
-  z-index: 1;
-  inset-inline-end: 0;
-  display: flex;
-  gap: 6px;
-  padding: 6px;
-  border: 1px solid var(--workspace-line);
-  border-radius: 8px;
-  background: var(--workspace-surface);
-}
-
-.transactions-dialog {
-  width: min(calc(100% - 32px), 480px);
-  max-height: calc(100dvh - 32px);
-  margin: auto;
-  overflow: auto;
-  padding: 20px;
-  border: 1px solid var(--workspace-line);
-  border-radius: 12px;
-}
-
-.transactions-dialog::backdrop {
-  background: #142d2a66;
-}
-
-.transactions-dialog > h2 {
-  margin-bottom: 12px;
-  font-size: 20px;
-  font-weight: 600;
-}
-
 .transactions-form {
   display: grid;
   gap: 12px;
@@ -205,11 +120,6 @@
 
 .transactions-form-actions {
   justify-content: flex-end;
-}
-
-.transactions-failed {
-  color: #9e3026;
-  font-weight: 600;
 }
 
 .transactions-split-lines {

@@ -2,7 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { PlaidLinkSession } from "../../../../components/plaid/link-session";
-import { Button } from "../../../../components/ui/form";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import styles from "./connect.module.css";
 import {
   completePlaidRepair,
@@ -165,23 +176,37 @@ export function PlaidConnections() {
                     >
                       Repair
                     </Button>
-                    <Button
-                      disabled={busy}
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            `Disconnect ${connection.institution}? Imported records will be kept.`,
-                          )
-                        ) {
-                          void changeConnection(
-                            connection.connection_id,
-                            "disconnect",
-                          );
-                        }
-                      }}
-                    >
-                      Disconnect
-                    </Button>
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="destructive" disabled={busy}>
+                          Disconnect
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>
+                            Disconnect {connection.institution}?
+                          </AlertDialogTitle>
+                          <AlertDialogDescription>
+                            Imported records will be kept.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction
+                            variant="destructive"
+                            onClick={() =>
+                              void changeConnection(
+                                connection.connection_id,
+                                "disconnect",
+                              )
+                            }
+                          >
+                            Disconnect
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
                   </div>
                 </>
               )}

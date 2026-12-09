@@ -96,32 +96,27 @@
   background: var(--workspace-brand);
 }
 
-.dashboard details summary,
 .dashboard-payments a {
   color: var(--workspace-brand);
   font-size: 13px;
   font-weight: 600;
 }
 
-.dashboard details summary {
-  cursor: pointer;
-}
-
-.dashboard details table {
+.dashboard-cashflow-values table {
   width: 100%;
   margin-top: 8px;
   font-size: 13px;
 }
 
-.dashboard details th,
-.dashboard details td {
+.dashboard-cashflow-values th,
+.dashboard-cashflow-values td {
   padding: 4px 0;
   border-bottom: 1px solid var(--workspace-line);
   text-align: start;
 }
 
-.dashboard details th:last-child,
-.dashboard details td:last-child {
+.dashboard-cashflow-values th:last-child,
+.dashboard-cashflow-values td:last-child {
   text-align: end;
 }
 

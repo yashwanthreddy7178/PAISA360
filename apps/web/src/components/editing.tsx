@@ -1,20 +1,25 @@
 "use client";
 
-// What the workspace's edit dialogs share: saving through a server action, opening one
-// modal dialog per page, and the date and select fields their forms use.
+// What the workspace's edit dialogs share: saving through a server action, and opening
+// one shadcn/ui dialog per page.
 import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
-  useId,
   useMemo,
-  useRef,
   useState,
   useTransition,
   type ReactNode,
 } from "react";
-import type { ActionFailure, ActionResult } from "../../lib/forms";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import type { ActionFailure, ActionResult } from "@/lib/forms";
+import { cn } from "@/lib/utils";
 
 // A failed or interrupted action resolves to a result, so the form keeps its input.
 export async function attempt<E>(
@@ -54,35 +59,23 @@ export function useSave<E extends object = Record<string, string>>(
 
 /**
  * One modal dialog for a page. `open` shows it for an item, `finish` closes it with a
- * notice, and closing returns focus to whatever opened it. Spread `dialog` on the
- * `<dialog>` element.
+ * notice, and closing returns focus to whatever opened it. Spread `dialog` on shadcn's
+ * `<Dialog>`. `editing` keeps the last item while the dialog animates closed.
  */
 export function useDialog<T>() {
   const [editing, setEditing] = useState<T | null>(null);
+  const [isOpen, setOpen] = useState(false);
   const [notice, setNotice] = useState("");
-  const ref = useRef<HTMLDialogElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (editing && !ref.current?.open) ref.current?.showModal();
-  }, [editing]);
 
   const open = useCallback((next: T) => {
-    opener.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
     setNotice("");
     setEditing(next);
+    setOpen(true);
   }, []);
-  const close = useCallback(() => ref.current?.close(), []);
+  const close = useCallback(() => setOpen(false), []);
   const finish = useCallback((message: string) => {
     setNotice(message);
-    ref.current?.close();
-  }, []);
-  const onClose = useCallback(() => {
-    setEditing(null);
-    if (opener.current?.isConnected) opener.current.focus();
+    setOpen(false);
   }, []);
 
   return {
@@ -92,8 +85,45 @@ export function useDialog<T>() {
     open,
     close,
     finish,
-    dialog: { ref, onClose },
+    dialog: { open: isOpen, onOpenChange: setOpen },
   };
+}
+
+/**
+ * The modal for a page's `useDialog`: a shadcn/ui dialog with a title, which scrolls
+ * when its form is taller than the screen. Keep it mounted, so it can animate closed.
+ */
+export function PageDialog({
+  dialog,
+  title,
+  className,
+  onCloseAutoFocus,
+  children,
+}: {
+  dialog: ReturnType<typeof useDialog>["dialog"];
+  title: string;
+  className?: string;
+  /** Call `event.preventDefault()` and focus something else instead of the opener. */
+  onCloseAutoFocus?: (event: Event) => void;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog {...dialog}>
+      <DialogContent
+        className={cn(
+          "max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg",
+          className,
+        )}
+        aria-describedby={undefined}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
+        <DialogHeader>
+          <DialogTitle className="text-lg font-semibold">{title}</DialogTitle>
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 const EditorContext = createContext<{
@@ -107,13 +137,11 @@ const EditorContext = createContext<{
  */
 export function EditorDialog<T>({
   className,
-  titleId,
   title,
   render,
   children,
 }: {
   className?: string;
-  titleId: string;
   title: (item: T) => string;
   render: (
     item: T,
@@ -129,14 +157,13 @@ export function EditorDialog<T>({
   return (
     <EditorContext.Provider value={context}>
       {children}
-      <dialog {...dialog} className={className} aria-labelledby={titleId}>
-        {editing !== null && (
-          <>
-            <h2 id={titleId}>{title(editing)}</h2>
-            {render(editing, { finish, close })}
-          </>
-        )}
-      </dialog>
+      <PageDialog
+        dialog={dialog}
+        title={editing === null ? "" : title(editing)}
+        className={className}
+      >
+        {editing !== null && render(editing, { finish, close })}
+      </PageDialog>
     </EditorContext.Provider>
   );
 }
@@ -156,6 +183,7 @@ export function EditorNotice({ className }: { className?: string }) {
   );
 }
 
+/** Why a save failed. An alert, so screen readers announce it. */
 export function Failure({
   message,
   className,
@@ -164,89 +192,8 @@ export function Failure({
   className?: string;
 }) {
   return message ? (
-    <p className={className} role="alert">
-      {message}
-    </p>
+    <Alert variant="destructive" className={className}>
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
   ) : null;
-}
-
-function FieldError({ id, error }: { id: string; error?: string }) {
-  return error ? (
-    <p id={`${id}-error`} className="ui-field-error">
-      {error}
-    </p>
-  ) : null;
-}
-
-export function DateField({
-  label,
-  name,
-  error,
-  hint,
-  ...props
-}: {
-  label: string;
-  name: string;
-  error?: string;
-  hint?: string;
-  min?: string;
-  max?: string;
-  defaultValue?: string;
-}) {
-  const id = useId();
-  return (
-    <div className="ui-field">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        className="ui-input"
-        type="date"
-        name={name}
-        required
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        {...props}
-      />
-      {hint && <p>{hint}</p>}
-      <FieldError id={id} error={error} />
-    </div>
-  );
-}
-
-export function SelectField({
-  label,
-  name,
-  error,
-  children,
-  value,
-  defaultValue,
-  onChange,
-}: {
-  label: string;
-  name: string;
-  error?: string;
-  children: ReactNode;
-  value?: string;
-  defaultValue?: string;
-  onChange?: (value: string) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="ui-field">
-      <label htmlFor={id}>{label}</label>
-      <select
-        id={id}
-        className="ui-input"
-        name={name}
-        value={value}
-        defaultValue={defaultValue}
-        onChange={onChange && ((event) => onChange(event.target.value))}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-      >
-        {children}
-      </select>
-      <FieldError id={id} error={error} />
-    </div>
-  );
 }

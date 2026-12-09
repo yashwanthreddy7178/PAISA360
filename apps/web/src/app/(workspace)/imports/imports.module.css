@@ -1,9 +1,6 @@
 .screen {
   --feature-panel-gap: 10px;
 }
-.importPanel :global(.ui-button) {
-  justify-self: start;
-}
 
 .form {
   display: grid;

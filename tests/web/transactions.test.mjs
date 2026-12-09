@@ -344,15 +344,18 @@ test("TC-FE-005 the page shows the latest month's transactions and totals", asyn
     html,
     /<h3>Payroll deposit<\/h3><p>Salary · <time dateTime="2026-11-28">Nov 28<\/time> · Checking/,
   );
-  assert.match(html, /\+<span class="ui-money">\$2,450\.00/);
+  assert.match(html, /\+<span class="tabular-nums">\$2,450\.00/);
   assert.match(
     html,
     /Grocery store<\/h3><p>Groceries · <time[^>]*>Nov 27<\/time> · Card/,
   );
-  assert.match(html, /<span class="ui-money">-\$82\.40/);
-  assert.match(html, /Grocery refund[\s\S]*?\+<span class="ui-money">\$10\.00/);
+  assert.match(html, /<span class="tabular-nums">-\$82\.40/);
+  assert.match(
+    html,
+    /Grocery refund[\s\S]*?\+<span class="tabular-nums">\$10\.00/,
+  );
   assert.match(html, /<h3>Transfer<\/h3><p>Transfer · /);
-  assert.match(html, /<strong><span class="ui-money">\$250\.00/);
+  assert.match(html, /<strong><span class="tabular-nums">\$250\.00/);
   assert.match(
     html,
     /Kirana store<\/h3><p>Uncategorized · [\s\S]*?· Rupees \(archived\)/,
@@ -362,7 +365,7 @@ test("TC-FE-005 the page shows the latest month's transactions and totals", asyn
   assert.match(html, /aria-label="November 2026 totals in INR"/);
   assert.match(
     html,
-    /<dt>Spending<\/dt><dd><span class="ui-money">\$72\.40 USD/,
+    /<dt>Spending<\/dt><dd><span class="tabular-nums">\$72\.40 USD/,
   );
   assert.match(html, /<dt>Transactions<\/dt><dd>3<\/dd>/);
   assert.doesNotMatch(html, /Coffee shop|Card repayment|4,900/);
@@ -396,7 +399,7 @@ test("TC-FE-005 filters in the URL reach the API and stay selected", async () =>
     html,
     new RegExp(`<option value="${groceries}" selected="">Groceries</option>`),
   );
-  assert.match(html, /<optgroup label="Spending">/);
+  assert.match(html, /<optgroup[^>]*label="Spending">/);
   assert.match(html, /No transactions found/);
 });
 
@@ -424,7 +427,10 @@ test("TC-FE-005 pages follow the API cursor and keep the filters", async () => {
 
 test("TC-FE-005 an API failure is shown without signing the owner out", async () => {
   const html = await transactionsPage("down");
-  assert.match(html, /role="alert"><h2>Transactions are unavailable<\/h2>/);
+  assert.match(
+    html,
+    /role="alert"[^>]*>.*?<h2>Transactions are unavailable<\/h2>/,
+  );
 });
 
 test("TC-FE-005 a month without activity says so", async () => {
@@ -614,15 +620,14 @@ test("PFA1-127 the page records, categorizes and splits without leaving it", asy
     html,
     /<button[^>]*id="record-transaction"[^>]*>Record transaction<\/button>/,
   );
-  assert.match(html, /<dialog[^>]*aria-labelledby="transaction-dialog-title"/);
+  // A shadcn/ui dialog renders only when opened; the end-to-end tests check it.
+  assert.doesNotMatch(html, /<dialog/);
+  // Row actions are a shadcn/ui menu, whose items render when it opens. canSplit is
+  // tested above, and the end-to-end test opens a menu and splits a transaction.
   assert.match(html, /aria-label="Actions for Grocery store"/);
-  assert.match(html, /aria-label="Split Grocery store"/);
-  assert.match(html, /aria-label="Change the category of Payroll deposit"/);
+  assert.match(html, /aria-label="Actions for Payroll deposit"/);
   assert.match(html, /Department store<\/h3><p>Split across categories · /);
-  assert.match(
-    html,
-    /aria-label="Edit the split of Department store"[^>]*>Edit split</,
-  );
+  assert.match(html, /aria-label="Actions for Department store"/);
   // Transfers have no category or split.
   assert.doesNotMatch(html, /aria-label="Actions for this transaction"/);
 });

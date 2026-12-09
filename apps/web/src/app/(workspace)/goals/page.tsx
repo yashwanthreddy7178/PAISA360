@@ -1,5 +1,7 @@
 ﻿import type { components } from "@paisa360/api-client";
-import { EmptyState, ErrorState } from "../../../components/ui/feedback";
+import { EmptyState, ErrorState } from "@/components/feedback";
+import { DateField, SelectField, TextField } from "@/components/fields";
+import { Button } from "@/components/ui/button";
 import { readFinance } from "../../../lib/finance-api";
 import { createGoal, recordContribution } from "./actions";
 import styles from "./goals.module.css";
@@ -37,38 +39,29 @@ export default async function GoalsPage({
           <section className={styles.panel}>
             <h2>Create goal</h2>
             <form action={createGoal} className={styles.form}>
-              <label>
-                Name
-                <input name="name" required maxLength={200} />
-              </label>
-              <label>
-                Goal type
-                <select name="kind">
-                  <option value="custom">Custom</option>
-                  <option value="emergency_fund">Emergency fund</option>
-                  <option value="debt_free">Debt-free</option>
-                </select>
-              </label>
-              <label>
-                Currency
-                <select name="currency">
-                  <option>USD</option>
-                  <option>INR</option>
-                </select>
-              </label>
-              <label>
-                Target amount
-                <input name="target_amount" inputMode="decimal" required />
-              </label>
-              <label>
-                Target date
-                <input name="target_on" type="date" required />
-              </label>
-              <label>
-                Assumed monthly contribution
-                <input name="monthly_assumption" inputMode="decimal" />
-              </label>
-              <button type="submit">Create goal</button>
+              <TextField label="Name" name="name" required maxLength={200} />
+              <SelectField label="Goal type" name="kind">
+                <option value="custom">Custom</option>
+                <option value="emergency_fund">Emergency fund</option>
+                <option value="debt_free">Debt-free</option>
+              </SelectField>
+              <SelectField label="Currency" name="currency">
+                <option>USD</option>
+                <option>INR</option>
+              </SelectField>
+              <TextField
+                label="Target amount"
+                name="target_amount"
+                inputMode="decimal"
+                required
+              />
+              <DateField label="Target date" name="target_on" />
+              <TextField
+                label="Assumed monthly contribution"
+                name="monthly_assumption"
+                inputMode="decimal"
+              />
+              <Button type="submit">Create goal</Button>
             </form>
           </section>
           <section className={styles.panel}>
@@ -100,15 +93,16 @@ export default async function GoalsPage({
                   action={recordContribution.bind(null, goal.id)}
                   className={styles.form}
                 >
-                  <label>
-                    Contribution amount
-                    <input name="amount" inputMode="decimal" required />
-                  </label>
-                  <label>
-                    Contribution date
-                    <input name="occurred_on" type="date" required />
-                  </label>
-                  <button type="submit">Record contribution</button>
+                  <TextField
+                    label="Contribution amount"
+                    name="amount"
+                    inputMode="decimal"
+                    required
+                  />
+                  <DateField label="Contribution date" name="occurred_on" />
+                  <Button type="submit" variant="outline">
+                    Record contribution
+                  </Button>
                 </form>
                 {goal.contributions.length > 0 && (
                   <ul>

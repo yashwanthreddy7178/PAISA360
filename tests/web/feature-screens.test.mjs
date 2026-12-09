@@ -115,7 +115,7 @@ test("the account connection screen offers Plaid and manual entry", async () => 
     /<button([^>]*)>Continue with Plaid<\/button>/,
   );
   assert.ok(plaidButton);
-  assert.doesNotMatch(plaidButton[1], /\bdisabled\b/);
+  assert.doesNotMatch(plaidButton[1], /\sdisabled=""/);
 });
 
 // Workspace pages show only what the API returns. These patterns catch the forms the

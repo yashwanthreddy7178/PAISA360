@@ -332,37 +332,37 @@ test("TC-FE-002 the overview shows the API's net worth, savings, accounts and pa
   );
   assert.match(
     html,
-    /<dt>Net worth<\/dt><dd><span class="ui-money">\$12,950\.00 USD/,
+    /<dt>Net worth<\/dt><dd><span class="tabular-nums">\$12,950\.00 USD/,
   );
   assert.match(
     html,
-    /<dt>Total assets<\/dt><dd><span class="ui-money">\$22,000\.00 USD/,
+    /<dt>Total assets<\/dt><dd><span class="tabular-nums">\$22,000\.00 USD/,
   );
   assert.match(
     html,
-    /<dt>Total liabilities<\/dt><dd><span class="ui-money">\$9,050\.00 USD/,
+    /<dt>Total liabilities<\/dt><dd><span class="tabular-nums">\$9,050\.00 USD/,
   );
   assert.match(
     html,
-    /<dt>Savings this month<\/dt><dd><span class="ui-money">\$1,167\.60 USD/,
+    /<dt>Savings this month<\/dt><dd><span class="tabular-nums">\$1,167\.60 USD/,
   );
   assert.doesNotMatch(html, /Net worth is incomplete/);
   assert.match(
     html,
-    /<dt>United States<\/dt><dd><span class="ui-money">\$12,350\.00 USD/,
+    /<dt>United States<\/dt><dd><span class="tabular-nums">\$12,350\.00 USD/,
   );
   assert.match(
     html,
-    /<dt>India<\/dt><dd><span class="ui-money">₹50,000\.00 INR/,
+    /<dt>India<\/dt><dd><span class="tabular-nums">₹50,000\.00 INR/,
   );
   assert.match(html, new RegExp(`<time dateTime="${today}">`));
   assert.match(html, /<strong>Payroll deposit<\/strong><p>Salary · /);
-  assert.match(html, /\+<span class="ui-money">\$2,450\.00 USD/);
+  assert.match(html, /\+<span class="tabular-nums">\$2,450\.00 USD/);
   assert.match(html, /<strong>Grocery store<\/strong><p>Uncategorized · /);
   assert.match(html, /-\$82\.40 USD/);
   assert.match(
     html,
-    /Electric utility<\/dt><dd><span class="ui-money">\$96\.00 USD/,
+    /Electric utility<\/dt><dd><span class="tabular-nums">\$96\.00 USD/,
   );
   assert.match(html, /href="\/bills"[^>]*>View payment calendar<\/a>/);
   assert.match(html, /href="\/transactions"[^>]*>View all transactions<\/a>/);
@@ -373,10 +373,14 @@ test("TC-FE-002 the overview shows the API's net worth, savings, accounts and pa
     /Additional account balance|November 2026 preview|1,590/,
   );
   assert.match(html, /class="dashboard-chart" aria-hidden="true"/);
-  const table = html.match(
-    /<details><summary>View monthly cash flow values<\/summary>(.*?)<\/details>/,
-  )?.[1];
+  // The values are in the page's HTML, but hidden until the owner opens them.
+  const [, values, table] =
+    html.match(
+      /View monthly cash flow values<\/button>(<div[^>]*class="dashboard-cashflow-values[^"]*"[^>]*>)(.*?<\/table>)/,
+    ) ?? [];
   assert.ok(table);
+  assert.match(values, /data-state="closed"/);
+  assert.match(values, /data-\[state=closed\]:hidden/);
   assert.match(
     table,
     /<caption[^>]*>Monthly net cash flow of USD accounts<\/caption>/,
@@ -392,7 +396,7 @@ test("TC-FE-002 the reporting currency comes from the URL", async () => {
   assert.match(html, /<a aria-current="true" href="\?currency=INR">INR<\/a>/);
   assert.match(
     html,
-    /<dt>Net worth<\/dt><dd><span class="ui-money">₹12,950\.00 INR/,
+    /<dt>Net worth<\/dt><dd><span class="tabular-nums">₹12,950\.00 INR/,
   );
   assert.match(html, /USD activity isn(?:&#x27;|')t included/);
 });
@@ -401,11 +405,11 @@ test("TC-FE-003 an incomplete net worth names the accounts behind it", async () 
   const html = await overview("incomplete");
   assert.match(
     html,
-    /<dt>Net worth<\/dt><dd><span class="ui-money">Unavailable/,
+    /<dt>Net worth<\/dt><dd><span class="tabular-nums">Unavailable/,
   );
   assert.match(
     html,
-    /<dt>Savings this month<\/dt><dd><span class="ui-money">Unavailable/,
+    /<dt>Savings this month<\/dt><dd><span class="tabular-nums">Unavailable/,
   );
   assert.match(html, /Net worth is incomplete\. [^<]*Brokerage, Plaid other\./);
   assert.match(html, /2 accounts without a balance or type/);
@@ -420,7 +424,10 @@ test("TC-FE-002 a new owner sees how to start instead of zeros", async () => {
 
 test("TC-FE-003 an API failure is shown without signing the owner out", async () => {
   const html = await overview("down");
-  assert.match(html, /role="alert"><h2>Your overview is unavailable<\/h2>/);
+  assert.match(
+    html,
+    /role="alert"[^>]*>.*?<h2>Your overview is unavailable<\/h2>/,
+  );
 });
 
 test("the home route shows the overview with a skip link and mobile navigation", async () => {
@@ -436,7 +443,7 @@ test("the home route shows the overview with a skip link and mobile navigation",
   )?.[0];
   assert.ok(mobile);
   assert.match(mobile, /aria-current="page"[^>]*>Home<\/a>/);
-  assert.match(mobile, /popovertarget="workspace-more"[^>]*>More<\/button>/i);
-  assert.match(mobile, /id="workspace-more" popover="auto"/);
-  assert.match(mobile, /href="\/imports"[^>]*>Documents<\/a>/);
+  // The More menu is a shadcn/ui popover, rendered when opened. The end-to-end tests
+  // open it.
+  assert.match(mobile, /aria-haspopup="dialog"[^>]*>More<\/button>/);
 });

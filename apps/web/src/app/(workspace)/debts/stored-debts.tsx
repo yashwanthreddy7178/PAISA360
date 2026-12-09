@@ -1,15 +1,28 @@
 "use client";
 
 import { useRef, type FormEvent, type ReactNode } from "react";
+import { DateField, SelectField, TextField } from "@/components/fields";
 import {
-  DateField,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ChevronDownIcon, MoreHorizontalIcon } from "lucide-react";
+import {
   Failure as FailureText,
+  PageDialog,
   useDialog,
   useSave as useActionSave,
-} from "../../../components/ui/editing";
-import { EmptyState, ErrorState } from "../../../components/ui/feedback";
-import { Button, TextField } from "../../../components/ui/form";
-import { Money } from "../../../components/ui/money";
+} from "@/components/editing";
+import { EmptyState, ErrorState } from "@/components/feedback";
+import { Button } from "@/components/ui/button";
+import { Money } from "@/components/money";
 import { trimDecimal } from "../../../lib/decimal";
 import {
   createDebt,
@@ -91,11 +104,7 @@ export function StoredDebts({
       ) : (
         <>
           <p role="status">{notice}</p>
-          {reopen.failure && (
-            <p className={styles.failed} role="alert">
-              {reopen.failure}
-            </p>
-          )}
+          {reopen.failure && <FailureText message={reopen.failure} />}
           {open.length ? (
             <ul className={styles.list}>
               {open.map((debt) => (
@@ -104,34 +113,40 @@ export function StoredDebts({
                   debt={debt}
                   account={debt.account_id && accountNames[debt.account_id]}
                 >
-                  <details className={styles.menu}>
-                    <summary aria-label={`Actions for ${debt.name}`}>
-                      ···
-                    </summary>
-                    <div className={styles.options}>
+                  {/* Not modal: a modal menu that opens a dialog can leave the
+                      page unclickable. */}
+                  <DropdownMenu modal={false}>
+                    <DropdownMenuTrigger asChild>
                       <Button
-                        className={styles.secondary}
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Actions for ${debt.name}`}
+                      >
+                        <MoreHorizontalIcon aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
                         aria-label={`Edit ${debt.name}`}
-                        onClick={() => openDialog({ kind: "edit", debt })}
+                        onSelect={() => openDialog({ kind: "edit", debt })}
                       >
                         Edit
-                      </Button>
-                      <Button
-                        className={styles.secondary}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
                         aria-label={`Record a rate change for ${debt.name}`}
-                        onClick={() => openDialog({ kind: "rate", debt })}
+                        onSelect={() => openDialog({ kind: "rate", debt })}
                       >
                         Rate change
-                      </Button>
-                      <Button
-                        className={styles.secondary}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        variant="destructive"
                         aria-label={`Close ${debt.name}`}
-                        onClick={() => openDialog({ kind: "close", debt })}
+                        onSelect={() => openDialog({ kind: "close", debt })}
                       >
                         Close
-                      </Button>
-                    </div>
-                  </details>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </DebtRow>
               ))}
             </ul>
@@ -147,43 +162,52 @@ export function StoredDebts({
             </Button>
           </div>
           {closed.length > 0 && (
-            <details className={styles.closed}>
-              <summary>Closed debts ({closed.length})</summary>
-              <ul className={styles.list}>
-                {closed.map((debt) => (
-                  <DebtRow
-                    key={debt.id}
-                    debt={debt}
-                    account={debt.account_id && accountNames[debt.account_id]}
-                  >
-                    <Button
-                      className={styles.secondary}
-                      aria-label={`Reopen ${debt.name}`}
-                      disabled={reopen.pending}
-                      onClick={() =>
-                        reopen.save(
-                          () => setDebtClosed(debt.id, false),
-                          `${debt.name} reopened.`,
-                        )
-                      }
+            <Collapsible className={styles.closed}>
+              <CollapsibleTrigger asChild>
+                <Button variant="ghost" className="group">
+                  Closed debts ({closed.length})
+                  <ChevronDownIcon
+                    aria-hidden="true"
+                    className="transition-transform group-data-[state=open]:rotate-180"
+                  />
+                </Button>
+              </CollapsibleTrigger>
+              {/* Kept in the page while closed, so reopening stays one step. */}
+              <CollapsibleContent
+                forceMount
+                className="data-[state=closed]:hidden"
+              >
+                <ul className={styles.list}>
+                  {closed.map((debt) => (
+                    <DebtRow
+                      key={debt.id}
+                      debt={debt}
+                      account={debt.account_id && accountNames[debt.account_id]}
                     >
-                      Reopen
-                    </Button>
-                  </DebtRow>
-                ))}
-              </ul>
-            </details>
+                      <Button
+                        variant="outline"
+                        aria-label={`Reopen ${debt.name}`}
+                        disabled={reopen.pending}
+                        onClick={() =>
+                          reopen.save(
+                            () => setDebtClosed(debt.id, false),
+                            `${debt.name} reopened.`,
+                          )
+                        }
+                      >
+                        Reopen
+                      </Button>
+                    </DebtRow>
+                  ))}
+                </ul>
+              </CollapsibleContent>
+            </Collapsible>
           )}
         </>
       )}
-      <dialog
-        {...dialog}
-        className={styles.dialog}
-        aria-labelledby="debt-dialog-title"
-      >
+      <PageDialog dialog={dialog} title={action ? titles[action.kind] : ""}>
         {action && (
           <>
-            <h2 id="debt-dialog-title">{titles[action.kind]}</h2>
             {action.kind === "add" ? (
               <AddDebtForm
                 today={today}
@@ -209,7 +233,7 @@ export function StoredDebts({
             )}
           </>
         )}
-      </dialog>
+      </PageDialog>
     </section>
   );
 }
@@ -276,7 +300,7 @@ type FormProps = {
 };
 
 function Failure({ message }: { message: string }) {
-  return <FailureText message={message} className={styles.failed} />;
+  return <FailureText message={message} />;
 }
 
 function FormActions({
@@ -290,7 +314,7 @@ function FormActions({
 }) {
   return (
     <div className={styles.actions}>
-      <Button className={styles.secondary} onClick={onCancel}>
+      <Button variant="outline" onClick={onCancel}>
         Cancel
       </Button>
       <Button type="submit" disabled={pending}>
@@ -354,18 +378,10 @@ function AddDebtForm({
         required
         maxLength={120}
       />
-      <div className="ui-field">
-        <label htmlFor="debt-currency">Currency</label>
-        <select
-          id="debt-currency"
-          className="ui-input"
-          name="currency"
-          defaultValue="USD"
-        >
-          <option value="USD">USD</option>
-          <option value="INR">INR</option>
-        </select>
-      </div>
+      <SelectField label="Currency" name="currency" defaultValue="USD">
+        <option value="USD">USD</option>
+        <option value="INR">INR</option>
+      </SelectField>
       <TextField
         name="originalPrincipal"
         label="Amount borrowed"
@@ -406,29 +422,19 @@ function AddDebtForm({
         hint="For example, 9.5 for 9.5% a year. It applies from the start date."
         error={errors.annualRatePercent}
       />
-      <div className="ui-field">
-        <label htmlFor="debt-account">Linked account (optional)</label>
-        <select
-          id="debt-account"
-          className="ui-input"
-          name="accountId"
-          defaultValue=""
-          aria-invalid={errors.accountId ? true : undefined}
-          aria-describedby={errors.accountId ? "debt-account-error" : undefined}
-        >
-          <option value="">No linked account</option>
-          {accounts.map(({ id, name, currency }) => (
-            <option key={id} value={id}>
-              {name} ({currency})
-            </option>
-          ))}
-        </select>
-        {errors.accountId && (
-          <p id="debt-account-error" className="ui-field-error">
-            {errors.accountId}
-          </p>
-        )}
-      </div>
+      <SelectField
+        label="Linked account (optional)"
+        name="accountId"
+        defaultValue=""
+        error={errors.accountId}
+      >
+        <option value="">No linked account</option>
+        {accounts.map(({ id, name, currency }) => (
+          <option key={id} value={id}>
+            {name} ({currency})
+          </option>
+        ))}
+      </SelectField>
       <Failure message={failure} />
       <FormActions pending={pending} label="Save debt" onCancel={onCancel} />
     </form>
@@ -579,7 +585,7 @@ function CloseDebt({
       </p>
       <Failure message={failure} />
       <div className={styles.actions}>
-        <Button className={styles.secondary} onClick={onCancel}>
+        <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
         <Button

@@ -16,25 +16,6 @@
   gap: 16px;
 }
 
-.accounts-screen .ui-button {
-  font-size: 14px;
-}
-
-.accounts-connect-link {
-  display: inline-flex;
-  align-items: center;
-}
-
-.accounts-screen .accounts-secondary {
-  border-color: var(--workspace-line);
-  background: var(--workspace-surface);
-  color: var(--workspace-brand);
-}
-
-.accounts-screen .accounts-secondary:hover {
-  border-color: var(--workspace-brand);
-}
-
 .accounts-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -92,40 +73,6 @@
   text-align: end;
 }
 
-.accounts-row-menu {
-  position: relative;
-}
-
-.accounts-row-menu summary {
-  display: grid;
-  min-height: 44px;
-  place-items: center;
-  border-radius: 8px;
-  color: var(--workspace-muted);
-  cursor: pointer;
-  list-style: none;
-}
-
-.accounts-row-menu summary::-webkit-details-marker {
-  display: none;
-}
-
-.accounts-row-menu summary:hover {
-  background: var(--workspace-selected);
-}
-
-.accounts-row-options {
-  position: absolute;
-  z-index: 1;
-  inset-inline-end: 0;
-  display: flex;
-  gap: 6px;
-  padding: 6px;
-  border: 1px solid var(--workspace-line);
-  border-radius: 8px;
-  background: var(--workspace-surface);
-}
-
 .accounts-footer {
   display: flex;
   align-items: center;
@@ -168,31 +115,6 @@
   font-weight: 600;
 }
 
-.accounts-dialog {
-  width: min(calc(100% - 32px), 440px);
-  max-height: calc(100dvh - 32px);
-  margin: auto;
-  overflow: auto;
-  padding: 20px;
-  border: 1px solid var(--workspace-line);
-  border-radius: 16px;
-  background: var(--workspace-surface);
-  color: var(--workspace-ink);
-}
-
-.accounts-dialog::backdrop {
-  background: #142d2a66;
-}
-
-.accounts-dialog h2 {
-  font-weight: 600;
-}
-
-.accounts-dialog > h2 {
-  margin-bottom: 12px;
-  font-size: 20px;
-}
-
 .accounts-form {
   display: grid;
   gap: 12px;
@@ -200,13 +122,4 @@
 
 .accounts-form .accounts-actions {
   justify-content: flex-end;
-}
-
-.accounts-reconnect {
-  display: inline-block;
-  margin-top: 4px;
-  color: var(--workspace-brand);
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: underline;
 }

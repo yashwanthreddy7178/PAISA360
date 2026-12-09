@@ -1,17 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { DateField, SelectField, TextField } from "@/components/fields";
+import { FieldError } from "@/components/ui/field";
 import {
-  DateField,
   EditorDialog,
   EditorNotice,
   Failure as FailureText,
   useOpenEditor,
   useSave as useActionSave,
-} from "../../../components/ui/editing";
-import { Button, TextField } from "../../../components/ui/form";
-import { Money } from "../../../components/ui/money";
+} from "@/components/editing";
+import { Button } from "@/components/ui/button";
+import { Money } from "@/components/money";
 import { recordPayroll, recordReceipt } from "./actions";
 import {
   type DeductionLine,
@@ -45,8 +46,6 @@ export function IncomeEditor({
 }) {
   return (
     <EditorDialog<Editing>
-      className={styles.dialog}
-      titleId="income-dialog-title"
       title={(editing) =>
         editing.kind === "payroll" ? "Add expected pay" : "Record pay received"
       }
@@ -92,7 +91,7 @@ export function ReceiptButton({
   const open = useOpenEditor<Editing>();
   return (
     <Button
-      className={styles.secondary}
+      variant="outline"
       aria-label={label}
       onClick={() => open({ kind: "receipt", entry })}
     >
@@ -104,7 +103,7 @@ export function ReceiptButton({
 type FormProps = { onDone: (message: string) => void; onCancel: () => void };
 
 function Failure({ message }: { message: string }) {
-  return <FailureText message={message} className={styles.failed} />;
+  return <FailureText message={message} />;
 }
 
 function Actions({
@@ -118,7 +117,7 @@ function Actions({
 }) {
   return (
     <div className={styles.actions}>
-      <Button className={styles.secondary} onClick={onCancel}>
+      <Button variant="outline" onClick={onCancel}>
         Cancel
       </Button>
       <Button type="submit" disabled={pending}>
@@ -146,7 +145,6 @@ function PayrollForm({
   ]);
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
   const form = useRef<HTMLFormElement>(null);
-  const accountSelect = useId();
 
   if (accounts.length === 0) {
     return (
@@ -158,7 +156,7 @@ function PayrollForm({
           first.
         </p>
         <div className={styles.actions}>
-          <Button className={styles.secondary} onClick={onCancel}>
+          <Button variant="outline" onClick={onCancel}>
             Close
           </Button>
         </div>
@@ -205,26 +203,19 @@ function PayrollForm({
       noValidate
       aria-busy={pending}
     >
-      <div className="ui-field">
-        <label htmlFor={accountSelect}>Deposit account</label>
-        <select
-          id={accountSelect}
-          className="ui-input"
-          name="accountId"
-          value={accountId}
-          onChange={(event) => setAccountId(event.target.value)}
-          aria-invalid={errors.accountId ? true : undefined}
-        >
-          {accounts.map(({ id, name, currency: code }) => (
-            <option key={id} value={id}>
-              {name} ({code})
-            </option>
-          ))}
-        </select>
-        {errors.accountId && (
-          <p className="ui-field-error">{errors.accountId}</p>
-        )}
-      </div>
+      <SelectField
+        label="Deposit account"
+        name="accountId"
+        value={accountId}
+        onChange={setAccountId}
+        error={errors.accountId}
+      >
+        {accounts.map(({ id, name, currency: code }) => (
+          <option key={id} value={id}>
+            {name} ({code})
+          </option>
+        ))}
+      </SelectField>
       <div className={styles.pair}>
         <DateField
           label="Pay period starts"
@@ -278,7 +269,7 @@ function PayrollForm({
               error={errors[`deduction-amount-${index}`]}
             />
             <Button
-              className={styles.secondary}
+              variant="outline"
               aria-label={`Remove deduction ${index + 1}`}
               onClick={() =>
                 setLines(
@@ -293,10 +284,10 @@ function PayrollForm({
           </div>
         ))}
         {errors.deductions && (
-          <p className={styles.failed}>{errors.deductions}</p>
+          <FieldError role={undefined}>{errors.deductions}</FieldError>
         )}
         <Button
-          className={styles.secondary}
+          variant="outline"
           disabled={lines.length >= DEDUCTION_LIMIT}
           onClick={() => setLines([...lines, { name: "", amount: "" }])}
         >

@@ -2,8 +2,19 @@
 
 import Link from "next/link";
 import { useRef, useState, useTransition, type FormEvent } from "react";
-import { Button } from "../../../components/ui/form";
-import { Money } from "../../../components/ui/money";
+import { SelectField } from "@/components/fields";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Money } from "@/components/money";
 import {
   type ConfirmResult,
   type PreviewResult,
@@ -154,21 +165,23 @@ export function ImportPanel({
         noValidate
         aria-busy={pending}
       >
-        <fieldset className={styles.kinds}>
-          <legend>What are you importing?</legend>
-          {(Object.keys(formats) as ImportKind[]).map((option) => (
-            <label key={option}>
-              <input
-                type="radio"
-                name="kind"
-                value={option}
-                checked={kind === option}
-                onChange={() => reset(option)}
-              />{" "}
-              {formats[option].label}
-            </label>
-          ))}
-        </fieldset>
+        <FieldSet className={styles.kinds}>
+          <FieldLegend variant="label">What are you importing?</FieldLegend>
+          <RadioGroup
+            name="kind"
+            value={kind}
+            onValueChange={(option) => reset(option as ImportKind)}
+          >
+            {(Object.keys(formats) as ImportKind[]).map((option) => (
+              <Field key={option} orientation="horizontal">
+                <RadioGroupItem id={`import-kind-${option}`} value={option} />
+                <FieldLabel htmlFor={`import-kind-${option}`}>
+                  {formats[option].label}
+                </FieldLabel>
+              </Field>
+            ))}
+          </RadioGroup>
+        </FieldSet>
         {targets === null ? (
           <p role="alert">
             {kind === "statement" ? "Accounts" : "Debts"} are unavailable right
@@ -179,57 +192,57 @@ export function ImportPanel({
             {kind === "statement" ? (
               <>
                 Statements import into an active manual account.{" "}
-                <Link href="/accounts#add-manual-account">
-                  Add a manual account
-                </Link>{" "}
+                <Button asChild variant="link" className="h-auto p-0">
+                  <Link href="/accounts#add-manual-account">
+                    Add a manual account
+                  </Link>
+                </Button>{" "}
                 first.
               </>
             ) : (
               <>
                 Repayment schedules attach to a stored debt.{" "}
-                <Link href="/debts#add-debt">Add a debt</Link> first.
+                <Button asChild variant="link" className="h-auto p-0">
+                  <Link href="/debts#add-debt">Add a debt</Link>
+                </Button>{" "}
+                first.
               </>
             )}
           </p>
         ) : (
           <>
-            <div className="ui-field">
-              <label htmlFor="import-target">
-                {kind === "statement" ? "Import into" : "Debt"}
-              </label>
-              <select
-                id="import-target"
-                className="ui-input"
-                name="target"
-                key={kind}
-                onChange={() => reset()}
-              >
-                {targets.map(({ id, name, currency }) => (
-                  <option key={id} value={id}>
-                    {name} ({currency})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="ui-field">
-              <label htmlFor="import-file">File</label>
-              <input
+            <SelectField
+              key={kind}
+              label={kind === "statement" ? "Import into" : "Debt"}
+              name="target"
+              onChange={() => reset()}
+            >
+              {targets.map(({ id, name, currency }) => (
+                <option key={id} value={id}>
+                  {name} ({currency})
+                </option>
+              ))}
+            </SelectField>
+            <Field>
+              <FieldLabel htmlFor="import-file">File</FieldLabel>
+              <Input
                 id="import-file"
                 ref={fileInput}
                 type="file"
                 name="file"
                 accept={formats[kind].accept}
+                aria-describedby="import-file-hint"
                 onChange={() => {
                   setPreview(null);
                   setMessage(null);
                 }}
               />
-              <p>
+              <FieldDescription id="import-file-hint">
                 {kind === "statement" ? "CSV" : "CSV or text PDF"}, up to 256
                 KB. The first row must be <code>{formats[kind].header}</code>
                 {kind === "schedule" && ", ending with a TOTAL row"}.
-              </p>
-            </div>
+              </FieldDescription>
+            </Field>
             <Button type="submit" disabled={pending}>
               {pending && !preview ? "Reading…" : "Preview"}
             </Button>
@@ -245,7 +258,11 @@ export function ImportPanel({
       {done && (
         <p role="status">
           {done.text}{" "}
-          {done.href && <Link href={done.href}>View transactions</Link>}
+          {done.href && (
+            <Button asChild variant="link" className="h-auto p-0">
+              <Link href={done.href}>View transactions</Link>
+            </Button>
+          )}
         </p>
       )}
       {preview && input && (
@@ -372,14 +389,16 @@ function PreviewTable({
         <p>And {preview.rows.length - SHOWN_ROWS} more rows.</p>
       )}
       {review && (
-        <label className={styles.review}>
-          <input
-            type="checkbox"
+        <Field orientation="horizontal" className={styles.review}>
+          <Checkbox
+            id="import-reviewed"
             checked={reviewed}
-            onChange={(event) => onReview(event.target.checked)}
-          />{" "}
-          I compared every value above with the PDF.
-        </label>
+            onCheckedChange={(checked) => onReview(checked === true)}
+          />
+          <FieldLabel htmlFor="import-reviewed">
+            I compared every value above with the PDF.
+          </FieldLabel>
+        </Field>
       )}
       <Button
         disabled={pending || !canConfirm(preview, reviewed)}

@@ -393,19 +393,19 @@ test("TC-FE-006 the budgets page shows the month's plan, spending and review", a
   );
   assert.match(
     html,
-    /<dt>Planned<\/dt><dd><span class="ui-money">\$1,700\.00 USD<\/span><\/dd><dd>Plus <span class="ui-money">\$100\.00 USD<\/span> carried over/,
+    /<dt>Planned<\/dt><dd><span class="tabular-nums">\$1,700\.00 USD<\/span><\/dd><dd>Plus <span class="tabular-nums">\$100\.00 USD<\/span> carried over/,
   );
   assert.match(
     html,
-    /<dt>Spent<\/dt><dd><span class="ui-money">\$1,865\.00 USD/,
+    /<dt>Spent<\/dt><dd><span class="tabular-nums">\$1,865\.00 USD/,
   );
   assert.match(
     html,
-    /<dt>Remaining<\/dt><dd><span class="ui-money">-\$65\.00 USD<\/span><\/dd><dd>Over budget/,
+    /<dt>Remaining<\/dt><dd><span class="tabular-nums">-\$65\.00 USD<\/span><\/dd><dd>Over budget/,
   );
   assert.match(
     html,
-    /<span>Housing<\/span><span class="feature-detail"><span class="ui-money">\$1,300\.00 USD<\/span> of <span class="ui-money">\$1,000\.00 USD<\/span> · over by <span class="ui-money">\$300\.00 USD/,
+    /<span>Housing<\/span><span class="feature-detail"><span class="tabular-nums">\$1,300\.00 USD<\/span> of <span class="tabular-nums">\$1,000\.00 USD<\/span> · over by <span class="tabular-nums">\$300\.00 USD/,
   );
   assert.match(html, /aria-label="Groceries: 85% used"/);
   assert.match(
@@ -423,7 +423,7 @@ test("TC-FE-006 the budgets page shows the month's plan, spending and review", a
   assert.match(await page("/budgets", "empty"), /No budgets for /);
   assert.match(
     await page("/budgets", "down"),
-    /role="alert"><h2>Budgets are unavailable/,
+    /role="alert"[^>]*>.*?<h2>Budgets are unavailable/,
   );
 });
 
@@ -432,19 +432,19 @@ test("TC-FE-006 the income page shows received, expected and pending pay", async
   assert.ok(queries.get("synthetic").includes("payroll"));
   assert.match(
     html,
-    /<dt>Received<\/dt><dd><span class="ui-money">\$2,450\.00 USD/,
+    /<dt>Received<\/dt><dd><span class="tabular-nums">\$2,450\.00 USD/,
   );
   assert.match(
     html,
-    /<dt>Pending<\/dt><dd><span class="ui-money">\$4,900\.00 USD/,
+    /<dt>Pending<\/dt><dd><span class="tabular-nums">\$4,900\.00 USD/,
   );
   assert.match(
     html,
-    /<dt>Expected<\/dt><dd><span class="ui-money">\$2,450\.00 USD<\/span><\/dd><dd>Next paycheck, /,
+    /<dt>Expected<\/dt><dd><span class="tabular-nums">\$2,450\.00 USD<\/span><\/dd><dd>Next paycheck, /,
   );
   assert.match(
     html,
-    /<p>Received · [A-Z][a-z]{2} \d{1,2} · Gross <span class="ui-money">\$2,800\.00 USD<\/span>, deductions <span class="ui-money">\$350\.00 USD/,
+    /<p>Received · [A-Z][a-z]{2} \d{1,2} · Gross <span class="tabular-nums">\$2,800\.00 USD<\/span>, deductions <span class="tabular-nums">\$350\.00 USD/,
   );
   assert.match(html, /<p>Overdue, expected · /);
   assert.match(html, /<h2>Payroll assumptions<\/h2>/);
@@ -452,7 +452,7 @@ test("TC-FE-006 the income page shows received, expected and pending pay", async
   assert.match(await page("/income", "empty"), /No payroll yet/);
   assert.match(
     await page("/income", "down"),
-    /role="alert"><h2>Income is unavailable/,
+    /role="alert"[^>]*>.*?<h2>Income is unavailable/,
   );
 });
 
@@ -462,20 +462,20 @@ test("TC-FE-007 the reports page summarizes the chosen month and currency", asyn
   assert.ok(queries.get("synthetic").includes(`reports/financial?${range}`));
   assert.match(
     html,
-    /<dt>Net cash flow<\/dt><dd>\+<span class="ui-money">₹1,690\.00 INR/,
+    /<dt>Net cash flow<\/dt><dd>\+<span class="tabular-nums">₹1,690\.00 INR/,
   );
   assert.match(html, /<dt>Savings rate<\/dt><dd>34\.5%<\/dd>/);
   assert.match(
     html,
-    /<dt>Net worth<\/dt><dd><span class="ui-money">₹12,950\.00 INR/,
+    /<dt>Net worth<\/dt><dd><span class="tabular-nums">₹12,950\.00 INR/,
   );
   assert.match(
     html,
-    /<span>Uncategorized<\/span><span class="feature-detail"><span class="ui-money">₹1,610\.00 INR<\/span> · 50%/,
+    /<span>Uncategorized<\/span><span class="feature-detail"><span class="tabular-nums">₹1,610\.00 INR<\/span> · 50%/,
   );
   assert.match(
     html,
-    /<span>Groceries<\/span><span class="feature-detail"><span class="ui-money">₹400\.00 INR<\/span> · 12%/,
+    /<span>Groceries<\/span><span class="feature-detail"><span class="tabular-nums">₹400\.00 INR<\/span> · 12%/,
   );
   assert.doesNotMatch(html, /Salary/);
   assert.ok(
@@ -485,7 +485,7 @@ test("TC-FE-007 the reports page summarizes the chosen month and currency", asyn
   );
   assert.match(
     html,
-    /<a aria-current="true" href="\/reports\?month=2026-11&amp;currency=INR">INR<\/a>/,
+    /<a(?=[^>]*aria-current="true")(?=[^>]*href="\/reports\?month=2026-11&amp;currency=INR")[^>]*>INR<\/a>/,
   );
   assert.match(html, /href="\/reports\?month=2026-10&amp;currency=INR"/);
   assert.doesNotMatch(html, /\+\$1,690|34%<|Net worth history|Debt repayment/);
@@ -493,7 +493,7 @@ test("TC-FE-007 the reports page summarizes the chosen month and currency", asyn
   const incomplete = await page("/reports?month=2026-11", "incomplete");
   assert.match(
     incomplete,
-    /<dt>Net cash flow<\/dt><dd><span class="ui-money">Unavailable/,
+    /<dt>Net cash flow<\/dt><dd><span class="tabular-nums">Unavailable/,
   );
   assert.match(incomplete, /<dt>Savings rate<\/dt><dd>Unavailable/);
   assert.match(
@@ -503,7 +503,7 @@ test("TC-FE-007 the reports page summarizes the chosen month and currency", asyn
   assert.match(await page("/reports", "empty"), /Nothing to report for /);
   assert.match(
     await page("/reports", "down"),
-    /role="alert"><h2>Reports are unavailable/,
+    /role="alert"[^>]*>.*?<h2>Reports are unavailable/,
   );
 });
 

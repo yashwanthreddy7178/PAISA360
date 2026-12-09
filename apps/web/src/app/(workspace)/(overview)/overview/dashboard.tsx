@@ -1,6 +1,12 @@
 import Link from "next/link";
-import { EmptyState, ErrorState } from "../../../../components/ui/feedback";
-import { Money } from "../../../../components/ui/money";
+import { EmptyState, ErrorState } from "@/components/feedback";
+import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Money } from "@/components/money";
 import { todayUtc } from "../../accounts/account-view";
 import { readFinance } from "../../../../lib/finance-api";
 import {
@@ -82,9 +88,9 @@ export async function Dashboard({
           </span>
         </p>
       </div>
-      <Link href="/accounts" className="ui-button dashboard-accounts-link">
-        View accounts
-      </Link>
+      <Button asChild variant="outline" className="dashboard-accounts-link">
+        <Link href="/accounts">View accounts</Link>
+      </Button>
     </header>
   );
 
@@ -111,9 +117,9 @@ export async function Dashboard({
           title="Nothing to show yet"
           message="Connect a bank or add a manual account, and your net worth, cash flow and payments appear here."
           action={
-            <Link className="ui-button" href="/accounts/connect">
-              Connect account
-            </Link>
+            <Button asChild>
+              <Link href="/accounts/connect">Connect account</Link>
+            </Button>
           }
         />
       </div>
@@ -215,30 +221,40 @@ export async function Dashboard({
               currency to see it.
             </p>
           )}
-          <details>
-            <summary>View monthly cash flow values</summary>
-            <table>
-              <caption className="sr-only">
-                Monthly net cash flow of {currency} accounts
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Month</th>
-                  <th scope="col">Net cash flow</th>
-                </tr>
-              </thead>
-              <tbody>
-                {months.map(({ month, label, net }) => (
-                  <tr key={month}>
-                    <th scope="row">{label}</th>
-                    <td>
-                      <Money amount={net} currency={currency} />
-                    </td>
+          <Collapsible>
+            <CollapsibleTrigger asChild>
+              <Button variant="link" className="h-auto px-0">
+                View monthly cash flow values
+              </Button>
+            </CollapsibleTrigger>
+            {/* Kept in the page while closed, so its values are in the HTML. */}
+            <CollapsibleContent
+              forceMount
+              className="dashboard-cashflow-values data-[state=closed]:hidden"
+            >
+              <table>
+                <caption className="sr-only">
+                  Monthly net cash flow of {currency} accounts
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Month</th>
+                    <th scope="col">Net cash flow</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </details>
+                </thead>
+                <tbody>
+                  {months.map(({ month, label, net }) => (
+                    <tr key={month}>
+                      <th scope="row">{label}</th>
+                      <td>
+                        <Money amount={net} currency={currency} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CollapsibleContent>
+          </Collapsible>
         </section>
 
         <section

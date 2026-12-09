@@ -1,6 +1,6 @@
 import type { components } from "@paisa360/api-client";
-import { EmptyState, ErrorState } from "../../../components/ui/feedback";
-import { Money } from "../../../components/ui/money";
+import { EmptyState, ErrorState } from "@/components/feedback";
+import { Money } from "@/components/money";
 import { compareDecimal } from "../../../lib/decimal";
 import { monthLabel, readMonth, todayUtc } from "../../../lib/months";
 import { FeatureHeader } from "../_shell/feature-screen";

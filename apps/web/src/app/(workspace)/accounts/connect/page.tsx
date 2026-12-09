@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FeatureHeader } from "../../_shell/feature-screen";
+import { Button } from "@/components/ui/button";
 import styles from "./connect.module.css";
 import { PlaidConnect } from "./plaid-connect";
 
@@ -12,9 +13,9 @@ export default function ConnectAccountPage() {
         title="Connect an account"
         description="Secure read-only bank connectivity"
       >
-        <Link className={`ui-button ${styles.linkButton}`} href="/accounts">
-          Back to accounts
-        </Link>
+        <Button asChild variant="outline">
+          <Link href="/accounts">Back to accounts</Link>
+        </Button>
       </FeatureHeader>
       <section className="feature-card feature-panel">
         <h2>Connect with Plaid</h2>
@@ -28,12 +29,9 @@ export default function ConnectAccountPage() {
           For Indian institutions and unsupported lenders, use manual tracking
           or import.
         </p>
-        <Link
-          className={`ui-button ${styles.linkButton}`}
-          href="/accounts#add-manual-account"
-        >
-          Add manual account
-        </Link>
+        <Button asChild variant="outline">
+          <Link href="/accounts#add-manual-account">Add manual account</Link>
+        </Button>
       </section>
     </div>
   );

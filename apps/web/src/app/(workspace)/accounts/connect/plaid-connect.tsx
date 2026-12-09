@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { PlaidLinkSession } from "../../../../components/plaid/link-session";
-import { Button } from "../../../../components/ui/form";
+import { Button } from "@/components/ui/button";
 import { createLinkToken, exchangePublicToken } from "./plaid-actions";
 import { PlaidConnections } from "./plaid-connections";
 
@@ -89,7 +89,9 @@ export function PlaidConnect() {
           >
             Retry saving
           </Button>
-          <Button onClick={start}>Start again</Button>
+          <Button variant="outline" onClick={start}>
+            Start again
+          </Button>
         </>
       ) : state.step === "connected" ? (
         <p role="status">Connection saved. Account import is pending.</p>

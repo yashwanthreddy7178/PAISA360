@@ -260,7 +260,7 @@ test("PFA1-126 the page lists stored debts and offers them to the forecast", asy
   assert.ok(html.includes("$18,000.00"));
   assert.match(html, /<dt>Annual rate<\/dt><dd>Unavailable<\/dd>/);
   assert.match(html, /aria-label="Actions for Synthetic car loan"/);
-  assert.match(html, /<summary>Closed debts \(1\)<\/summary>/);
+  assert.match(html, />Closed debts \((?:<!-- -->)?1(?:<!-- -->)?\)</);
   assert.match(html, /aria-label="Reopen Synthetic paid-off card"/);
   assert.doesNotMatch(html, /aria-label="Actions for Synthetic paid-off card"/);
   assert.match(html, /<button[^>]*id="add-debt"[^>]*>Add a debt<\/button>/);
@@ -306,7 +306,7 @@ test("PFA1-126 an owner without debts sees how to start", async () => {
 
 test("PFA1-126 an API failure is shown without signing the owner out", async () => {
   const html = await debtsPage("down");
-  assert.match(html, /role="alert"><h2>Debts are unavailable<\/h2>/);
+  assert.match(html, /role="alert"[^>]*>.*?<h2>Debts are unavailable<\/h2>/);
   assert.doesNotMatch(html, /id="add-debt"/);
   assert.ok(html.includes("Repayment strategy"));
   const withoutAccounts = await debtsPage("accounts-down");

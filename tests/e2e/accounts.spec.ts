@@ -22,7 +22,7 @@ test("TC-FE-004 an owner adds, renames and archives manual accounts", async ({
 
   const renamed = unique("E2E everyday");
   await page.getByLabel(`Actions for ${checking}`).click();
-  await page.getByRole("button", { name: `Rename ${checking}` }).click();
+  await page.getByRole("menuitem", { name: `Rename ${checking}` }).click();
   const rename = page.getByRole("dialog");
   await rename.getByLabel("Account name").fill(renamed);
   await rename.getByRole("button", { name: "Save name" }).click();
@@ -30,7 +30,7 @@ test("TC-FE-004 an owner adds, renames and archives manual accounts", async ({
   await expect(page.getByRole("heading", { name: renamed })).toBeVisible();
 
   await page.getByLabel(`Actions for ${card}`).click();
-  await page.getByRole("button", { name: `Archive ${card}` }).click();
+  await page.getByRole("menuitem", { name: `Archive ${card}` }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Archive account" })

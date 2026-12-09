@@ -51,8 +51,7 @@
   text-transform: uppercase;
 }
 
-.workspace-sidebar nav,
-.workspace-more:popover-open {
+.workspace-sidebar nav {
   display: grid;
   gap: 8px;
 }
@@ -166,23 +165,5 @@
   .workspace-mobile-nav > button[data-active="true"] {
     color: var(--workspace-brand);
     font-weight: 600;
-  }
-
-  .workspace-more {
-    position: fixed;
-    inset: auto 16px 70px;
-    max-height: calc(100dvh - 100px);
-    margin: 0;
-    overflow: auto;
-    padding: 8px;
-    border: 1px solid var(--workspace-line);
-    border-radius: 12px;
-    background: var(--workspace-surface);
-    color: var(--workspace-ink);
-    box-shadow: 0 8px 24px #142d2a26;
-  }
-
-  .workspace-more a {
-    min-height: 44px;
   }
 }

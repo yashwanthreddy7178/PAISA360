@@ -2,15 +2,17 @@
 
 import type { components } from "@paisa360/api-client";
 import { useState, type FormEvent } from "react";
+import { DateField, SelectField, TextField } from "@/components/fields";
 import {
-  DateField,
   Failure,
-  SelectField,
+  PageDialog,
   useDialog,
   useSave as useActionSave,
-} from "../../../components/ui/editing";
-import { Button, TextField } from "../../../components/ui/form";
-import { Money } from "../../../components/ui/money";
+} from "@/components/editing";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Money } from "@/components/money";
 import { trimDecimal } from "../../../lib/decimal";
 import { acceptSuggestion, dismissSuggestion } from "./actions";
 import {
@@ -60,7 +62,7 @@ export function BillSuggestions({
         and see it in the payment calendar.
       </p>
       <p role="status">{notice}</p>
-      <Failure message={dismissal.failure} className={styles.failed} />
+      <Failure message={dismissal.failure} />
       {suggestions === null ? (
         <p role="alert">Suggestions are unavailable right now.</p>
       ) : suggestions.length === 0 ? (
@@ -85,6 +87,7 @@ export function BillSuggestions({
                   Track as a bill
                 </Button>
                 <Button
+                  variant="outline"
                   disabled={dismissal.pending}
                   aria-label={`Dismiss ${item.merchant}`}
                   onClick={() => dismiss(item)}
@@ -96,20 +99,14 @@ export function BillSuggestions({
           ))}
         </ul>
       )}
-      <dialog
-        {...dialog}
-        className={styles.dialog}
-        aria-labelledby="suggestion-dialog-title"
+      <PageDialog
+        dialog={dialog}
+        title={tracking ? `Track ${tracking.merchant} as a bill` : ""}
       >
         {tracking && (
-          <>
-            <h2 id="suggestion-dialog-title">
-              Track {tracking.merchant} as a bill
-            </h2>
-            <TrackForm suggestion={tracking} onDone={finish} onCancel={close} />
-          </>
+          <TrackForm suggestion={tracking} onDone={finish} onCancel={close} />
         )}
-      </dialog>
+      </PageDialog>
     </section>
   );
 }
@@ -184,7 +181,9 @@ function TrackForm({
         required
         error={errors.amount}
       />
-      {errors.currency && <p className="ui-field-error">{errors.currency}</p>}
+      {errors.currency && (
+        <FieldError role={undefined}>{errors.currency}</FieldError>
+      )}
       <DateField
         label="First due date"
         name="firstDueOn"
@@ -220,13 +219,21 @@ function TrackForm({
         required
         error={errors.reminderDays}
       />
-      <label className={styles.check}>
-        <input type="checkbox" name="remindersEnabled" defaultChecked /> Remind
-        me in the app
-      </label>
-      <Failure message={failure} className={styles.failed} />
+      <Field orientation="horizontal">
+        <Checkbox
+          id="suggestion-reminders"
+          name="remindersEnabled"
+          defaultChecked
+        />
+        <FieldLabel htmlFor="suggestion-reminders">
+          Remind me in the app
+        </FieldLabel>
+      </Field>
+      <Failure message={failure} />
       <div className={styles.actions}>
-        <Button onClick={onCancel}>Cancel</Button>
+        <Button variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Add bill"}
         </Button>
