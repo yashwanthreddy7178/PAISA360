@@ -35,7 +35,7 @@ On macOS or Linux, use `.venv/bin/python` in place of the Windows virtual enviro
 
 The [monorepo smoke workflow](.github/workflows/monorepo-smoke.yml) runs TC-ENV-005 on pull requests targeting `release` or `release/**`, such as `release/12.15`. It builds both apps, checks their HTTP responses in E0, verifies container teardown, and checks secret ignore rules using synthetic paths.
 
-The [API contract workflow](.github/workflows/api-contract.yml) and [secret scan workflow](.github/workflows/secret-scan.yml) run on pushes to `main` and on pull requests targeting those same release branches. EarlyBird scans tracked files in the checked-out snapshot and sets the minimum severity and confidence to high for both reporting and failure. Detected secret values are masked in logs. Push scans run after GitHub accepts the push and cover the snapshot at that event. Local setup requires no EarlyBird install or hook.
+The [API contract workflow](.github/workflows/api-contract.yml) and [secret scan workflow](.github/workflows/secret-scan.yml) run on pushes to `main` and on pull requests targeting those same release branches. The contract workflow also runs on pull requests targeting `main`. EarlyBird scans tracked files in the checked-out snapshot and sets the minimum severity and confidence to high for both reporting and failure. Detected secret values are masked in logs. Push scans run after GitHub accepts the push and cover the snapshot at that event. Local setup requires no EarlyBird install or hook.
 
 For release-branch pull requests, the expected GitHub check names are `smoke`, `contract`, `migrations`, and `earlybird`. Configure required checks on the matching release branches to enforce them before merge. Select only checks triggered for the target branch. A passing historical run verifies execution; branch rules control enforcement.
 
@@ -43,7 +43,7 @@ For release-branch pull requests, the expected GitHub check names are `smoke`, `
 
 - For web dependencies, use `npm install --save-exact --workspace @paisa360/web <package>@<version>` and review the manifest and root lockfile together. Verify with `npm ci` and `npm audit`.
 - For Python, update direct runtime dependencies in `apps/api/pyproject.toml` and update the exact pins and SHA-256 hashes in `apps/api/requirements.lock.txt` and `tests/requirements-dev.lock.txt` as needed. Include any changed transitive dependencies and hashes for distributions used on supported platforms. Keep platform markers and the setuptools pin aligned with the build configuration. In a fresh virtual environment, verify with `python -m pip install --require-hashes --only-binary :all: --no-binary plaid-python --no-deps -r apps/api/requirements.lock.txt -r tests/requirements-dev.lock.txt` and `python -m pip check`. With pipx installed, run `pipx run --spec pip-audit==2.10.1 pip-audit --no-deps --disable-pip -r apps/api/requirements.lock.txt -r tests/requirements-dev.lock.txt`.
-- Update runtime pins, matching manifest constraints, and this README together. Record why a dependency is needed, review its license and advisory results, and get owner approval before adding paid packages or services.
+- Update runtime pins, matching manifest constraints, and this README together. Record why a dependency is needed, and review its license and advisory results.
 
 ## Engineering checks
 
@@ -61,7 +61,7 @@ python -m pre_commit install
 python -m pre_commit run --all-files
 ```
 
-On macOS or Linux, activate with `source .venv/bin/activate` and use `npm`. Keep the environment active when committing so pre-commit can run the pinned Python tools. The hook checks source and tooling changes before each commit. CI also runs the checks after a clean install. Use the [PR checklist](.github/pull_request_template.md) for financial integrity, owner isolation, and release review.
+On macOS or Linux, activate with `source .venv/bin/activate` and use `npm`. Keep the environment active when committing so pre-commit can run the pinned Python tools. The hook checks source and tooling changes before each commit. CI also runs the checks after a clean install. Work through the short [PR checklist](.github/pull_request_template.md) before merging.
 
 ## Documentation
 

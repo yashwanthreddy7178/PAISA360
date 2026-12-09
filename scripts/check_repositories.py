@@ -25,8 +25,8 @@ from paisa360_api.modules.accounts.domain.entities import Account
 from paisa360_api.modules.accounts.infrastructure.balances import SqlBalanceRepository
 from paisa360_api.modules.accounts.infrastructure.repository import SqlAccountRepository
 from paisa360_api.modules.export.reader import financial_record_reader
-from paisa360_api.modules.jobs.domain.job import PLAID_TRANSACTION_SYNC, Job
-from paisa360_api.modules.jobs.infrastructure.outbox import SqlOutboxWriter
+from paisa360_api.modules.jobs.job import PLAID_TRANSACTION_SYNC, Job
+from paisa360_api.modules.jobs.outbox import SqlOutboxWriter
 from paisa360_api.modules.ledger.domain.entities import JournalEntry, Posting
 from paisa360_api.modules.plaid.connections import PlaidConnections
 from paisa360_api.modules.plaid.credentials import PlaidCredentialStore

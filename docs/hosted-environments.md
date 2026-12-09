@@ -17,7 +17,7 @@ In E2 and E3, the API refuses to start without `DATABASE_URL`, `SUPABASE_URL`, `
 
 ## How a release reaches E2
 
-1. A pull request into `release/**` runs the E1, database, contract, image and secret-scan checks.
+1. A pull request into `release/**` runs the database, contract, image and secret-scan checks.
 2. After the merge, **Deploy E2 (PFA1-90)** runs [deploy_api_lambda.py](../scripts/deploy_api_lambda.py). The script:
    1. Builds the `web` target once and pushes it to ECR, tagged with the commit. A rerun reuses the image already pushed for that commit.
    2. Scans that digest with Trivy, and stops on any secret or a critical vulnerability that has a fix. Nothing has changed at this point. The SBOM and the scan report are kept with the log.
@@ -26,7 +26,7 @@ In E2 and E3, the API refuses to start without `DATABASE_URL`, `SUPABASE_URL`, `
    5. Smoke-tests the function URL. It expects readiness 200, an unknown session 401 and sign-out 204.
    6. Points the Plaid worker at the same digest, gives it only the database and Plaid settings, and runs it once. The run must succeed and report how many jobs it processed.
    7. Records the commit, image digest, scan result and migration revision in the job summary, and keeps the log, SBOM and scan report as artifacts.
-3. E3 reuses that digest without rebuilding (`--image-digest`), only after the owner approves it. See [E3 production](#e3-production). The promotion scans the digest again, because vulnerabilities are published after an image is built.
+3. E3 reuses that digest without rebuilding (`--image-digest`) when you promote it by hand. See [Promoting a release](#promoting-a-release). The promotion scans the digest again, because vulnerabilities are published after an image is built.
 
 Pushes deploy automatically only when the repository variable `E2_DEPLOY_ENABLED` is `true`. You can run the workflow manually at any time.
 
@@ -193,7 +193,7 @@ E3 holds the owner's real financial data. It's defined here, but nothing creates
 | Image | Built from the release branch | The digest E2 tested, promoted with `--image-digest`. E3's deploy role can pull images but not push them |
 | Database TLS | `verify-full`, checked by the deploy script | `verify-full`, checked by the deploy script and again by the API at startup |
 | Backups | None needed | Paisa360's own, from PFA1-116. See [Backups](#backups) |
-| Deployment | Automatic on merge once `E2_DEPLOY_ENABLED` is `true` | By hand, one approved digest at a time |
+| Deployment | Automatic on merge once `E2_DEPLOY_ENABLED` is `true` | By hand, one digest at a time, after it passes E2 |
 
 ### Settings
 
@@ -248,7 +248,7 @@ On the Trial plan, an Item is used when Paisa360 exchanges Link's public token f
 
 One case still uses an Item without a connection. If Plaid exchanges the token but the database write fails straight after, the access token is lost. The page says the connection couldn't be saved, and linking again uses another Item. To see how many Items remain, check the Plaid Dashboard.
 
-There's no E3 workflow yet: environment promotion (PFA1-99) adds one. Until then, the owner runs the deploy script by hand with these values, as for a [rollback](#rollback). The script also needs `E3_DEPLOY_ENABLED=true` in its environment, set only after the checklist below is approved. Without it, the script refuses E3 before reading any other setting.
+There's no E3 workflow yet: environment promotion (PFA1-99) adds one. Until then, the owner runs the deploy script by hand with these values, as for a [rollback](#rollback). The script also needs `E3_DEPLOY_ENABLED=true` in its environment, set only once you have worked through the [go-live checklist](#go-live-checklist). Without it, the script refuses E3 before reading any other setting.
 
 ### TLS
 
@@ -271,13 +271,22 @@ E3 runs on Supabase's Free plan, which gives no backups you can restore. Paisa36
 
 Before promoting a release that includes a migration, check that a recent backup exists: migrations only move forward.
 
+### Promoting a release
+
+After go-live, each release reaches E3 like this:
+
+1. Merge into the release branch and check that **Deploy E2** passed. Copy the image digest from its job summary.
+2. If the release includes a migration, check that a recent [backup](#backups) exists.
+3. With the `e3` settings and `E3_DEPLOY_ENABLED=true` in the environment, run `python scripts/deploy_api_lambda.py --environment e3 --image-digest sha256:<digest>`. It scans the digest again, migrates, deploys and smoke-tests.
+4. Check that the Vercel production deployment runs the same commit.
+
 A Free project also pauses after 7 days of low activity. While it's paused, the app can't sign in or load data. Restore it from the Supabase dashboard within 90 days; after that, it can't be restored there.
 
 ### Go-live checklist
 
-The owner approves each step. Nothing on this list happens automatically.
+Nothing on this list happens automatically.
 
-1. Approve the providers and monthly costs in [Providers and costs](#providers-and-costs).
+1. Check that the plans and limits in [Providers and costs](#providers-and-costs) still fit.
 2. Create the production Supabase project on the Free plan in `us-west-2`, with the owner and the runtime role, as in [Supabase staging project](#2-supabase-staging-project). Don't reuse the E2 project.
 3. Create the GitHub environment `e3` with the [settings](#settings) above. Limit deployment branches to `release/*`, and add the owner as a required reviewer if the repository's plan allows it.
 4. Add `e3` to `environments` in `terraform.tfvars`. Check that `terraform plan` adds only E3's deploy role, execution role and log groups, then apply it.

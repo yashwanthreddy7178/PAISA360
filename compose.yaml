@@ -17,13 +17,6 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
-  cache:
-    image: redis:7-alpine
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
   migrate:
     # postgres OS user in the postgres:17 Debian image
     user: '999:999'
@@ -47,8 +40,6 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
-      cache:
-        condition: service_healthy
     build:
       context: .
       dockerfile: infrastructure/docker/dev.Dockerfile

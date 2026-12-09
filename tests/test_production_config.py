@@ -80,13 +80,16 @@ class HostedStartupTest(unittest.TestCase):
             "SUPABASE_PUBLISHABLE_KEY, PAISA360_OWNER_ID.",
         )
 
-    def test_local_environments_start_without_hosted_settings(self) -> None:
-        for environment in ("e0", "e1"):
-            with (
-                self.subTest(environment=environment),
-                patch.dict(os.environ, {"APP_ENV": environment}, clear=True),
-            ):
-                create_app()
+    def test_e0_starts_without_hosted_settings(self) -> None:
+        with patch.dict(os.environ, {"APP_ENV": "e0"}, clear=True):
+            create_app()
+
+    def test_retired_e1_label_is_rejected(self) -> None:
+        with (
+            patch.dict(os.environ, {"APP_ENV": "e1"}, clear=True),
+            self.assertRaisesRegex(ValueError, "APP_ENV must be e0, e2, or e3"),
+        ):
+            create_app()
 
     def test_e3_requires_a_database_url_that_verifies_tls(self) -> None:
         base = VERIFIED.split("?")[0]

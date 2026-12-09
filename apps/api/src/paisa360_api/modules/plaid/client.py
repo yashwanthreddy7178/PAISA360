@@ -1,6 +1,6 @@
 """The Plaid API client for this environment (PFA1-135).
 
-E0, E1 and E2 talk to Plaid's Sandbox. E3 talks to Plaid's Production environment, which the
+E0 and E2 talk to Plaid's Sandbox. E3 talks to Plaid's Production environment, which the
 owner's Trial plan opens to real banks. `Settings` already refuses Production anywhere but
 E3, and this checks again, so a mistake in one place can't send real credentials elsewhere.
 """

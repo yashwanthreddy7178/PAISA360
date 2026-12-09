@@ -1,27 +1,27 @@
 # Paisa360 architecture review
 
-Review draft for [PFA1-17](https://yashwanth91007178.atlassian.net/browse/PFA1-17). The architecture supports the private-owner manual finance MVP first, then read-only US bank linking in Plaid Sandbox. The diagrams describe the proposed system through the Sandbox phase. [Requirements](../requirements.md) · [Architecture baseline](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=557075)
+Tracked in [PFA1-17](https://yashwanth91007178.atlassian.net/browse/PFA1-17). The architecture supports the private-owner manual finance MVP first, then read-only US bank linking through Plaid. The diagrams describe the system through the Sandbox phase. [Requirements](../requirements.md) · [Architecture baseline](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=557075)
 
 ## Architecture decisions
 
-All six decisions are **Proposed**. Owner review is pending for each decision. For each ADR, Yashwanth can record the outcome (accept, revise, or defer), date, and any conditions on PFA1-17.
+All six decisions are in effect, and the code follows them. To change one, update its row in the same change as the code.
 
 | ADR | Decision and rationale | Alternatives considered | Consequences and review checks |
 | --- | --- | --- | --- |
-| ADR-001 | Use a modular monolith for the financial backend. A single backend keeps early operations manageable and simplifies transactions across related use cases. | Independently deployed services offer independent scaling and release schedules but add network contracts and distributed transaction concerns. | Keep identity, accounts, ledger, planning, and integrations behind explicit module interfaces. Adapters implement ports, and workers call application use cases. Review import direction and cross-module write ownership. |
+| ADR-001 | Use a modular monolith for the financial backend. A single backend keeps early operations manageable and simplifies transactions across related use cases. | Independently deployed services offer independent scaling and release schedules but add network contracts and distributed transaction concerns. | Keep each feature in its own package with explicit interfaces. Accounts, ledger and transactions use ports and adapters, and the other features are plain modules. See [Frozen layers](#frozen-layers). Review import direction and cross-module write ownership. |
 | ADR-002 | Use PostgreSQL and decimal arithmetic for durable, auditable financial records. Database transactions and constraints protect related writes. | Integer minor units suit fixed-precision amounts but need separate precision rules for rates, quantities, and intermediate calculations. | Define currency scales and rounding points. Preserve original amounts and rate provenance. Verify balanced journals, atomic rejection of invalid postings, and incomplete valuation when FX rates are missing. |
 | ADR-003 | Put bank providers behind adapters so provider-specific data and failures stay outside the finance domain. | Calling the Plaid SDK directly from use cases is quicker initially but spreads provider types and behavior into core code. | Keep the first adapter narrow. Normalize provider data, preserve source identifiers, and test with synthetic fixtures. An India aggregator adapter depends on authorized partner eligibility. |
 | ADR-004 | Keep bank connectivity read-only to meet tracking needs with limited provider permissions. | Manual-only data entry avoids provider exposure but omits linked accounts. Payment-enabled connectivity adds money movement outside product scope. | Start with Sandbox accounts and transactions. Review provider products, consent, repair and disconnect, and verify that browser responses omit access tokens. |
-| ADR-005 | Persist background work in a PostgreSQL transactional outbox so the state change and job intent commit together. | Publishing directly to Redis can lose work between database commit and broker publication. Polling and processing directly from PostgreSQL is a simpler alternative if broker operations become unnecessary. | Introduce Redis/Celery with background sync. Design for at-least-once delivery and idempotent processing. Verify a replay creates zero duplicate postings and advances the cursor only after the matching changes commit. |
+| ADR-005 | Persist background work in a PostgreSQL transactional outbox so the state change and job intent commit together. | Publishing directly to Redis can lose work between database commit and broker publication. Polling and processing directly from PostgreSQL is a simpler alternative if broker operations become unnecessary. | A scheduled worker polls the outbox in PostgreSQL. A Redis and Celery transport was built first, but hosted environments never used it, so it was removed. Design for at-least-once delivery and idempotent processing. Verify a replay creates zero duplicate postings and advances the cursor only after the matching changes commit. |
 | ADR-006 | Promote immutable artifacts so E3 runs the same release content validated in E2. | Rebuilding separately per environment allows build-time variation and weakens evidence that the validated artifact is the deployed one. | Keep environment settings and secrets external to the artifact. Compare E2 and E3 digests and record owner approval before E3 deployment. Review how browser-visible Next.js configuration stays compatible with a single build. |
 
 ## Accounts and ledger module boundaries
 
-Accounts and ledger split their code into layers under `apps/api/src/paisa360_api/modules/<feature>`, and so do transactions and jobs. Domain contains standard-library financial types. Application owns use cases and ports and depends on domain. Infrastructure implements application ports for persistence or external services. Presentation holds HTTP request models. Both outer layers can use their own domain and application packages. Wire adapters to use cases in the API composition root.
+Accounts and ledger split their code into layers under `apps/api/src/paisa360_api/modules/<feature>`, and so do transactions. Domain contains standard-library financial types. Application owns use cases and ports and depends on domain. Infrastructure implements application ports for persistence or external services. Presentation holds HTTP request models. Both outer layers can use their own domain and application packages. Wire adapters to use cases in the API composition root.
 
 `AccountRepository` scopes account lookup to the authenticated owner. `JournalRepository` scopes journal lookup the same way and stages new entries and postings in the caller's transaction. The ledger owns its journal and posting types. A posting refers to an account by ID, so ledger does not import the accounts module. Posting rules and database transaction enforcement belong to the subsequent ledger and persistence work.
 
-The installed-wheel architecture tests check imports inside each layer, including relative imports. They reject framework and provider imports in domain and application, dependencies from inner layers to outer layers, and direct imports between feature modules. Run `python -m unittest discover -s tests -v` with the wheel installed. The [monorepo smoke workflow](../../.github/workflows/monorepo-smoke.yml) uploads those results and the TC-BE-006 contract check as `api-foundation-<sha>`. [PFA1-33](https://yashwanth91007178.atlassian.net/browse/PFA1-33)
+The installed-wheel architecture tests check imports inside each layer, including relative imports. They reject framework and provider imports in domain and application, dependencies from inner layers to outer layers, and direct imports between feature modules. Run `python -m unittest discover -s tests -v` with the wheel installed. The [monorepo smoke workflow](../../.github/workflows/monorepo-smoke.yml) runs them against the installed wheel, along with the TC-BE-006 contract check. [PFA1-33](https://yashwanth91007178.atlassian.net/browse/PFA1-33)
 
 ## One package per feature
 
@@ -39,10 +39,16 @@ Consequences:
 
 - The package root holds only shared code: entry points, settings, sign-in, dependencies, errors, decimals, shared request types (`api_types.py`) and the `UnitOfWork` interface. `persistence/` holds only the ORM models, database sessions and the SQL unit of work. The architecture test fails if a feature file is added to either.
 - A feature's top-level files, such as `routes.py`, may import other features. For example, the dashboard in `reports/` reads budgets and recurring-expense suggestions. Layer folders still may not import other features.
-- A new feature starts as `modules/<feature>/routes.py`, and adds layers when it has a model worth isolating.
+- A new feature starts as `modules/<feature>/routes.py`. Since the layers were [frozen](#frozen-layers), it stays as plain modules.
 - Routes, operation IDs, responses and the OpenAPI document are unchanged. Logger names follow module paths, so logs from Plaid Link and the initial sync now come from `paisa360_api.modules.plaid.link` and `paisa360_api.modules.plaid.initial_sync`.
 
 [apps/api/README.md](../../apps/api/README.md) maps each feature to its package.
+
+## Frozen layers
+
+The layers stay as they are. Accounts, ledger and transactions keep theirs, no other feature adds layers, and these three don't add new ones. Jobs had layers too, and was flattened into plain modules once its layers held one small file each. Each layer adds folders, interfaces and indirection, and most features work well as plain modules, including the Plaid integration. The import checks still protect the ledger and accounts.
+
+The architecture test fails if a feature adds a layer folder that `FROZEN_LAYERS` in [tests/test_api_architecture.py](../../tests/test_api_architecture.py) doesn't list. New code can go into an existing layer, or into a plain module in the feature package. Flattening a layer away is allowed: remove it from `FROZEN_LAYERS` in the same change.
 
 ## Dependency injection and transactions
 
@@ -50,7 +56,7 @@ Pass `ApiDependencies` to `create_app` to supply a bank provider and a unit-of-w
 
 `Depends(get_bank_provider)` exposes the configured read-only provider port without opening a database transaction. Pass an adapter to the app factory or use FastAPI's `dependency_overrides` in tests. Dependencies return HTTP 503 when their adapters are unconfigured. The PostgreSQL and Plaid implementations can plug into these contracts as they are introduced.
 
-TC-BE-005 tests atomic writes with an in-memory SQLite transaction and synthetic records, including a rollback when the handler raises and when a deferred constraint rejects the commit. The [monorepo smoke workflow](../../.github/workflows/monorepo-smoke.yml) uploads the installed-wheel results as `api-foundation-<sha>`. [PFA1-34](https://yashwanth91007178.atlassian.net/browse/PFA1-34)
+TC-BE-005 tests atomic writes with an in-memory SQLite transaction and synthetic records, including a rollback when the handler raises and when a deferred constraint rejects the commit. The [monorepo smoke workflow](../../.github/workflows/monorepo-smoke.yml) runs these tests against the installed wheel. [PFA1-34](https://yashwanth91007178.atlassian.net/browse/PFA1-34)
 
 ## C4 system context
 
@@ -81,14 +87,12 @@ flowchart LR
         Web["Web · Next.js PWA"]
         API["API · FastAPI modular monolith"]
         DB[("PostgreSQL · journals, encrypted connections, outbox")]
-        Worker["Worker · Celery, outbox dispatch and sync"]
-        Queue[("Redis · job broker")]
+        Worker["Worker · scheduled outbox polling and sync"]
     end
     Browser -->|"HTTPS"| Web
     Web -->|"Versioned REST API"| API
     API -->|"Transactions and outbox writes"| DB
-    Worker -->|"Relay scans outbox, sync commits data and cursor"| DB
-    Worker -->|"Relay publishes connection IDs, consumers receive jobs"| Queue
+    Worker -->|"Claims due outbox jobs, commits data and cursor"| DB
     API -->|"HTTPS · token creation, exchange and connection lifecycle"| Plaid
     Plaid -->|"HTTPS · signed webhooks"| API
     Worker -->|"HTTPS · read-only sync"| Plaid
@@ -99,7 +103,7 @@ flowchart LR
 
 ## Plaid Link and initial sync sequence
 
-The API participant represents server-side use cases reached through the web application or the provider webhook endpoint. Access tokens are confined to authorized API and worker processes, encrypted storage, and TLS requests to Plaid. Queue messages carry connection IDs. Browser responses and logs omit access tokens. [Plaid integration specification](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=65670)
+The API participant represents server-side use cases reached through the web application or the provider webhook endpoint. Access tokens are confined to authorized API and worker processes, encrypted storage, and TLS requests to Plaid. Outbox jobs carry connection IDs. Browser responses and logs omit access tokens. [Plaid integration specification](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=65670)
 
 ```mermaid
 sequenceDiagram
@@ -107,9 +111,7 @@ sequenceDiagram
     box Paisa360 server boundary
         participant API as FastAPI
         participant DB as PostgreSQL
-        participant Relay as Outbox relay
-        participant Queue as Redis job broker
-        participant Worker as Sync worker
+        participant Worker as Scheduled sync worker
     end
     participant Plaid as Plaid and Link
     Browser->>API: Request Link token using authenticated session
@@ -123,9 +125,7 @@ sequenceDiagram
     Plaid-->>API: Item ID and access token
     API->>DB: Commit owner-scoped connection, encrypted token and outbox event
     API-->>Browser: Connection ID and sync status
-    Relay->>DB: Read committed outbox event
-    Relay->>Queue: Publish connection ID
-    Queue->>Worker: Deliver sync job
+    Worker->>DB: Claim due outbox job, skipping jobs another run has locked
     Worker->>DB: Load active owner-scoped connection
     loop Until final sync page
         Worker->>Plaid: Fetch transaction changes with server-side access token
@@ -145,19 +145,10 @@ sequenceDiagram
 | Application and Plaid | Verify webhook signatures before deduplicating and queuing work. Redact token-bearing request bodies. Back off on transient sync failures, retain the last committed cursor, and show stale freshness to the owner. |
 | Statement upload to parser | Treat CSV/PDF uploads as untrusted. Enforce file and processing bounds and require preview and confirmation before creating ledger postings. |
 | Application to observability | Restrict access to telemetry. Emit correlation IDs and operational status while excluding tokens, statement contents, and raw financial payloads. |
-| CI and environment promotion | Use synthetic financial data in E0–E2, restrict deployment identities, and require E2 evidence and owner approval for E3. |
+| CI and environment promotion | Use synthetic financial data in E0 and E2, restrict deployment identities, and promote to E3 only an image digest that passed in E2. |
 
 Database outages fail readiness. Duplicate events are safe to replay. Missing FX rates yield incomplete valuations. [Security specification](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=163893)
 
-## Open review items
+## Verification
 
-1. Decide how browser requests reach FastAPI and where the application applies session and CSRF checks. Confirm the Next.js configuration approach for immutable promotion.
-2. Define outbox relay ownership, retry limits, and the expected recovery behavior if token exchange succeeds but connection persistence fails.
-3. Agree how disconnect blocks queued sync and how records are retained after provider revocation.
-4. Carry forward the FX rate source and workload assumptions from the requirements review. Record any changes to priorities or scope on PFA1-16.
-
-## Verification and owner acceptance
-
-`TC-SEC-001` uses two synthetic owners. Verify that the resource owner can access an account or connection. Verify that the other owner receives a denial when reading or mutating the same resource, sees zero protected data, and causes zero persisted changes. Include collection queries to verify that another owner's records are absent. Runtime execution and CI evidence are pending the ownership implementation. [QA catalog](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=557094) · [PFA1-49 ownership checks](https://yashwanth91007178.atlassian.net/browse/PFA1-49)
-
-Attach the synthetic CI run to PFA1-17 with the test ID, revision, environment, fixture, expected and actual results, and artifact link. Record owner review for each ADR and link the requirements review before closing the ticket. E0 covers implementation, E1 integration, and E2 validation before any E3 approval.
+Owner isolation is tested with two synthetic owners: the owner can read and change their records, and the other owner sees none of them and changes nothing. CI runs [scripts/check_repositories.py](../../scripts/check_repositories.py), which checks owner-scoped reads and rejected cross-owner writes against PostgreSQL. [tests/test_financial_access.py](../../tests/test_financial_access.py) also covers private exports, and runs when `PAISA360_TEST_DATABASE_URL` points at a migrated database. [PFA1-49 ownership checks](https://yashwanth91007178.atlassian.net/browse/PFA1-49)

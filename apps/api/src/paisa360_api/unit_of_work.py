@@ -3,7 +3,7 @@ from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 
 from paisa360_api.modules.accounts.application.ports import AccountRepository, BalanceRepository
-from paisa360_api.modules.jobs.application.ports import OutboxWriter
+from paisa360_api.modules.jobs.job import OutboxWriter
 from paisa360_api.modules.ledger.application.ports import JournalRepository
 from paisa360_api.modules.transactions.application.ports import ReconciliationRepository
 

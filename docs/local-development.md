@@ -35,7 +35,7 @@ PowerShell accepts the same target names through `python scripts/dev.py <target>
 | Target | Behavior |
 | --- | --- |
 | `setup` | Install the locked npm and Python dependencies and install the API in editable mode into `.venv`. |
-| `dev` | Start local PostgreSQL and Redis, apply migrations, and wait for the API and web health checks. |
+| `dev` | Start local PostgreSQL, apply migrations, and wait for the API and web health checks. |
 | `stop` | Stop and remove the E0 containers and network. |
 | `lint` | Run Ruff and ESLint plus the Ruff and Prettier formatting checks. |
 | `typecheck` | Run mypy and strict TypeScript checks. |
@@ -44,19 +44,11 @@ PowerShell accepts the same target names through `python scripts/dev.py <target>
 | `seed` | Run the synthetic seed command in E0. The [fixture](../tests/fixtures/finance-seed.json) is available for tests. Database seeding requires migrations and the persistence module tracked in [PFA1-23](https://yashwanth91007178.atlassian.net/browse/PFA1-23). |
 | `build` | Produce the Next.js production build and FastAPI wheel locally. |
 
-A clean checkout needs only Docker Compose to run `docker compose up --build --wait`. The optional [.env.example](../.env.example) lists the supported overrides. Redis is private to the Compose network. PostgreSQL listens only on a Unix socket shared with the API and migration containers. Peer authentication maps the migration process to postgres and the API process to e0_api. Existing E0 volumes use the same socket configuration when Compose recreates the containers. The PostgreSQL volume survives ordinary stops. The synthetic runtime login is a member of `paisa360_api`, so the API reaches the tables through the same grants as a hosted environment. For a volume created before revision `0018_api_role`, run `GRANT paisa360_api TO e0_api;` once as `postgres` after migrating. Authenticated testing requires the separate owner configuration below.
+A clean checkout needs only Docker Compose to run `docker compose up --build --wait`. The optional [.env.example](../.env.example) lists the supported overrides. PostgreSQL listens only on a Unix socket shared with the API and migration containers. Peer authentication maps the migration process to postgres and the API process to e0_api. Existing E0 volumes use the same socket configuration when Compose recreates the containers. The PostgreSQL volume survives ordinary stops. The synthetic runtime login is a member of `paisa360_api`, so the API reaches the tables through the same grants as a hosted environment. For a volume created before revision `0018_api_role`, run `GRANT paisa360_api TO e0_api;` once as `postgres` after migrating. Authenticated testing requires the separate owner configuration below.
 
 Open the web app at `http://127.0.0.1:3000/`. The API listens on `http://127.0.0.1:8000/`. Both ports are published to loopback. Application source is mounted read-only and both development servers watch for changes. Keep real financial data and credentials out of E0.
 
 Commands return a nonzero status on failure. For a failed startup, inspect `docker compose logs`, confirm ports 3000 and 8000 are free, and run `make stop` or its PowerShell equivalent before retrying.
-
-## E1 integration
-
-Run `python scripts/check_e1.py` from the repository root with Docker running. Each invocation creates a unique Compose project, a fresh PostgreSQL database, an isolated Redis broker and queue, and a synthetic Sandbox Item. E0 can stay running. E1 publishes no ports and needs no owner login, provider credentials or hosted services.
-
-The check runs Alembic, calls the FastAPI token exchange with a synthetic owner and provider, reads the committed initial-sync job, and sends its ID through Redis to a Celery worker. The worker uses the account import handler and receives the same job a second time. The check requires one imported account, a succeeded job and exactly one processing attempt. The Celery worker uses a separate Python environment because its dependency pins differ from the API. The runner removes its project containers, network and volumes on exit.
-
-The **E1 integration (TC-ENV-002)** Actions workflow supports manual runs with the database and contract suites, and runs the integration check for relevant pull requests. Each run retains its log. An optional self-hosted Linux runner with Docker can execute the same command. E1 uses disposable synthetic data on either runner.
 
 ## Production API image
 
@@ -131,11 +123,11 @@ Set `DATABASE_URL` to enable the SQLAlchemy unit of work and database readiness 
 
 Native Windows processes that use async psycopg need an asyncio selector event loop. The migration check selects it explicitly.
 
-Run `python scripts/check_migrations.py` from the activated venv with `MIGRATION_DATABASE_URL` pointing to a disposable, empty PostgreSQL cluster and a database named `paisa360_migration_test`. The check installs a minimal Auth fixture, verifies the ORM projections against the migrated tables, checks an upgrade rerun with a persisted synthetic account, and executes the ownership and provider constraint tests. [Migration CI](../.github/workflows/database-migrations.yml) uploads the log as `database-migrations-<sha>`.
+Run `python scripts/check_migrations.py` from the activated venv with `MIGRATION_DATABASE_URL` pointing to a disposable, empty PostgreSQL cluster and a database named `paisa360_migration_test`. The check installs a minimal Auth fixture, verifies the ORM projections against the migrated tables, checks an upgrade rerun with a persisted synthetic account, and executes the ownership and provider constraint tests. [Migration CI](../.github/workflows/database-migrations.yml) runs it as part of the database suite.
 
-For the complete suite, start Docker and run `python scripts/check_database.py` from the activated venv. Testcontainers creates two disposable PostgreSQL 17 databases with synthetic fixtures. One exercises a direct upgrade from an empty application schema. The other upgrades populated earlier revisions, checks invalid owner references and duplicate provider IDs, and confirms that two overlapping inserts leave exactly one committed row. Both databases confirm that `paisa360_api` has privileges and a policy on every application table. The session, repository, ledger, reconciliation, balance and finance checks then connect as a runtime role whose only privileges come from `paisa360_api`, as in a hosted environment. CI runs this same command and uploads the evidence log. [PFA1-46](https://yashwanth91007178.atlassian.net/browse/PFA1-46)
+For the complete suite, start Docker and run `python scripts/check_database.py` from the activated venv. Testcontainers creates two disposable PostgreSQL 17 databases with synthetic fixtures. One exercises a direct upgrade from an empty application schema. The other upgrades populated earlier revisions, checks invalid owner references and duplicate provider IDs, and confirms that two overlapping inserts leave exactly one committed row. Both databases confirm that `paisa360_api` has privileges and a policy on every application table. The session, repository, ledger, reconciliation, balance and finance checks then connect as a runtime role whose only privileges come from `paisa360_api`, as in a hosted environment. CI runs this same command. [PFA1-46](https://yashwanth91007178.atlassian.net/browse/PFA1-46)
 
-On the same test database, run `python scripts/check_repositories.py` for TC-BE-002 and TC-BE-005. The check uses synthetic identities through FastAPI and verifies owner-scoped reads, cross-owner update rejection, and shared account, journal and outbox rollback. The migration workflow runs both checks. [PFA1-42](https://yashwanth91007178.atlassian.net/browse/PFA1-42)
+On the same test database, run `python scripts/check_repositories.py` for TC-BE-002 and TC-BE-005. The check uses synthetic identities through FastAPI and verifies owner-scoped reads, cross-owner update rejection, and shared account, journal and outbox rollback. It also runs the Plaid path end to end with a synthetic provider: the token exchange commits the connection and its initial-sync job together, the worker imports the accounts, retries a failure, and lets only one of two concurrent runs claim a job. The migration workflow runs both checks. [PFA1-42](https://yashwanth91007178.atlassian.net/browse/PFA1-42)
 
 Then run `python scripts/check_ledger.py` for TC-LED-001 through TC-LED-004. The migration workflow also runs this check. Ledger operations stage writes in the caller's unit of work. Positive postings are debits and negative postings are credits. Each currency balances independently, and posting amounts must fit `NUMERIC(24,8)` exactly. Card settlement debits the liability and credits the cash asset. FX transfers post against a clearing account in each currency, retain the historical quote, and round the received amount to two decimal places using half-even rounding.
 
@@ -151,7 +143,7 @@ After applying the Alembic head to a local database, sign in. Each part of the f
 - Financial reports use UTC dates and an exclusive end date. Cash-flow conversion uses the latest direct historical FX quote effective by the transaction date. Net worth values each account as of the reporting cutoff date. Missing rates or unclassified linked accounts make the consolidated valuation incomplete. Original amounts, source, freshness, and any rates used remain available in report data and CSV. Existing linked balances gain classification when the account data is refreshed.
 - Invalid requests return a sanitized 422, missing or inaccessible records return 404, and conflicts return 409. Mutations commit before the API returns success. A failed mutation rolls back its changes.
 
-`python scripts/check_database.py` runs `check_finance_features.py` with the other PostgreSQL checks. The database-validation workflow uploads the suite log as its migration evidence artifact.
+`python scripts/check_database.py` runs `check_finance_features.py` with the other PostgreSQL checks.
 
 Correction writes append a full offset of the original postings and can append a linked replacement in the same transaction. The repository exposes append and read operations for journals. Corrections retain the original and add audit records for the owner acting on the journal. [PFA1-43](https://yashwanth91007178.atlassian.net/browse/PFA1-43)
 
@@ -167,11 +159,11 @@ Revision `0001_core_schema` is the first released migration candidate. For later
 
 ## API foundation
 
-The API validates configuration when the FastAPI app factory runs. Native development and Compose use `APP_ENV=e0`, `PLAID_ENV=sandbox`, and `ENABLE_PLAID_LIVE=false` by default. Invalid values stop startup. In E0–E2, either `PLAID_ENV=production` or `ENABLE_PLAID_LIVE=true` stops startup. E3 requires those two live settings to be enabled together when using the production provider.
+The API validates configuration when the FastAPI app factory runs. Native development and Compose use `APP_ENV=e0`, `PLAID_ENV=sandbox`, and `ENABLE_PLAID_LIVE=false` by default. Invalid values stop startup. In E0 and E2, either `PLAID_ENV=production` or `ENABLE_PLAID_LIVE=true` stops startup. E3 requires those two live settings to be enabled together when using the production provider.
 
 Start the installed API with `python -m uvicorn paisa360_api.main:app`. Use `/health/live` for process probes, `/api/v1/health/live` to verify the versioned router, `/openapi.json` for the schema, and `/docs` for interactive documentation. API errors use `application/problem+json` with a stable `code` and a generated `correlationId` that matches the `X-Correlation-ID` response header.
 
-Run `python -m unittest discover -s tests -v` with the API wheel installed. TC-ENV-001 exercises rejected live configuration in E0–E2. TC-BE-006 compares the liveness operations with the shared contract and verifies that E0 serves OpenAPI. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads the installed-wheel test log as `api-foundation-<sha>`. [PFA1-32](https://yashwanth91007178.atlassian.net/browse/PFA1-32)
+Run `python -m unittest discover -s tests -v` with the API wheel installed. TC-ENV-001 exercises rejected live configuration in E0 and E2. TC-BE-006 compares the liveness operations with the shared contract and verifies that E0 serves OpenAPI. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) runs these tests against the installed wheel. [PFA1-32](https://yashwanth91007178.atlassian.net/browse/PFA1-32)
 
 ### Health and metrics
 
@@ -189,7 +181,7 @@ Declare `AuthenticatedOwner` on protected handlers and pass its owner ID to repo
 
 Use `problem_responses(401, 404, 422)` or the statuses applicable to the operation to document the same problem media type FastAPI returns. Validation failures use 422 and `REQUEST_VALIDATION_FAILED`. Error bodies omit raw input and exception details. The correlation ID in the body matches `X-Correlation-ID`.
 
-PFA1-35 checks validated writes and cross-owner denial with synthetic routes and sessions. Full TC-BE-001 and TC-BE-002 coverage depends on the identity and business endpoints. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads the installed-wheel test results. [PFA1-35](https://yashwanth91007178.atlassian.net/browse/PFA1-35)
+PFA1-35 checks validated writes and cross-owner denial with synthetic routes and sessions. Full TC-BE-001 and TC-BE-002 coverage depends on the identity and business endpoints. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) runs them against the installed wheel. [PFA1-35](https://yashwanth91007178.atlassian.net/browse/PFA1-35)
 
 ### Account pagination
 
@@ -197,15 +189,13 @@ Use `AccountPageQuery` for account list query parameters. It accepts a page size
 
 Treat `next_cursor` as opaque. The server signs the cursor with a deployment-supplied key of at least 32 bytes, shared by API replicas. Reuse a cursor with the same owner, sort, and filter. Restart pagination after changing sort or filter or rotating the key. Map `InvalidAccountCursor` to a sanitized 400. Query parameter validation errors return 422.
 
-TC-BE-004 and the pagination portion of TC-BE-002 run against a synthetic SQLite query through the repository port. The production account route and persistence adapter can use this contract when introduced. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads the installed-wheel test results. [PFA1-36](https://yashwanth91007178.atlassian.net/browse/PFA1-36)
+TC-BE-004 and the pagination portion of TC-BE-002 run against a synthetic SQLite query through the repository port. The production account route and persistence adapter can use this contract when introduced. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) runs them against the installed wheel. [PFA1-36](https://yashwanth91007178.atlassian.net/browse/PFA1-36)
 
 ### Background jobs
 
-Stage an outbox job through `UnitOfWork.outbox.enqueue()` in the same transaction as the business change. Give repeat submissions the same job ID. A relay leases due rows before publishing only their IDs. If publishing fails or a delivery disappears, the five-minute lease expires and the row can be published again.
+Stage an outbox job with `SqlOutboxWriter(session).enqueue()`, or `UnitOfWork.outbox.enqueue()`, in the same transaction as the business change. Give repeat submissions the same job ID. There is no broker: the [worker](../apps/api/src/paisa360_api/worker.py) polls the outbox table. Hosted environments run it every minute. Locally, run `python -m paisa360_api.modules.plaid.initial_sync`.
 
-The worker locks the job row and runs the handler inside a savepoint. Successful writes and the succeeded status commit together. A failed handler rolls back its writes and records a sanitized failure code. Failed executions retry after 30, 60, and 120 seconds. The fourth failure moves the job to `dead_letter`. An operator can inspect the durable row and call `JobProcessor.recover()` after resolving the failure. Recovery keeps the original ID and resets the retry count.
-
-The Celery adapter registers the worker task and serializes job IDs as JSON. Configure JSON-only broker acceptance when the Redis-backed Celery app is provisioned. Deployment also needs the PostgreSQL outbox migration, the transaction adapter, and a scheduled relay. The SQLite and mock-Celery tests verify the processing contract in E0. The smoke workflow uploads their log for TC-BE-003 and TC-BE-005. [PFA1-38](https://yashwanth91007178.atlassian.net/browse/PFA1-38)
+Each run claims one due job at a time with `SELECT ... FOR UPDATE SKIP LOCKED`, so concurrent runs never process the same job. The handler runs inside a savepoint. Successful writes and the succeeded status commit together. A failed handler rolls back its writes and records a sanitized failure code. Failed executions retry after 30, 60, and 120 seconds. The fourth failure moves the job to `dead_letter`, and the row stays in the outbox table for inspection. `tests/test_background_processing.py` checks the retry schedule, and `scripts/check_repositories.py` runs the worker against PostgreSQL. [PFA1-38](https://yashwanth91007178.atlassian.net/browse/PFA1-38)
 
 ## Frontend foundation
 
@@ -223,7 +213,7 @@ node --test tests/web/frontend-foundation.test.mjs
 Remove-Item Env:PAISA360_SERVER_CANARY
 ```
 
-The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) uploads the foundation test results and records the E0 dev startup and HTTP checks in its logs. The foundation test verifies environment validation, generated Tailwind CSS, and the absence of the synthetic canary from browser assets and prerendered output. The QA catalog defines TC-FE-004 as session expiry, which needs a session implementation before it can be exercised. [PFA1-24](https://yashwanth91007178.atlassian.net/browse/PFA1-24) · [QA catalog](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=557094)
+The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) runs the foundation test and records the E0 dev startup and HTTP checks in its logs. The foundation test verifies environment validation, generated Tailwind CSS, and the absence of the synthetic canary from browser assets and prerendered output. The QA catalog defines TC-FE-004 as session expiry, which needs a session implementation before it can be exercised. [PFA1-24](https://yashwanth91007178.atlassian.net/browse/PFA1-24) · [QA catalog](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=557094)
 
 ## Workspace shell
 
@@ -280,7 +270,7 @@ In **Settings → Security and privacy**, choose **Download CSV** or **Download 
 
 Set `PAISA360_TEST_DATABASE_URL` to a migrated, disposable PostgreSQL database to run `python -m unittest discover -s tests -p test_financial_access.py`. The test inserts two synthetic owners and checks read, write, import, and export isolation. The disposable database needs the Supabase Auth stub roles and `auth.users(id uuid)` table if it runs outside Supabase.
 
-After `npm run build`, run `node --test tests/web/workspace-shell.test.mjs` to verify navigation destinations, current-page semantics, the skip link, and the mobile disclosure markup. The smoke workflow uploads these results for [PFA1-25](https://yashwanth91007178.atlassian.net/browse/PFA1-25). For TC-FE-001, also check keyboard navigation at desktop and mobile widths. Tab to the skip link and activate it to focus the main content. On mobile, open More with Enter, use Tab to reach its links, and use Escape to close it and return focus to More.
+After `npm run build`, run `node --test tests/web/workspace-shell.test.mjs` to verify navigation destinations, current-page semantics, the skip link, and the mobile disclosure markup. The smoke workflow runs it ([PFA1-25](https://yashwanth91007178.atlassian.net/browse/PFA1-25)). For TC-FE-001, also check keyboard navigation at desktop and mobile widths. Tab to the skip link and activate it to focus the main content. On mobile, open More with Enter, use Tab to reach its links, and use Escape to close it and return focus to More.
 
 ## Shared UI components
 
@@ -288,7 +278,7 @@ Browser components in `apps/web/src/components/ui` use the workspace palette. Us
 
 `Money` takes an API decimal string and its original USD or INR currency, preserves the supplied precision, and shows “Unavailable” for missing or invalid values. A real zero is displayed with its currency. Keep validation and financial calculations in the API.
 
-Run `node --test tests/web/ui-primitives.test.mjs` for the component checks. The smoke workflow uploads their results for [PFA1-26](https://yashwanth91007178.atlassian.net/browse/PFA1-26). For keyboard verification, tab through the field, action, and table scroll region and confirm each focus outline is visible.
+Run `node --test tests/web/ui-primitives.test.mjs` for the component checks. The smoke workflow runs them ([PFA1-26](https://yashwanth91007178.atlassian.net/browse/PFA1-26)). For keyboard verification, tab through the field, action, and table scroll region and confirm each focus outline is visible.
 
 ## Dashboard preview
 
@@ -301,7 +291,7 @@ Open `/` or `/overview` for the dashboard. It renders on the server from `GET /a
 
 Amounts are added and subtracted as exact decimals, never as floating-point numbers. A new owner sees how to connect a bank instead of zeros, and an unavailable API shows an error without signing out.
 
-After `npm run build`, run `node --test tests/web/dashboard.test.mjs` to check both dashboard URLs, currency and unavailable-balance display, and the chart's text equivalent. The smoke workflow uploads the results for [PFA1-27](https://yashwanth91007178.atlassian.net/browse/PFA1-27).
+After `npm run build`, run `node --test tests/web/dashboard.test.mjs` to check both dashboard URLs, currency and unavailable-balance display, and the chart's text equivalent. The smoke workflow runs it ([PFA1-27](https://yashwanth91007178.atlassian.net/browse/PFA1-27)).
 
 ## Accounts preview
 
@@ -424,7 +414,7 @@ Plaid’s published Trial includes both products and allows up to 10 Production 
 
 `GET /api/v1/plaid/capabilities` reports availability to the authenticated owner. `ENABLE_PLAID_LIABILITIES` and `ENABLE_PLAID_INVESTMENTS` default to `false`. Setting either to `true` fails configuration until the product is approved and implemented. Link fetches Transactions only, with two years of history. It also asks for consent to Investments and Liabilities, which Plaid neither fetches nor bills until their endpoints are called, so turning those pages on later needs no re-consent. The Debts and Investments pages offer manual balance tracking if the capability is disabled or unavailable.
 
-After `npm run build`, run `node --test tests/web/accounts.test.mjs` to verify the rendered account information and actions. For interaction verification, create a manual account with a blank balance, edit it, and cancel and confirm archiving. The smoke workflow uploads the render test results for [PFA1-28](https://yashwanth91007178.atlassian.net/browse/PFA1-28).
+After `npm run build`, run `node --test tests/web/accounts.test.mjs` to verify the rendered account information and actions. For interaction verification, create a manual account with a blank balance, edit it, and cancel and confirm archiving. The smoke workflow runs the render test ([PFA1-28](https://yashwanth91007178.atlassian.net/browse/PFA1-28)).
 
 ## Transactions
 
@@ -439,7 +429,7 @@ Changes are made on the same page, in a dialog, and the page reloads its data wi
 
 The list marks split transactions from the `split` flag on `GET /api/v1/transactions`.
 
-After `npm run build`, run `node --test tests/web/transactions.test.mjs` for the filter, render and server action checks. `python scripts/check_database.py` checks the split flag in `check_transaction_filters.py`. The smoke workflow uploads results for [PFA1-29](https://yashwanth91007178.atlassian.net/browse/PFA1-29).
+After `npm run build`, run `node --test tests/web/transactions.test.mjs` for the filter, render and server action checks. `python scripts/check_database.py` checks the split flag in `check_transaction_filters.py`. The smoke workflow runs it ([PFA1-29](https://yashwanth91007178.atlassian.net/browse/PFA1-29)).
 
 ## Workspace feature screens
 
@@ -458,7 +448,7 @@ Each screen has a route folder with its own `page.tsx`, styled with Tailwind cla
 
 Workspace pages show only figures that come from the API. Every page that loads owner data has an unavailable state, from the shared `ErrorState`, and an empty state, from `EmptyState`. An unavailable API never signs the owner out. Settings describes how currencies and dates work today; saved preferences need an API first. The AI Assistant controls stay disabled until the assistant exists.
 
-After `npm run build`, run `node --test tests/web/feature-screens.test.mjs` to verify that each of the eleven routes exists, the static ones render, and `globals.css` is the only stylesheet. It also fails if a workspace source file has a sample-data name, imports one, or writes an amount into the code, such as `$3,500` or `amount: "12350.00"`. Run `node --test tests/web/finance-screens.test.mjs` to render Budgets, Income and Reports against a synthetic API. The smoke workflow uploads both results.
+After `npm run build`, run `node --test tests/web/feature-screens.test.mjs` to verify that each of the eleven routes exists, the static ones render, and `globals.css` is the only stylesheet. It also fails if a workspace source file has a sample-data name, imports one, or writes an amount into the code, such as `$3,500` or `amount: "12350.00"`. Run `node --test tests/web/finance-screens.test.mjs` to render Budgets, Income and Reports against a synthetic API. The smoke workflow runs both.
 
 ### Stored debts
 
@@ -474,7 +464,7 @@ A debt is never deleted. Closing keeps its rates and imported schedules. It remo
 
 In the forecast, **Fill in from a stored debt** copies the name, currency, amount borrowed, minimum payment and rate history. When the debt is linked to an account that has a balance, the lender balance and its date are filled in too. Enter the next due date and any EMI or fee yourself.
 
-`python scripts/check_database.py` runs `check_debts.py` against migrated PostgreSQL. After `npm run build`, run `node --test tests/web/debts.test.mjs` to check the page, its validation and its server actions against a synthetic API. The smoke workflow uploads the results.
+`python scripts/check_database.py` runs `check_debts.py` against migrated PostgreSQL. After `npm run build`, run `node --test tests/web/debts.test.mjs` to check the page, its validation and its server actions against a synthetic API. The smoke workflow runs it.
 
 ## Install and accessibility checks
 
@@ -482,7 +472,7 @@ Paisa360 provides a web app manifest, standalone display settings, and install i
 
 The workspace is online-only. It registers no service worker and writes no app data to Cache Storage. Apply `Cache-Control: private, no-store` to owner-scoped API responses and authenticated views when they are introduced. Keep financial responses, page HTML, and session data out of future offline caches.
 
-After `npm run build`, run `node --test tests/web/pwa.test.mjs` to check the built manifest, icons, document titles, language, and skip links. The smoke workflow uploads the results for [PFA1-31](https://yashwanth91007178.atlassian.net/browse/PFA1-31). Check keyboard navigation and visible focus at desktop and mobile widths, including opening and closing More, opening the cash-flow values table, and using filters and dialogs. Use axe for automated WCAG A and AA checks. Screen reader testing and the session-expiry journey need separate verification.
+After `npm run build`, run `node --test tests/web/pwa.test.mjs` to check the built manifest, icons, document titles, language, and skip links. The smoke workflow runs it ([PFA1-31](https://yashwanth91007178.atlassian.net/browse/PFA1-31)). Check keyboard navigation and visible focus at desktop and mobile widths, including opening and closing More, opening the cash-flow values table, and using filters and dialogs. Use axe for automated WCAG A and AA checks. Screen reader testing and the session-expiry journey need separate verification.
 
 ## End-to-end tests
 

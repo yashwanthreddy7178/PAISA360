@@ -130,13 +130,13 @@ def check_environment(environment: str) -> None:
 
 
 def check_production(requested_digest: str | None) -> None:
-    """Refuse E3 until the owner has approved it, and then only promote a tested digest."""
+    """Refuse E3 until it is switched on, and then only promote a tested digest."""
     # PFA1-91: production stays off until the go-live checklist in
-    # docs/hosted-environments.md is signed off and this is set in the e3 environment.
+    # docs/hosted-environments.md is done and this is set in the e3 environment.
     if os.environ.get("E3_DEPLOY_ENABLED") != "true":
         raise SystemExit(
-            "E3 deployment is disabled. Set E3_DEPLOY_ENABLED=true only after the owner approves "
-            "the E3 checklist in docs/hosted-environments.md."
+            "E3 deployment is disabled. Set E3_DEPLOY_ENABLED=true only after working through "
+            "the go-live checklist in docs/hosted-environments.md."
         )
     if not requested_digest:
         raise SystemExit("E3 promotes the digest E2 tested. Pass --image-digest sha256:<digest>.")

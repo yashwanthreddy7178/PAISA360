@@ -15,7 +15,7 @@ Check our existing Plaid integration in a personal finance app (Paisa360) for op
   - Enrich: only for transaction data from outside Plaid (SELECT-006).
   - Recurring Transactions: an add-later candidate for the Bills page (TXN-016); the 730 days of history already requested covers its 180-day need (TXN-017).
 - Platform: Next.js 16 with react-plaid-link in `apps/web`; FastAPI with plaid-python 47 in `apps/api`.
-- Environments: E0–E2 use Plaid Sandbox. E3 uses Plaid Production through the Trial plan, only after the go-live checklist in `docs/hosted-environments.md`.
+- Environments: E0 and E2 use Plaid Sandbox. E3 uses Plaid Production through the Trial plan, only after the go-live checklist in `docs/hosted-environments.md`.
 
 ## Human tasks
 

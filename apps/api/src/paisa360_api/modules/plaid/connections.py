@@ -10,8 +10,8 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.concurrency import run_in_threadpool
 
-from paisa360_api.modules.jobs.domain.job import PLAID_TRANSACTION_SYNC, Job
-from paisa360_api.modules.jobs.infrastructure.outbox import SqlOutboxWriter
+from paisa360_api.modules.jobs.job import PLAID_TRANSACTION_SYNC, Job
+from paisa360_api.modules.jobs.outbox import SqlOutboxWriter
 from paisa360_api.modules.plaid.credentials import PlaidCredentialStore
 from paisa360_api.modules.plaid.token_crypto import PlaidTokenCipher
 from paisa360_api.persistence.models import Consent, Institution, ProviderConnection

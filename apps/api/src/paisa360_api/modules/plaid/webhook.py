@@ -25,8 +25,8 @@ from urllib3.exceptions import HTTPError
 
 from paisa360_api.config import Settings
 from paisa360_api.errors import problem_responses
-from paisa360_api.modules.jobs.domain.job import PLAID_TRANSACTION_SYNC, Job
-from paisa360_api.modules.jobs.infrastructure.outbox import SqlOutboxWriter
+from paisa360_api.modules.jobs.job import PLAID_TRANSACTION_SYNC, Job
+from paisa360_api.modules.jobs.outbox import SqlOutboxWriter
 from paisa360_api.modules.plaid.client import plaid_client
 from paisa360_api.persistence.models import ProviderConnection
 

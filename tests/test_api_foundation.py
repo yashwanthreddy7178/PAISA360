@@ -14,7 +14,7 @@ from paisa360_api.main import create_app
 
 class ApiConfigurationTest(unittest.TestCase):
     def test_rejects_live_provider_settings_in_lower_environments(self) -> None:
-        for environment in ("e0", "e1", "e2"):
+        for environment in ("e0", "e2"):
             for setting in (
                 {"PLAID_ENV": "production"},
                 {"ENABLE_PLAID_LIVE": "true"},

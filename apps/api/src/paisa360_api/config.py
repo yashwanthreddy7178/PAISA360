@@ -71,8 +71,8 @@ class Settings:
         plaid_env = os.getenv("PLAID_ENV", "sandbox")
         enable_plaid_live = os.getenv("ENABLE_PLAID_LIVE", "false")
 
-        if app_env not in {"e0", "e1", "e2", "e3"}:
-            raise ValueError("APP_ENV must be e0, e1, e2, or e3.")
+        if app_env not in {"e0", "e2", "e3"}:
+            raise ValueError("APP_ENV must be e0, e2, or e3.")
         if plaid_env not in {"sandbox", "production"}:
             raise ValueError("PLAID_ENV must be sandbox or production.")
         if enable_plaid_live not in {"true", "false"}:
@@ -118,7 +118,7 @@ def check_hosted_settings(settings: Settings, required: Iterable[str]) -> None:
     """Refuse to start E2 or E3 without the settings it needs (PFA1-91).
 
     Names every missing setting at once, and never a value. E3 also has to pass
-    `check_production_settings`. E0 and E1 start with whatever is set.
+    `check_production_settings`. E0 starts with whatever is set.
     """
     if settings.app_env not in HOSTED_ENVIRONMENTS:
         return

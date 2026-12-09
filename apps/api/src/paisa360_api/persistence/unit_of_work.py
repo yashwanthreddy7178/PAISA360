@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from paisa360_api.modules.accounts.infrastructure.balances import SqlBalanceRepository
 from paisa360_api.modules.accounts.infrastructure.repository import SqlAccountRepository
-from paisa360_api.modules.jobs.infrastructure.outbox import SqlOutboxWriter
+from paisa360_api.modules.jobs.outbox import SqlOutboxWriter
 from paisa360_api.modules.ledger.infrastructure.repository import SqlJournalRepository
 from paisa360_api.modules.transactions.infrastructure.repository import SqlReconciliationRepository
 from paisa360_api.unit_of_work import UnitOfWork, UnitOfWorkFactory

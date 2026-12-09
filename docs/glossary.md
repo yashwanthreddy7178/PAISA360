@@ -71,13 +71,12 @@ Terms used in the [product requirements](requirements.md) and [architecture revi
 | Functional requirement | A capability the system must provide, such as categorizing transactions or previewing an import. |
 | Nonfunctional requirement (NFR) | A quality, security, or operational constraint, such as owner isolation, accessibility, or backup recovery. |
 | REQ ID | A stable requirement identifier, such as `REQ-LED-001` for the ledger. |
-| ADR (architecture decision record) | A record of an architecture choice, its rationale, alternatives, consequences, review status, and owner decision. |
+| ADR (architecture decision record) | A record of an architecture choice, its rationale, alternatives, and consequences. |
 | TC ID | A stable test-case identifier, such as `TC-BE-006` for the OpenAPI contract or `TC-SEC-001` for cross-owner isolation. |
 | P0, P1, and P2 | Proposed delivery priorities in the requirements draft. P0 covers the manual MVP, P1 covers Plaid Sandbox, and P2 covers advanced finance. |
-| E0, E1, E2, and E3 | Environment labels for implementation, integration, release validation, and production, respectively. E3 deployment requires owner approval. |
+| E0, E2, and E3 | Environment labels for local development, staging, and production, respectively. E1, a separate integration environment, was retired: its check runs in the database suite. E3 is deployed by hand. |
 | Quality gate | A measurable condition that must be satisfied before a delivery stage can exit, such as passing critical tests at E2. |
 | Synthetic fixture | Invented test data with known expected results, such as two fake owners and their accounts for an isolation test. |
-| CI evidence | Results from a continuous integration run, tied to a revision, test case, fixture, and environment. |
 | Artifact digest and immutable promotion | A digest identifies built release content. Immutable promotion deploys the same validated content to E3 using the digest recorded at E2. |
 | RTO and RPO | Recovery time objective is the maximum target time to restore service. Recovery point objective is the maximum acceptable data loss measured in time. |
 | WCAG 2.2 AA | Level AA of the Web Content Accessibility Guidelines version 2.2, the accessibility target in the requirements. |

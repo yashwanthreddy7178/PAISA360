@@ -44,7 +44,7 @@ Paths are under `src/paisa360_api/modules/`. URLs are under `/api/v1` unless the
 | Plaid background sync | not HTTP | `plaid/initial_sync.py` and `plaid/transaction_sync.py`, run by [worker.py](src/paisa360_api/worker.py) through `jobs/` |
 | Synthetic Plaid data | not HTTP | `plaid/sandbox.py` |
 | Ledger (journal entries and postings) | not HTTP | `ledger/` |
-| Background job outbox | not HTTP | `jobs/` |
+| Background job outbox | not HTTP | `jobs/`: `job.py` and `outbox.py` |
 | Sign-in and sessions | `/auth/session` | `auth.py`, at the package root because every feature uses it |
 | Health and metrics | `/health/live`, `/health/ready`, `/metrics` | `main.py` and `health.py`, at the package root |
 
@@ -78,23 +78,25 @@ apps/api/
             ├── __init__.py      What the feature is, and its URLs
             ├── routes.py        Its routes; larger features use several named files instead
             └── domain/, application/, infrastructure/, presentation/
-                                 Optional layers, used by accounts, ledger, transactions and jobs
+                                 Frozen layers: only accounts, ledger and transactions
 ```
 
 Only shared code may live at the package root and in `persistence/`. [tests/test_api_architecture.py](../../tests/test_api_architecture.py) fails if a feature file is added there, and tells you to put it under `modules/`.
 
 ### Layers
 
-A feature with its own financial model splits it into layers:
+Accounts, ledger and transactions split their code into these layers:
 
 | Layer | Holds | May import |
 | --- | --- | --- |
 | `domain/` | Pure rules and types. No FastAPI, SQLAlchemy or Plaid. | Its own `domain/` and the standard library |
 | `application/` | Use cases, and the interfaces (ports) they need | `domain/`, `application/` and the standard library |
-| `infrastructure/` | SQLAlchemy or Celery code that implements those interfaces | Any of its own layers except `presentation/` |
+| `infrastructure/` | SQLAlchemy code that implements those interfaces | Any of its own layers except `presentation/` |
 | `presentation/` | HTTP request models | Its own `presentation/`, `application/` and `domain/` |
 
 A layer never imports another feature's layers. The architecture test checks these rules for every layer folder. A feature's top-level files, such as `routes.py`, may use other features. For example, the dashboard in `reports/` reads budgets and recurring-expense suggestions.
+
+The layers are frozen. No other feature adds them, and these three don't add new ones. The architecture test fails on either. New code can go into an existing layer, or into a plain module in the feature package, such as `routes.py`. Flattening a layer away is fine.
 
 ## Adding an endpoint
 
