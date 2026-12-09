@@ -10,3 +10,5 @@ The Debts screen compares avalanche and snowball over 24–96 calendar months, b
 - Missing assumptions, insufficient minimums, and negative amortization stop the forecast and explain the issue. A remaining balance at the horizon has no forecast payoff date. Interest savings are shown when both strategies reach payoff, using the same FX assumption for both.
 
 Lender statements may use different accrual, capitalization, or rounding rules. The standalone schedule can report the difference between its estimate and a lender statement for the same date.
+
+To keep a lender's schedule with the stored debt, import it through [Documents](fx-and-imports.md). The uploaded schedule records contractual repayments. The payoff scenario recalculates from the entered balance, rates, due dates, and minimums. [Stored debt acceptance](https://yashwanth91007178.atlassian.net/browse/PFA1-126)

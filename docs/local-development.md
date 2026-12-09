@@ -41,7 +41,7 @@ PowerShell accepts the same target names through `python scripts/dev.py <target>
 | `typecheck` | Run mypy and strict TypeScript checks. |
 | `test` | Run Python smoke tests with synthetic inputs and check that generated API types are current. |
 | `migrate` | Apply Alembic migrations from the local virtual environment using `MIGRATION_DATABASE_URL`. |
-| `seed` | Run the synthetic seed command in E0. The [fixture](../tests/fixtures/finance-seed.json) is available for tests. Database seeding requires migrations and the persistence module tracked in [PFA1-23](https://yashwanth91007178.atlassian.net/browse/PFA1-23). |
+| `seed` | Reserved for E0. The [fixture](../tests/fixtures/finance-seed.json) is available for tests. Use the disposable database or Playwright suite for database fixtures until a persistent seed module is available. |
 | `build` | Produce the Next.js production build and FastAPI wheel locally. |
 
 A clean checkout needs only Docker Compose to run `docker compose up --build --wait`. The optional [.env.example](../.env.example) lists the supported overrides. PostgreSQL listens only on a Unix socket shared with the API and migration containers. Peer authentication maps the migration process to postgres and the API process to e0_api. Existing E0 volumes use the same socket configuration when Compose recreates the containers. The PostgreSQL volume survives ordinary stops. The synthetic runtime login is a member of `paisa360_api`, so the API reaches the tables through the same grants as a hosted environment. For a volume created before revision `0018_api_role`, run `GRANT paisa360_api TO e0_api;` once as `postgres` after migrating. Authenticated testing requires the separate owner configuration below.
@@ -52,7 +52,7 @@ Commands return a nonzero status on failure. For a failed startup, inspect `dock
 
 ## Production API image
 
-E2 and E3 run FastAPI from [api.Dockerfile](../infrastructure/docker/api.Dockerfile). The `web` target serves the API and the `release` target applies Alembic migrations. Both share the same installed layers. [PFA1-98](https://yashwanth91007178.atlassian.net/browse/PFA1-98)
+The hosted configuration uses [api.Dockerfile](../infrastructure/docker/api.Dockerfile). The `web` target serves the API and the `release` target applies Alembic migrations. Both share the same installed layers. E2 uses the `web` image on Lambda, and E3 is configured to promote its tested digest. [PFA1-98](https://yashwanth91007178.atlassian.net/browse/PFA1-98)
 
 ```powershell
 docker build -f infrastructure/docker/api.Dockerfile --target web -t paisa360-api .
@@ -61,7 +61,7 @@ docker build -f infrastructure/docker/api.Dockerfile --target release -t paisa36
 
 - The build installs the hash-locked runtime dependencies and the API wheel. The base image is pinned by digest. Update that digest together with the Python runtime pin.
 - The `web` target listens on `$PORT` on all interfaces, defaulting to 8000. It runs as UID 10001, needs no writable filesystem, and stops cleanly within 25 seconds of SIGTERM. Uvicorn reads `WEB_CONCURRENCY` for the worker count and `FORWARDED_ALLOW_IPS` for trusted proxy addresses.
-- E2 and E3 run the `web` target on AWS Lambda. The image includes the Lambda Web Adapter (pinned by digest), which forwards requests to the same port and waits for `/health/live`. The adapter does nothing outside Lambda.
+- The `web` target includes the Lambda Web Adapter pinned by digest. On Lambda, it forwards requests to the same port and waits for `/health/live`.
 - The image includes Supabase's public root CA at `/app/certs/supabase-root-2021-ca.crt` for `sslmode=verify-full` connections.
 - The `release` target runs `alembic upgrade head` with `MIGRATION_DATABASE_URL` and exits. The advisory lock in the migration environment serializes concurrent runs. The web command also removes `MIGRATION_DATABASE_URL` before starting the server, for platforms that share one environment between processes.
 
@@ -167,7 +167,7 @@ Run `python -m unittest discover -s tests -v` with the API wheel installed. TC-E
 
 ### Health and metrics
 
-`/health/live` and `/api/v1/health/live` probe the API process independently of downstream services. Compose uses database readiness after E0 migrations finish. Use `/health/ready` for traffic routing after wiring `ApiDependencies.check_database` to a nonblocking database probe such as a pooled `SELECT 1`. Readiness returns 503 when the check is absent, fails, or exceeds one second. The response omits dependency details.
+`/health/live` and `/api/v1/health/live` probe the API process independently of downstream services. With `DATABASE_URL` set, `/health/ready` runs the database probe. Compose waits for database readiness after E0 migrations. Readiness returns 503 when the check is absent, fails, or exceeds one second. The response omits dependency details.
 
 `/metrics` requires `Authorization: Bearer <token>`. Configure `METRICS_TOKEN` in the API's secret environment with a randomly generated 32–128 character URL-safe token. Requests receive 401 when the token is unset or invalid. An authorized scrape returns a process gauge and uses `Cache-Control: no-store`.
 
@@ -177,19 +177,17 @@ TC-ENV-005 covers readiness with a synthetic SQLite probe and verifies metrics a
 
 Use `paisa360_api.api_types.Money` for money payloads. The amount must be a plain decimal string, and the currency must be USD or INR. The request model rejects extra fields and preserves trailing zeros. Convert to `Decimal` in the application when calculating with the amount.
 
-Declare `AuthenticatedOwner` on protected handlers and pass its owner ID to repository lookups. The app factory accepts a verified session resolver via `ApiDependencies.resolve_owner`. Missing or unverified sessions receive 401. Return 404 for a resource absent from the authenticated owner's scope. A client-provided owner ID cannot establish identity. Session verification and CSRF protection are tracked in the identity work.
+Declare `AuthenticatedOwner` on protected handlers and pass its owner ID to repository lookups. The default resolver verifies the owner's application session. Tests can supply `ApiDependencies.resolve_owner`. Missing or unverified sessions receive 401. Return 404 for a resource absent from the authenticated owner's scope. For cookie-based writes, follow the existing Next.js server action and origin-check patterns. [API code map](../apps/api/README.md) · [Private owner sign-in](#private-owner-sign-in)
 
 Use `problem_responses(401, 404, 422)` or the statuses applicable to the operation to document the same problem media type FastAPI returns. Validation failures use 422 and `REQUEST_VALIDATION_FAILED`. Error bodies omit raw input and exception details. The correlation ID in the body matches `X-Correlation-ID`.
 
-PFA1-35 checks validated writes and cross-owner denial with synthetic routes and sessions. Full TC-BE-001 and TC-BE-002 coverage depends on the identity and business endpoints. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) runs them against the installed wheel. [PFA1-35](https://yashwanth91007178.atlassian.net/browse/PFA1-35)
+PFA1-35 checks validated writes and cross-owner denial with synthetic routes and sessions. Run the database suite for owner isolation on migrated PostgreSQL and the local Playwright suite for the owner-facing journey. [PFA1-35](https://yashwanth91007178.atlassian.net/browse/PFA1-35) · [End-to-end tests](#end-to-end-tests)
 
 ### Account pagination
 
-Use `AccountPageQuery` for account list query parameters. It accepts a page size from 1 to 100 (default 25), sort `id` or `-id`, and an optional USD or INR filter. Pass the authenticated owner separately to `list_accounts`. The repository filters by owner and currency before sorting by ID and fetching up to one extra row to determine whether another page exists. The next page starts strictly after the last returned ID in the requested order.
+The workspace uses `GET /api/v1/accounts` with `limit`, `after`, and optional `include_archived`. It lists the owner's accounts in ID order. Pass the last account ID as `after` to continue. See [List accounts](#list-accounts) and `scripts/check_account_list.py` for the deployed route's behavior and synthetic PostgreSQL checks. [PFA1-118](https://yashwanth91007178.atlassian.net/browse/PFA1-118)
 
-Treat `next_cursor` as opaque. The server signs the cursor with a deployment-supplied key of at least 32 bytes, shared by API replicas. Reuse a cursor with the same owner, sort, and filter. Restart pagination after changing sort or filter or rotating the key. Map `InvalidAccountCursor` to a sanitized 400. Query parameter validation errors return 422.
-
-TC-BE-004 and the pagination portion of TC-BE-002 run against a synthetic SQLite query through the repository port. The production account route and persistence adapter can use this contract when introduced. The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) runs them against the installed wheel. [PFA1-36](https://yashwanth91007178.atlassian.net/browse/PFA1-36)
+The signed `AccountPageQuery` cursor remains a repository-port test for PFA1-36. The workspace route uses the account ID cursor described above.
 
 ### Background jobs
 
@@ -201,7 +199,7 @@ Each run claims one due job at a time with `SELECT ... FOR UPDATE SKIP LOCKED`, 
 
 The web app uses the Next.js App Router with strict TypeScript. Tailwind CSS is loaded by the root layout through PostCSS, and the layout wraps browser components in TanStack Query's `QueryClientProvider`. Server rendering creates a fresh query client each time. The browser reuses one for the lifetime of the page.
 
-For frontend-only development, run `npm run dev --workspace @paisa360/web`. The placeholder home page starts without API configuration. When configuring a browser API origin, set `NEXT_PUBLIC_API_ORIGIN` in `apps/web/.env.local` for native development or in the build environment for deployment. Use a canonical HTTP(S) origin such as `http://127.0.0.1:8000`. Next.js validates it at startup and build. `NEXT_PUBLIC_*` values are public and can be embedded at build time. Keep credentials and other secrets in the API's server environment.
+For frontend-only development, run `npm run dev --workspace @paisa360/web`. Open `/signin`. Authenticated pages call the API through the Next.js server. Set `PAISA360_API_ORIGIN` in the server environment when the API is away from `http://127.0.0.1:8000`, and set `PAISA360_WEB_ORIGIN` for a custom web origin. See [Private owner sign-in](#private-owner-sign-in) for authenticated local development.
 
 To reproduce the PFA1-24 foundation checks from PowerShell:
 
@@ -213,7 +211,7 @@ node --test tests/web/frontend-foundation.test.mjs
 Remove-Item Env:PAISA360_SERVER_CANARY
 ```
 
-The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) runs the foundation test and records the E0 dev startup and HTTP checks in its logs. The foundation test verifies environment validation, generated Tailwind CSS, and the absence of the synthetic canary from browser assets and prerendered output. The QA catalog defines TC-FE-004 as session expiry, which needs a session implementation before it can be exercised. [PFA1-24](https://yashwanth91007178.atlassian.net/browse/PFA1-24) · [QA catalog](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=557094)
+The [monorepo smoke workflow](../.github/workflows/monorepo-smoke.yml) runs the foundation test and records the E0 dev startup and HTTP checks in its logs. The foundation test verifies environment validation, generated Tailwind CSS, and that the synthetic canary stays out of browser assets and prerendered output. The QA catalog uses TC-FE-004 for session expiry. The Playwright manual-account test carries that label too. Record those results separately. [PFA1-24](https://yashwanth91007178.atlassian.net/browse/PFA1-24) · [QA catalog](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=557094)
 
 ## Workspace shell
 
@@ -470,7 +468,7 @@ In the forecast, **Fill in from a stored debt** copies the name, currency, amoun
 
 Paisa360 provides a web app manifest, standalone display settings, and install icons. Serve it on HTTPS or localhost and use the browser’s install menu where available.
 
-The workspace is online-only. It registers no service worker and writes no app data to Cache Storage. Apply `Cache-Control: private, no-store` to owner-scoped API responses and authenticated views when they are introduced. Keep financial responses, page HTML, and session data out of future offline caches.
+The workspace is online-only. It registers no service worker and writes no app data to Cache Storage. Keep owner-scoped responses and authenticated views private and uncached. Keep financial responses, page HTML, and session data out of future offline caches.
 
 After `npm run build`, run `node --test tests/web/pwa.test.mjs` to check the built manifest, icons, document titles, language, and skip links. The smoke workflow runs it ([PFA1-31](https://yashwanth91007178.atlassian.net/browse/PFA1-31)). Check keyboard navigation and visible focus at desktop and mobile widths, including opening and closing More, opening the cash-flow values table, and using filters and dialogs. Use axe for automated WCAG A and AA checks. Screen reader testing and the session-expiry journey need separate verification.
 
@@ -482,6 +480,13 @@ To run every flow locally, install Chromium once with `npm run e2e:browser`, bui
 
 ```bash
 PYTHONPATH=apps/api/src python scripts/e2e_stack.py
+```
+
+From an activated PowerShell virtual environment:
+
+```powershell
+$env:PYTHONPATH = 'apps/api/src'
+python scripts/e2e_stack.py
 ```
 
 The script starts a disposable full stack and runs `npm run test:e2e`. Arguments after the script name are passed through, for example `-g budgets` or `--headed`. The stack is:
@@ -496,17 +501,20 @@ No bank, Plaid or Supabase service is contacted, and every run starts from an em
 The suite covers:
 
 - sign-in to the overview, and the sign-in page refusing a wrong password (TC-E2E-001);
-- adding, renaming and archiving manual accounts (TC-FE-004);
+- adding, renaming and archiving manual accounts;
 - recording, categorizing and splitting a transaction;
 - setting and changing a budget;
 - storing a debt and comparing payoff forecasts from it;
 - previewing and confirming a statement import (TC-IMP-001);
 - the CSV export;
+- opening More on a phone and navigating to the workspace pages;
 - Plaid linking failing safely when Plaid isn't configured.
 
 Plaid's own Link window is a third-party page that needs Plaid sandbox credentials, so it isn't automated. Rehearse it with the [Plaid Sandbox fixture](#plaid-sandbox-fixture). A setup step signs in once through the sign-in page, and a teardown step signs out, which revokes the session. The saved browser state in `tests/e2e/.auth/` holds the session cookie and is ignored by Git. Failed tests keep a screenshot and a trace in `test-results/e2e`, and the HTML report is in `playwright-report`.
 
 The [end-to-end workflow](../.github/workflows/e2e.yml) runs the suite on pull requests to `main` and release branches, and uploads the report, traces and screenshots.
+
+All 12 tests passed locally on December 9, 2026. The hosted E2 run is tracked separately in [PFA1-105](https://yashwanth91007178.atlassian.net/browse/PFA1-105).
 
 ### E2 login smoke test
 
@@ -529,4 +537,4 @@ The workflow installs with `npm ci --ignore-scripts`, which is safe because no l
 
 The fixture uses one fictional owner, stable UUIDs, fixed effective dates, and decimal strings. The January grocery totals are USD 40.00 and INR 850.00. The USD 40.00 checking-to-card payment is a transfer and leaves those totals unchanged. Annual loan rates are decimal fractions, so `0.0950` represents 9.5%.
 
-When the schema is available, map the fixture to owner-scoped records using its stable IDs and write the seed in one transaction. Verify that two runs against a disposable E0 database produce the same record counts and balanced journals. The persistence entry point must reject E3 independently of the local command guard.
+The persistent `seed` command still requires an implementation. The [database checks](#database-migrations) and [Playwright stack](#end-to-end-tests) load their own synthetic fixtures into disposable databases.

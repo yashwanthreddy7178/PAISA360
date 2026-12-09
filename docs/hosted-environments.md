@@ -1,6 +1,6 @@
 # Hosted environments (E2 and E3)
 
-Paisa360 has a single owner, so hosting is sized for one user. The browser only talks to Vercel. The Next.js server calls FastAPI, which runs on AWS Lambda and is reached through a Lambda function URL. There is no load balancer and no always-on server.
+Paisa360 has a single owner, so hosting is sized for one user. The browser reaches Paisa360 through Vercel. The Next.js server calls FastAPI through its AWS Lambda function URL. Plaid Link communicates with Plaid during bank linking. Hosted compute uses Vercel and Lambda on demand.
 
 | Layer | Service | Notes |
 | --- | --- | --- |
@@ -8,10 +8,19 @@ Paisa360 has a single owner, so hosting is sized for one user. The browser only 
 | API | AWS Lambda in `us-west-2` | Runs the `web` target of [api.Dockerfile](../infrastructure/docker/api.Dockerfile) through the Lambda Web Adapter, behind a public HTTPS function URL |
 | Plaid worker | AWS Lambda and EventBridge Scheduler | Runs the same image with `python -m paisa360_api.worker` every minute. It imports linked accounts and syncs transactions. It has no URL |
 | Images | Amazon ECR `paisa360-api` | Immutable tags (one per commit) and a scan on every push |
-| Database and Auth | Supabase, one project per environment | Connected through the session pooler with `verify-full` TLS |
+| Database and Auth | Supabase, one project per environment | The API uses the transaction pooler. Migrations use the session pooler. Both verify TLS. |
 | Infrastructure | Terraform in [infrastructure/terraform/aws](../infrastructure/terraform/aws) | Covers ECR, GitHub OIDC, deploy and execution roles, Lambda, logs and a budget alert |
 
 E2 uses synthetic data and Plaid Sandbox only. The API refuses live Plaid settings outside E3. E3, production, is defined in [E3 production](#e3-production) but not deployed.
+
+## Release status as of December 9, 2026
+
+| Work | Status and evidence |
+| --- | --- |
+| E2 staging and API image | Done in Jira. [PFA1-90](https://yashwanth91007178.atlassian.net/browse/PFA1-90) · [PFA1-98](https://yashwanth91007178.atlassian.net/browse/PFA1-98) |
+| E3 configuration | Done in Jira. Synthetic tests cover mandatory settings, TLS and the promotion gate. E3 deployment remains an owner-approved step. [PFA1-91](https://yashwanth91007178.atlassian.net/browse/PFA1-91) |
+| Browser acceptance | All 12 Playwright tests passed locally against a disposable stack. The hosted login smoke and Plaid Sandbox acceptance for Overview, Accounts and Transactions are still open. [PFA1-105](https://yashwanth91007178.atlassian.net/browse/PFA1-105) · [Overview](https://yashwanth91007178.atlassian.net/browse/PFA1-120) · [Accounts](https://yashwanth91007178.atlassian.net/browse/PFA1-121) · [Transactions](https://yashwanth91007178.atlassian.net/browse/PFA1-122) |
+| Production release gates | Environment promotion, backup and restore, and production readiness review remain open. Live Plaid also needs the E2 OAuth return rehearsal and live-bank verification during approved go-live. [Promotion](https://yashwanth91007178.atlassian.net/browse/PFA1-99) · [Restore](https://yashwanth91007178.atlassian.net/browse/PFA1-116) · [Readiness](https://yashwanth91007178.atlassian.net/browse/PFA1-117) · [Plaid](https://yashwanth91007178.atlassian.net/browse/PFA1-135) |
 
 In E2 and E3, the API refuses to start without `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `PAISA360_OWNER_ID`, and the Plaid worker without `DATABASE_URL`. The error names every missing setting, and never a value.
 
@@ -192,7 +201,7 @@ E3 holds the owner's real financial data. It's defined here, but nothing creates
 | Plaid | Sandbox | Optional. Plaid's free [Trial plan](#providers-and-costs), through Plaid's Production environment. Without Plaid, E3 has manual accounts and statement imports |
 | Image | Built from the release branch | The digest E2 tested, promoted with `--image-digest`. E3's deploy role can pull images but not push them |
 | Database TLS | `verify-full`, checked by the deploy script | `verify-full`, checked by the deploy script and again by the API at startup |
-| Backups | None needed | Paisa360's own, from PFA1-116. See [Backups](#backups) |
+| Backups | Restore rehearsals use synthetic data | Scheduled encrypted backups and a restore rehearsal are pending under [PFA1-116](https://yashwanth91007178.atlassian.net/browse/PFA1-116). |
 | Deployment | Automatic on merge once `E2_DEPLOY_ENABLED` is `true` | By hand, one digest at a time, after it passes E2 |
 
 ### Settings
@@ -248,7 +257,7 @@ On the Trial plan, an Item is used when Paisa360 exchanges Link's public token f
 
 One case still uses an Item without a connection. If Plaid exchanges the token but the database write fails straight after, the access token is lost. The page says the connection couldn't be saved, and linking again uses another Item. To see how many Items remain, check the Plaid Dashboard.
 
-There's no E3 workflow yet: environment promotion (PFA1-99) adds one. Until then, the owner runs the deploy script by hand with these values, as for a [rollback](#rollback). The script also needs `E3_DEPLOY_ENABLED=true` in its environment, set only once you have worked through the [go-live checklist](#go-live-checklist). Without it, the script refuses E3 before reading any other setting.
+The owner runs the deploy script by hand. [PFA1-99](https://yashwanth91007178.atlassian.net/browse/PFA1-99) tracks formal promotion. Set `E3_DEPLOY_ENABLED=true` only after working through the [go-live checklist](#go-live-checklist). The script checks that flag before reading the other E3 settings.
 
 ### TLS
 
@@ -267,7 +276,7 @@ Every hop is encrypted, and the certificates are checked:
 
 ### Backups
 
-E3 runs on Supabase's Free plan, which gives no backups you can restore. Paisa360 takes its own instead: PFA1-116 adds a scheduled, encrypted database backup and a rehearsed restore. Don't put real data into E3 until that backup has run once.
+The planned E3 Supabase Free project requires independently managed backups. [PFA1-116](https://yashwanth91007178.atlassian.net/browse/PFA1-116) tracks scheduling encrypted backups, restricting access, and rehearsing a restore into an isolated database with synthetic data. Verify the first backup before adding real data. [Supabase database backups](https://supabase.com/docs/guides/platform/backups)
 
 Before promoting a release that includes a migration, check that a recent backup exists: migrations only move forward.
 
@@ -311,7 +320,7 @@ The owner chose free plans on 2026-12-09. Prices and limits were checked that da
 | Provider | Plan | Monthly cost | Limits that matter |
 | --- | --- | --- | --- |
 | Vercel | Hobby | $0 | Personal, non-commercial use, which a single-owner app is. Pro is $20 a month if that changes |
-| Supabase | Free | $0 | No restorable backups, so PFA1-116 provides them. Pauses after 7 days of low activity. Pro, at $25 a month, would add daily backups and never pause |
+| Supabase | Free | $0 | Independent backups are planned under PFA1-116. Pauses after 7 days of low activity. Pro, at $25 a month, would add daily backups and never pause |
 | AWS: Lambda, ECR, CloudWatch, EventBridge | Pay as you go | Cents. Lambda stays within its free tier for one user | The $10 budget alert reports spend before credits |
 | Plaid | Trial | $0 | Real bank data through Plaid's Production environment, including OAuth banks such as Chase. Up to 10 Items in total, one per bank sign-in: removing an Item doesn't free its slot. Includes Transactions. More Items need a paid plan |
 | **Total** | | **Cents a month** | |

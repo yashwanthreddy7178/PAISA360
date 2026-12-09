@@ -36,7 +36,7 @@ Terms used in the [product requirements](requirements.md) and [architecture revi
 
 | Term | Meaning in Paisa360 |
 | --- | --- |
-| Plaid | The planned read-only provider for supported US bank accounts. Plaid Sandbox supplies simulated bank data for integration testing. |
+| Plaid | The read-only provider for supported US bank accounts. E0 and E2 use synthetic Sandbox data. Production linking is optional in E3 after approval. |
 | Plaid Link | The browser flow where the owner selects an institution and completes consent. |
 | Plaid Item | A Plaid connection to an institution that can include multiple accounts. Paisa360 associates the Item with its owner-scoped connection record. |
 | Link token | A short-lived token issued through the API to initialize Plaid Link in the browser. |
@@ -44,7 +44,7 @@ Terms used in the [product requirements](requirements.md) and [architecture revi
 | Access token | The server-side credential used for Plaid requests on behalf of a connected Item. Paisa360 stores it encrypted and confines its use to authorized server processes. |
 | Incremental sync and cursor | Sync retrieves changes since the last saved position. The cursor represents that position and advances atomically with the corresponding committed changes. |
 | Webhook | A provider notification sent to the API. Paisa360 verifies the signature before queuing work. |
-| Statement import | The flow for previewing, confirming, and deduplicating data from supported Indian CSV or PDF statements. |
+| Statement import | The flow for previewing, confirming, and deduplicating supported bank statement CSV files. Loan schedules use a separate CSV or text PDF import. |
 | India Account Aggregator (AA) | A consent-based financial data sharing framework in India. A Paisa360 integration is future work subject to authorized partner eligibility. |
 
 ## Architecture and security
@@ -55,7 +55,7 @@ Terms used in the [product requirements](requirements.md) and [architecture revi
 | Port and adapter | A port is an interface the application defines for an external dependency. An adapter implements it for a specific database, bank provider, or other integration. |
 | C4 | An architecture model with context, container, component, and code views. The project uses context and container diagrams. In C4, a container is an application or data store. |
 | Transactional outbox | Database records for work to dispatch after commit. The application writes the change and its outbox event in the same database transaction. |
-| Worker and job broker | A worker runs background tasks such as bank sync. A broker queues and delivers those tasks to workers. |
+| Scheduled worker | A hosted Lambda invocation that polls the PostgreSQL outbox for due bank sync work when Plaid is configured. |
 | Atomic write | A group of changes that succeeds or rolls back as a unit. |
 | Idempotency | Repeating an operation with the same inputs and identity leaves the intended result unchanged, such as replaying a sync job without adding duplicate postings. |
 | Trust boundary | A point where data crosses between systems or identities with different permissions, such as the browser and API or the worker and Plaid. |
@@ -74,7 +74,7 @@ Terms used in the [product requirements](requirements.md) and [architecture revi
 | ADR (architecture decision record) | A record of an architecture choice, its rationale, alternatives, and consequences. |
 | TC ID | A stable test-case identifier, such as `TC-BE-006` for the OpenAPI contract or `TC-SEC-001` for cross-owner isolation. |
 | P0, P1, and P2 | Proposed delivery priorities in the requirements draft. P0 covers the manual MVP, P1 covers Plaid Sandbox, and P2 covers advanced finance. |
-| E0, E2, and E3 | Environment labels for local development, staging, and production, respectively. E1, a separate integration environment, was retired: its check runs in the database suite. E3 is deployed by hand. |
+| E0, E2, and E3 | Environment labels for local development, staging, and production, respectively. The former E1 integration check runs in the database suite. E3 uses an owner-approved manual promotion. |
 | Quality gate | A measurable condition that must be satisfied before a delivery stage can exit, such as passing critical tests at E2. |
 | Synthetic fixture | Invented test data with known expected results, such as two fake owners and their accounts for an isolation test. |
 | Artifact digest and immutable promotion | A digest identifies built release content. Immutable promotion deploys the same validated content to E3 using the digest recorded at E2. |

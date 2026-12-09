@@ -7,7 +7,7 @@ Personal Finance Application
 | --- | --- |
 | `apps/web` | Next.js browser application. Start with its [code map](apps/web/README.md). |
 | `apps/api` | FastAPI backend and Python package. Start with its [code map](apps/api/README.md). |
-| `packages` | Shared contracts, generated API client, and reusable UI as they are introduced |
+| `packages` | Shared OpenAPI contract and generated TypeScript client |
 | `infrastructure` | Local services and deployment definitions |
 | `config` | Versioned environment settings |
 | `tests` | Repository-level tests |
@@ -15,7 +15,7 @@ Personal Finance Application
 
 ## Build and verify
 
-See the [local development guide](docs/local-development.md) for the Makefile targets, native Windows commands, and E0 Docker Compose setup. See [hosted environments](docs/hosted-environments.md) for E2 on Vercel, AWS Lambda and Supabase.
+See the [local development guide](docs/local-development.md) for the Makefile targets, native Windows commands, and E0 Docker Compose setup. See [hosted environments](docs/hosted-environments.md) for E2 staging, the E3 production plan, and release verification.
 
 Use Node.js **24.22.3**, npm **11.19.1**, and Python **3.14.10**. CI reads the runtime pins from `.nvmrc` and `.python-version`. The `engines` field in `package.json` accepts any Node.js 24 and npm 11 release, because hosted builders such as Vercel select only the major version. With `engine-strict`, npm still rejects other major versions. On Windows with NVM, use `nvm install 24.22.3` and `nvm use 24.22.3`. From the repository root:
 
@@ -36,6 +36,8 @@ On macOS or Linux, use `.venv/bin/python` in place of the Windows virtual enviro
 The [monorepo smoke workflow](.github/workflows/monorepo-smoke.yml) runs TC-ENV-005 on pull requests targeting `release` or `release/**`, such as `release/12.15`. It builds both apps, checks their HTTP responses in E0, verifies container teardown, and checks secret ignore rules using synthetic paths.
 
 The [API contract workflow](.github/workflows/api-contract.yml) and [secret scan workflow](.github/workflows/secret-scan.yml) run on pushes to `main` and on pull requests targeting those same release branches. The contract workflow also runs on pull requests targeting `main`. EarlyBird scans tracked files in the checked-out snapshot and sets the minimum severity and confidence to high for both reporting and failure. Detected secret values are masked in logs. Push scans run after GitHub accepts the push and cover the snapshot at that event. Local setup requires no EarlyBird install or hook.
+
+The [Playwright workflow](.github/workflows/e2e.yml) runs the synthetic browser suite on pull requests to `main` and release branches. Its separate manual E2 job exercises sign-in, Overview, and sign-out on staging. The [API image workflow](.github/workflows/api-image.yml) checks reproducibility, container startup, and the image scan for relevant pull requests.
 
 For release-branch pull requests, the expected GitHub check names are `smoke`, `contract`, `migrations`, and `earlybird`. Configure required checks on the matching release branches to enforce them before merge. Select only checks triggered for the target branch. A passing historical run verifies execution; branch rules control enforcement.
 
@@ -68,6 +70,8 @@ On macOS or Linux, activate with `source .venv/bin/activate` and use `npm`. Keep
 - [Web app code map](apps/web/README.md) and [API code map](apps/api/README.md): where each feature lives
 - [Project glossary](docs/glossary.md)
 - [Product requirements](docs/requirements.md)
+- [Project optimization guide](docs/project-optimization-guide.md)
+- [Engineering handbook](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=229724) and [release evidence](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=1638401)
 - [Debt forecast assumptions](docs/debt-forecasts.md)
 - [FX valuation and file imports](docs/fx-and-imports.md)
 - [Architecture review](docs/architecture/architecture-review.md)

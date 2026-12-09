@@ -46,6 +46,7 @@ Verified with `dashboard_get_state` on 2026-12-09:
 ## Acceptance
 
 - Round 1 (2026-12-09): FAIL on CHECK-009 only, because two human tasks are open: the E2 Platypus OAuth Bank test, and the optional Dashboard webhook cleanup. The other 14 items passed. That includes a live Plaid Sandbox run with three personas (user_good and user_transactions_dynamic at First Platypus Bank, user_good at Tartan Bank): the duplicate was refused without an exchange, accounts and transactions were imported for each, and the Sandbox Items were removed afterwards.
+- [PFA1-135](https://yashwanth91007178.atlassian.net/browse/PFA1-135) remains In Progress. Its acceptance still includes the E2 OAuth return and one real-bank check during the separately approved E3 go-live. See the [hosted runbook](docs/hosted-environments.md#plaid-in-e3).
 
 ## Maintenance
 

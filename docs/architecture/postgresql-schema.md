@@ -6,7 +6,7 @@ The [reference DDL](../../apps/api/db/schema-design.sql) defines 29 tables. [PFA
 
 ## Identity and ownership
 
-Supabase Auth owns users' credentials, sessions and identity lifecycle. The application user UUID equals the primary key of `auth.users`. FastAPI derives the owner ID from the verified identity and uses it in every owner-scoped read and write. The foreign key to `auth.users` restricts deletion until the application has handled retention and account removal.
+Supabase Auth owns credentials and user identity. The application user UUID equals the primary key of `auth.users`. FastAPI issues a separate revocable application session and uses its verified owner ID in every owner-scoped read and write. Revision `0017_owner_sessions` added hosted session digests in the private `paisa360_auth` schema. The foreign key to `auth.users` restricts deletion until the application has handled retention and account removal. [Hosted owner sessions](../local-development.md#hosted-owner-sessions)
 
 Application tables live in the private `paisa360` schema. The DDL enables RLS and revokes schema and table access from the Data API roles. Revision `0018_api_role` grants the API's table access to the `paisa360_api` role and adds a policy on each table that admits only that role. The API scopes rows to the owner in code. Each environment grants `paisa360_api` to its runtime login. Keep this schema outside the Data API’s exposed schemas. [Supabase user management](https://supabase.com/docs/guides/auth/managing-user-data) · [Supabase Data API security](https://supabase.com/docs/guides/api/securing-your-api)
 

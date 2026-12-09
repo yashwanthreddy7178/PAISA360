@@ -17,10 +17,14 @@ P0 covers the manual MVP, P1 covers Plaid Sandbox, and P2 covers advanced financ
 | REQ-DEBT-001 | P2 | Compare avalanche and snowball repayment schedules. Both satisfy all minimums before allocating extra payments. A negative-amortization fixture produces a warning and omits a payoff date when payoff cannot be projected. |
 | REQ-BANK-001 | P1 | Link a supported US account in Plaid Sandbox with read-only access. Import balances and transactions, verify that replay produces zero duplicates, and verify that disconnect stops subsequent sync. |
 | REQ-BUD-001 | P0 | Compare planned and actual spending and expected and received income for the selected period. Verify each total against a synthetic ledger with an internal transfer and fixtures at the period boundaries. |
-| REQ-IMP-001 | P2 | Preview supported Indian CSV and PDF statements before confirmation. Preview creates zero ledger postings. Confirmation reports rejected and duplicate rows. Reimporting the same statement creates zero additional postings. |
+| REQ-IMP-001 | P2 | Preview supported statement CSV files and loan schedule CSV or text PDF files before confirmation. Preview shows invalid rows and repeated files without creating ledger postings. Confirmation rejects an invalid or changed preview. Reimporting the same statement creates zero additional postings. |
 | REQ-INV-001 | P2 | Track holdings, valuations, and goal progress. For a fixture with known holdings, prices, and a goal target, verify the valuation and progress against fixed expected results and show the valuation date. |
 
 [Backend and API engineering specification](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=327703) · [QA strategy and test ID catalog](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=557094)
+
+## Release priority
+
+The first private release centers on manual USD and INR accounts, supported statement imports, and a consolidated month-end view. The account and transaction APIs, the remaining workspace actions, and the feature-oriented API and shadcn/ui reorganizations have passed their documented local acceptance. Hosted acceptance for Overview, Accounts, and Transactions is tracked separately. See the [optimization guide](project-optimization-guide.md) for the next sequence and [release status](hosted-environments.md#release-status-as-of-december-9-2026) for the open gates.
 
 ## Nonfunctional requirements
 

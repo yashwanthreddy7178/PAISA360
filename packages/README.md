@@ -1,3 +1,3 @@
 # Shared packages
 
-This directory holds shared API contracts, the client generated from OpenAPI, and reusable UI packages as those pieces are introduced.
+This directory holds the [shared OpenAPI contract](contracts/README.md) and the generated TypeScript client in `api-client`. The web app's reusable UI lives under `apps/web/src/components`.

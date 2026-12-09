@@ -2,6 +2,8 @@
 
 Tracked in [PFA1-17](https://yashwanth91007178.atlassian.net/browse/PFA1-17). The architecture supports the private-owner manual finance MVP first, then read-only US bank linking through Plaid. The diagrams describe the system through the Sandbox phase. [Requirements](../requirements.md) · [Architecture baseline](https://yashwanth91007178.atlassian.net/wiki/pages/viewpage.action?pageId=557075)
 
+E2 runs Next.js on Vercel, FastAPI on AWS Lambda, and Postgres and Auth on Supabase. EventBridge invokes a second Lambda to poll the PostgreSQL outbox. E3 follows the same deployment model with its own configuration and explicit owner approval. [Hosted architecture and release status](../hosted-environments.md)
+
 ## Architecture decisions
 
 All six decisions are in effect, and the code follows them. To change one, update its row in the same change as the code.

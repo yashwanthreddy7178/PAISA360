@@ -55,7 +55,7 @@ Each feature folder's `__init__.py` describes the feature in one or two lines.
 ```
 apps/api/
 ├── pyproject.toml, requirements.lock.txt   Package definition and hash-pinned dependencies
-├── alembic.ini, migrations/versions/       Schema changes, numbered 0001_ to 0019_. Add new ones; never edit old ones.
+├── alembic.ini, migrations/versions/       Schema revisions through 0020. Add new revisions for changes.
 ├── db/schema-design.sql                    The reviewed starting schema that migration 0001 creates
 └── src/paisa360_api/
     ├── main.py              Builds the app and mounts every feature's router

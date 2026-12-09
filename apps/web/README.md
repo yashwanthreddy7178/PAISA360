@@ -10,11 +10,11 @@ This Next.js version differs from older guides and tutorials. Before changing ro
 Browser ──► Next.js server: proxy.ts ──► page.tsx or actions.ts ──► lib/finance-api.ts ──► API /api/v1/...
 ```
 
-1. [src/proxy.ts](src/proxy.ts) runs before every request except the sign-in page and static files. If there's no valid session cookie, it redirects to `/signin`.
-2. A page (`page.tsx`) loads its data on the server through [src/lib/finance-api.ts](src/lib/finance-api.ts). That file forwards the session cookie to the API.
+1. [src/proxy.ts](src/proxy.ts) checks sessions on protected requests. A missing session or a 401 redirects to `/signin`. An unavailable session check returns 503 and keeps the session cookie.
+2. A page (`page.tsx`) loads its data on the server through [src/lib/finance-api.ts](src/lib/finance-api.ts). That file reads the HTTP-only cookie and sends its token to FastAPI in an `Authorization` header.
 3. Forms post to server actions (`actions.ts`), which call the API in the same way and then refresh the page.
 
-Pages and server actions call the API from the Next.js server, so the API address and the session cookie stay on the server.
+Pages and server actions call the API from the Next.js server using `PAISA360_API_ORIGIN`. Requests and protected views use `no-store`. See [local owner sign-in](../../docs/local-development.md#private-owner-sign-in) for setup.
 
 ## Folder map
 
