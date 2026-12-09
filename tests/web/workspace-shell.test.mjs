@@ -38,7 +38,7 @@ test("each workspace destination is rendered with the matching current link", as
     if (dynamic.includes(section)) continue;
     const html = await readFile(new URL(`${section}.html`, build), "utf8");
     const sidebar = html.match(
-      /<aside class="workspace-sidebar">.*?<\/aside>/,
+      /<aside[^>]*data-slot="workspace-sidebar"[^>]*>.*?<\/aside>/,
     )?.[0];
     assert.ok(sidebar, `${section} has a sidebar`);
     assert.deepEqual(

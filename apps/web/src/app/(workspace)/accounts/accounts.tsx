@@ -21,6 +21,15 @@ import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/fields";
 import { Money } from "@/components/money";
 import {
+  Metric,
+  Metrics,
+  Page,
+  PageHeader,
+  Panel,
+} from "@/components/page-layout";
+import { DialogFooter } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import {
   type AccountSummary,
   type FieldErrors,
   accountMetrics,
@@ -73,18 +82,15 @@ export function Accounts({
   const metrics = accountMetrics(accounts ?? []);
 
   return (
-    <div className="accounts-screen">
-      <header className="accounts-header">
-        <div className="workspace-page-header">
-          <h1 className="font-semibold">Accounts</h1>
-          <p>Track linked and manual accounts</p>
-        </div>
-        <div className="accounts-actions">
-          <Button asChild>
-            <Link href="/accounts/connect">Connect account</Link>
-          </Button>
-        </div>
-      </header>
+    <Page className="gap-4">
+      <PageHeader
+        title="Accounts"
+        description="Track linked and manual accounts"
+      >
+        <Button asChild>
+          <Link href="/accounts/connect">Connect account</Link>
+        </Button>
+      </PageHeader>
 
       {accounts === null ? (
         <ErrorState
@@ -93,36 +99,45 @@ export function Accounts({
         />
       ) : (
         <>
-          <dl className="accounts-metrics" aria-label="Account summary">
-            <div>
-              <dt>Active accounts</dt>
-              <dd>{metrics.total}</dd>
-            </div>
-            <div>
-              <dt>Linked institutions</dt>
-              <dd>{metrics.institutions}</dd>
-              <dd>Through Plaid</dd>
-            </div>
-            <div>
-              <dt>Need attention</dt>
-              <dd>{metrics.attention}</dd>
-              <dd>Stale, missing or disconnected</dd>
-            </div>
-          </dl>
+          <Metrics
+            aria-label="Account summary"
+            className="max-w-230 gap-3 max-md:grid-cols-2 max-md:gap-3"
+          >
+            <Metric
+              label="Active accounts"
+              value={metrics.total}
+              className="max-md:col-span-full"
+            />
+            <Metric
+              label="Linked institutions"
+              value={metrics.institutions}
+              detail="Through Plaid"
+            />
+            <Metric
+              label="Need attention"
+              value={metrics.attention}
+              detail="Stale, missing or disconnected"
+            />
+          </Metrics>
 
-          <p className="accounts-notice" role="status">
+          {/* Takes no room while empty. */}
+          <p
+            className="text-sm text-muted-foreground empty:-mt-4"
+            role="status"
+          >
             {notice}
           </p>
 
           {accounts.length ? (
-            <div className="accounts-groups">
+            <div className="grid gap-5.5">
               {groupByCountry(accounts).map(({ country, accounts: group }) => (
-                <section
+                <Panel
                   key={country}
-                  className="accounts-country"
+                  title={country}
+                  role="region"
                   aria-label={country}
+                  className="items-stretch gap-2"
                 >
-                  <h2>{country}</h2>
                   <ul>
                     {group.map((account) => (
                       <AccountRow
@@ -133,11 +148,11 @@ export function Accounts({
                     ))}
                   </ul>
                   {country === "India" && (
-                    <p className="accounts-note">
+                    <p className="text-sm text-muted-foreground">
                       Import a statement to update balances.
                     </p>
                   )}
-                </section>
+                </Panel>
               ))}
             </div>
           ) : (
@@ -147,7 +162,7 @@ export function Accounts({
             />
           )}
 
-          <div className="accounts-footer">
+          <div>
             <Button
               variant="outline"
               id="add-manual-account"
@@ -189,7 +204,7 @@ export function Accounts({
           </>
         )}
       </PageDialog>
-    </div>
+    </Page>
   );
 }
 
@@ -202,13 +217,14 @@ function AccountRow({
 }) {
   const note = accountNote(account);
   return (
-    <li className="accounts-row">
+    <li className="grid min-h-28 grid-cols-[minmax(0,1fr)_auto_36px] items-center gap-3 text-sm max-md:min-h-20 max-md:gap-1.5">
       <div>
-        <h3>{account.name}</h3>
+        <h3 className="font-medium wrap-anywhere">{account.name}</h3>
         <p
-          className={
-            note.attention ? "accounts-note accounts-failed" : "accounts-note"
-          }
+          className={cn(
+            "text-muted-foreground",
+            note.attention && "font-semibold text-destructive",
+          )}
         >
           {note.text}
         </p>
@@ -223,7 +239,7 @@ function AccountRow({
           </Button>
         )}
       </div>
-      <strong className="accounts-balance">
+      <strong className="text-end">
         <Money
           amount={account.balance.amount}
           currency={account.currency}
@@ -307,7 +323,7 @@ function AddAccountForm({
   return (
     <form
       ref={form}
-      className="accounts-form"
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -344,14 +360,14 @@ function AddAccountForm({
         error={errors.openedOn}
       />
       <Failure message={failure} />
-      <div className="accounts-actions">
+      <DialogFooter>
         <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save account"}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }
@@ -381,7 +397,7 @@ function RenameAccountForm({
 
   return (
     <form
-      className="accounts-form"
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -396,14 +412,14 @@ function RenameAccountForm({
         maxLength={200}
       />
       <Failure message={failure} />
-      <div className="accounts-actions">
+      <DialogFooter>
         <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save name"}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }
@@ -415,13 +431,13 @@ function ArchiveAccount({
 }: FormProps & { account: AccountSummary }) {
   const { pending, failure, save } = useSave(onDone);
   return (
-    <div className="accounts-form" aria-busy={pending}>
+    <div className="grid gap-3" aria-busy={pending}>
       <p>
         Archive {account.name} and remove it from active accounts? Its history
         stays in your reports.
       </p>
       <Failure message={failure} />
-      <div className="accounts-actions">
+      <DialogFooter>
         <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
@@ -433,7 +449,7 @@ function ArchiveAccount({
         >
           {pending ? "Archiving…" : "Archive account"}
         </Button>
-      </div>
+      </DialogFooter>
     </div>
   );
 }

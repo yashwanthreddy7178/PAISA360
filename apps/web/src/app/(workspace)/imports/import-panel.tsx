@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRef, useState, useTransition, type FormEvent } from "react";
+import { DataTable } from "@/components/data-table";
 import { SelectField } from "@/components/fields";
+import { Panel } from "@/components/page-layout";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -32,9 +34,10 @@ import {
   formats,
   toBase64,
 } from "./import-view";
-import styles from "./imports.module.css";
 
 const SHOWN_ROWS = 100;
+const muted = "text-sm text-muted-foreground";
+const failed = "text-sm font-semibold text-destructive";
 
 async function attempt<T extends PreviewResult | ConfirmResult>(
   run: () => Promise<T>,
@@ -157,15 +160,14 @@ export function ImportPanel({
   }
 
   return (
-    <section className={`feature-card feature-panel ${styles.importPanel}`}>
-      <h2>Import financial records</h2>
+    <Panel title="Import financial records">
       <form
-        className={styles.form}
+        className="grid w-full max-w-140 gap-3"
         onSubmit={submit}
         noValidate
         aria-busy={pending}
       >
-        <FieldSet className={styles.kinds}>
+        <FieldSet className="gap-1.5">
           <FieldLegend variant="label">What are you importing?</FieldLegend>
           <RadioGroup
             name="kind"
@@ -183,12 +185,12 @@ export function ImportPanel({
           </RadioGroup>
         </FieldSet>
         {targets === null ? (
-          <p role="alert">
+          <p className={failed} role="alert">
             {kind === "statement" ? "Accounts" : "Debts"} are unavailable right
             now. Reload the page to try again.
           </p>
         ) : targets.length === 0 ? (
-          <p>
+          <p className="text-sm">
             {kind === "statement" ? (
               <>
                 Statements import into an active manual account.{" "}
@@ -249,14 +251,14 @@ export function ImportPanel({
           </>
         )}
       </form>
-      <p>Nothing is saved until you confirm the preview.</p>
+      <p className={muted}>Nothing is saved until you confirm the preview.</p>
       {message && (
-        <p className={message.error ? styles.error : undefined} role="alert">
+        <p className={message.error ? failed : muted} role="alert">
           {message.text}
         </p>
       )}
       {done && (
-        <p role="status">
+        <p className="text-sm" role="status">
           {done.text}{" "}
           {done.href && (
             <Button asChild variant="link" className="h-auto p-0">
@@ -276,7 +278,7 @@ export function ImportPanel({
           currency={targets?.find(({ id }) => id === input.target)?.currency}
         />
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -307,25 +309,28 @@ function PreviewTable({
       amount
     );
   return (
-    <div className={styles.preview} aria-labelledby="import-preview-heading">
-      <h3 id="import-preview-heading">Preview</h3>
-      <p role="status">
+    <section
+      className="grid w-full justify-items-start gap-2.5"
+      aria-labelledby="import-preview-heading"
+    >
+      <h3 id="import-preview-heading" className="font-semibold">
+        Preview
+      </h3>
+      <p className="text-sm" role="status">
         {preview.rows.length} {preview.rows.length === 1 ? "row" : "rows"} ready
         {preview.errors.length > 0 &&
           `, ${preview.errors.length} ${preview.errors.length === 1 ? "row" : "rows"} with errors`}
         .
       </p>
       {preview.duplicate && (
-        <p className={styles.error}>
+        <p className={failed}>
           This file was already imported, so there is nothing new to save.
         </p>
       )}
       {preview.errors.length > 0 && (
         <>
-          <p className={styles.error}>
-            Fix these rows and preview the file again:
-          </p>
-          <ul className={styles.errors}>
+          <p className={failed}>Fix these rows and preview the file again:</p>
+          <ul className="list-disc ps-4.5 text-[13px]">
             {preview.errors.map(({ line, message }) => (
               <li key={`${line}:${message}`}>
                 Line {line}: {message}
@@ -334,62 +339,73 @@ function PreviewTable({
           </ul>
         </>
       )}
-      {preview.rows.length > 0 && (
-        <table className={styles.table}>
-          <caption className="sr-only">Rows to import</caption>
-          <thead>
-            {kind === "statement" ? (
-              <tr>
-                <th scope="col">Line</th>
-                <th scope="col">Date</th>
-                <th scope="col">Type</th>
-                <th scope="col">Merchant</th>
-                <th scope="col">Amount</th>
-              </tr>
-            ) : (
-              <tr>
-                <th scope="col">Due date</th>
-                <th scope="col">EMI</th>
-                <th scope="col">Principal</th>
-                <th scope="col">Interest</th>
-              </tr>
-            )}
-          </thead>
-          <tbody>
-            {"transaction" in (preview.rows[0] ?? {})
-              ? (preview as StatementPreview).rows
-                  .slice(0, SHOWN_ROWS)
-                  .map((row) => (
-                    <tr key={row.line}>
-                      <td>{row.line}</td>
-                      <td>{row.transaction.effective_date}</td>
-                      <td>
-                        {row.transaction.kind === "income"
-                          ? "Income"
-                          : "Spending"}
-                      </td>
-                      <td>{row.transaction.merchant}</td>
-                      <td>{money(row.transaction.amount)}</td>
-                    </tr>
-                  ))
-              : (preview as SchedulePreview).rows
-                  .slice(0, SHOWN_ROWS)
-                  .map((row) => (
-                    <tr key={row.due_date}>
-                      <td>{row.due_date}</td>
-                      <td>{money(row.emi)}</td>
-                      <td>{money(row.principal)}</td>
-                      <td>{money(row.interest)}</td>
-                    </tr>
-                  ))}
-          </tbody>
-        </table>
-      )}
+      {preview.rows.length > 0 &&
+        (kind === "statement" ? (
+          <DataTable
+            caption="Rows to import"
+            columns={[
+              { key: "line", header: "Line", cell: (row) => row.line },
+              {
+                key: "date",
+                header: "Date",
+                cell: (row) => row.transaction.effective_date,
+              },
+              {
+                key: "type",
+                header: "Type",
+                cell: (row) =>
+                  row.transaction.kind === "income" ? "Income" : "Spending",
+              },
+              {
+                key: "merchant",
+                header: "Merchant",
+                cell: (row) => row.transaction.merchant,
+              },
+              {
+                key: "amount",
+                header: "Amount",
+                align: "end",
+                cell: (row) => money(row.transaction.amount),
+              },
+            ]}
+            rows={(preview as StatementPreview).rows.slice(0, SHOWN_ROWS)}
+            rowKey={(row) => row.line}
+          />
+        ) : (
+          <DataTable
+            caption="Rows to import"
+            columns={[
+              { key: "due", header: "Due date", cell: (row) => row.due_date },
+              {
+                key: "emi",
+                header: "EMI",
+                align: "end",
+                cell: (row) => money(row.emi),
+              },
+              {
+                key: "principal",
+                header: "Principal",
+                align: "end",
+                cell: (row) => money(row.principal),
+              },
+              {
+                key: "interest",
+                header: "Interest",
+                align: "end",
+                cell: (row) => money(row.interest),
+              },
+            ]}
+            rows={(preview as SchedulePreview).rows.slice(0, SHOWN_ROWS)}
+            rowKey={(row) => row.due_date}
+          />
+        ))}
       {preview.rows.length > SHOWN_ROWS && (
-        <p>And {preview.rows.length - SHOWN_ROWS} more rows.</p>
+        <p className={muted}>
+          And {preview.rows.length - SHOWN_ROWS} more rows.
+        </p>
       )}
       {review && (
-        <Field orientation="horizontal" className={styles.review}>
+        <Field orientation="horizontal">
           <Checkbox
             id="import-reviewed"
             checked={reviewed}
@@ -406,6 +422,6 @@ function PreviewTable({
       >
         {pending ? "Saving…" : "Confirm import"}
       </Button>
-    </div>
+    </section>
   );
 }

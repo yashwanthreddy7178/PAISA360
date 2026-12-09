@@ -2,7 +2,9 @@ import type { components } from "@paisa360/api-client";
 import { PlaidProductFallback } from "../../../components/plaid/product-fallback";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { SelectField, TextField } from "@/components/fields";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Page, PageHeader, Panel } from "@/components/page-layout";
 import {
   Collapsible,
   CollapsibleContent,
@@ -11,7 +13,6 @@ import {
 import { readFinance } from "../../../lib/finance-api";
 import { deleteHolding, saveHolding } from "./actions";
 import { ReturnsPanel } from "./returns-panel";
-import styles from "./investments.module.css";
 
 export const metadata = { title: "Investments | Paisa360" };
 
@@ -20,9 +21,11 @@ type Allocation = components["schemas"]["PortfolioAllocation"];
 
 function AllocationPanel({ allocation }: { allocation: Allocation | null }) {
   return (
-    <section className={styles.panel}>
-      <h2>Portfolio allocation</h2>
-      <form method="get" className={styles.form}>
+    <Panel title="Portfolio allocation">
+      <form
+        method="get"
+        className="grid w-full max-w-md grid-cols-[minmax(0,1fr)_auto] items-end gap-3"
+      >
         <SelectField
           label="Valuation currency"
           name="currency"
@@ -35,20 +38,30 @@ function AllocationPanel({ allocation }: { allocation: Allocation | null }) {
           Apply currency
         </Button>
       </form>
-      {allocation === null && <p>Allocation is temporarily unavailable.</p>}
-      {allocation?.status === "empty" && (
-        <p>Add a holding to see allocation.</p>
+      {allocation === null && (
+        <p className="text-sm text-muted-foreground">
+          Allocation is temporarily unavailable.
+        </p>
       )}
-      {allocation?.status === "zero_value" && <p>Portfolio value is zero.</p>}
+      {allocation?.status === "empty" && (
+        <p className="text-sm text-muted-foreground">
+          Add a holding to see allocation.
+        </p>
+      )}
+      {allocation?.status === "zero_value" && (
+        <p className="text-sm text-muted-foreground">
+          Portfolio value is zero.
+        </p>
+      )}
       {allocation?.status === "incomplete" && (
-        <p>
+        <p className="text-sm text-muted-foreground">
           Allocation unavailable. Missing prices for{" "}
           {allocation.missing_prices.length} holdings and FX quotes for{" "}
           {allocation.missing_fx.length} holdings.
         </p>
       )}
       {allocation?.status === "complete" && (
-        <>
+        <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-4">
           {(
             [
               ["Asset class", allocation.by_asset_class],
@@ -56,9 +69,9 @@ function AllocationPanel({ allocation }: { allocation: Allocation | null }) {
               ["Holding currency", allocation.by_currency],
             ] as const
           ).map(([title, groups]) => (
-            <div key={title}>
-              <h3>{title}</h3>
-              <ul>
+            <div key={title} className="text-sm">
+              <h3 className="mb-1 font-semibold">{title}</h3>
+              <ul className="grid gap-0.5 text-muted-foreground">
                 {groups.map((group) => (
                   <li key={group.name}>
                     {group.name} {group.percentage}%
@@ -67,20 +80,20 @@ function AllocationPanel({ allocation }: { allocation: Allocation | null }) {
               </ul>
             </div>
           ))}
-          <p>
+          <p className="col-span-full text-sm text-muted-foreground">
             Valued using recorded manual prices and stored FX quotes for
             currency conversions.
           </p>
-        </>
+        </div>
       )}
-    </section>
+    </Panel>
   );
 }
 
 function HoldingForm({ holding }: { holding?: Holding }) {
   return (
     <form
-      className={styles.form}
+      className="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3"
       action={saveHolding.bind(null, holding?.id ?? null)}
     >
       <TextField
@@ -141,7 +154,9 @@ function HoldingForm({ holding }: { holding?: Holding }) {
         placeholder="2026-01-01T16:00:00Z"
         hint="Enter the price and its ISO 8601 timestamp together, including the time zone."
       />
-      <Button type="submit">{holding ? "Save holding" : "Add holding"}</Button>
+      <Button type="submit" className="self-end">
+        {holding ? "Save holding" : "Add holding"}
+      </Button>
     </form>
   );
 }
@@ -163,20 +178,26 @@ export default async function InvestmentsPage({
     ),
   ]);
   return (
-    <div className={styles.screen}>
-      <header>
-        <h1>Investments</h1>
-        <p>Track manual holdings and acquisition costs.</p>
-      </header>
+    <Page>
+      <PageHeader
+        title="Investments"
+        description="Track manual holdings and acquisition costs."
+      />
       <PlaidProductFallback product="investments" />
       {error === "save" && (
-        <p role="alert">
-          Could not save the holding. Check the amounts and price timestamp,
-          then try again.
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>
+            Could not save the holding. Check the amounts and price timestamp,
+            then try again.
+          </AlertDescription>
+        </Alert>
       )}
       {error === "delete" && (
-        <p role="alert">Could not delete the holding. Refresh and try again.</p>
+        <Alert variant="destructive">
+          <AlertDescription>
+            Could not delete the holding. Refresh and try again.
+          </AlertDescription>
+        </Alert>
       )}
       <AllocationPanel allocation={allocation} />
       <ReturnsPanel returns={returns} saveError={error === "activity"} />
@@ -187,12 +208,10 @@ export default async function InvestmentsPage({
         />
       ) : (
         <>
-          <section className={styles.panel}>
-            <h2>Add holding</h2>
+          <Panel title="Add holding">
             <HoldingForm />
-          </section>
-          <section className={styles.panel}>
-            <h2>Holdings</h2>
+          </Panel>
+          <Panel title="Holdings" className="items-stretch">
             {holdings.length === 0 && (
               <EmptyState
                 title="No holdings yet"
@@ -212,7 +231,7 @@ export default async function InvestmentsPage({
                 {/* Kept in the page while closed, as the <details> it replaced was. */}
                 <CollapsibleContent
                   forceMount
-                  className="data-[state=closed]:hidden"
+                  className="grid gap-3 py-3 data-[state=closed]:hidden"
                 >
                   <HoldingForm holding={holding} />
                   <form action={deleteHolding.bind(null, holding.id)}>
@@ -223,9 +242,9 @@ export default async function InvestmentsPage({
                 </CollapsibleContent>
               </Collapsible>
             ))}
-          </section>
+          </Panel>
         </>
       )}
-    </div>
+    </Page>
   );
 }

@@ -10,15 +10,29 @@ import {
 } from "react";
 import { Button } from "@/components/ui/button";
 import { DateField, SelectField, TextField } from "@/components/fields";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { DataTable } from "@/components/data-table";
+import { Failure } from "@/components/editing";
+import { Panel } from "@/components/page-layout";
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { forecastDebt } from "./actions";
 import type { ForecastPrefill } from "./debt-view";
-import styles from "./debts.module.css";
 
 type Result = components["schemas"]["ScenarioResult"];
 type Debt = components["schemas"]["DebtInput"];
 type Forecast = components["schemas"]["Forecast"];
+type Installment = Forecast["projection"]["installments"][number];
+
+// A bordered group of fields, as many columns across as fit.
+const fieldGrid =
+  "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] items-start gap-3 rounded-xl border p-4";
+const muted = "text-sm text-muted-foreground";
 
 function DebtFields({
   id,
@@ -31,10 +45,10 @@ function DebtFields({
 }) {
   const [chosen, setChosen] = useState<ForecastPrefill>();
   return (
-    <fieldset className={styles.fields}>
-      <legend>Debt {id}</legend>
+    <FieldSet className={fieldGrid}>
+      <FieldLegend>Debt {id}</FieldLegend>
       {prefills.length > 0 && (
-        <div className={styles.wide}>
+        <div className="col-span-full">
           <SelectField
             label="Fill in from a stored debt"
             value={chosen?.id ?? ""}
@@ -64,7 +78,7 @@ function DebtFields({
           Remove debt
         </Button>
       )}
-    </fieldset>
+    </FieldSet>
   );
 }
 
@@ -133,7 +147,7 @@ function DebtDetails({
         <option value="monthly">Monthly</option>
         <option value="daily_simple">Daily simple</option>
       </SelectField>
-      <Field className={styles.wide}>
+      <Field className="col-span-full">
         <FieldLabel htmlFor={`debt-rates-${id}`}>APR history</FieldLabel>
         <FieldDescription id={`debt-rate-help-${id}`}>
           Enter one effective date and annual rate per line, for example
@@ -212,14 +226,13 @@ export function DebtForecast({ prefills }: { prefills: ForecastPrefill[] }) {
   }
 
   return (
-    <section className="feature-card feature-panel">
-      <h2>Repayment strategy</h2>
-      <p>
+    <Panel title="Repayment strategy">
+      <p className={muted}>
         Forecasts depend on the balances, rates, and monthly budget you enter.
       </p>
-      <form onSubmit={submit} className={styles.form}>
-        <fieldset className={styles.fields} disabled={pending}>
-          <legend>Scenario assumptions</legend>
+      <form onSubmit={submit} className="grid w-full gap-4">
+        <FieldSet className={fieldGrid} disabled={pending}>
+          <FieldLegend>Scenario assumptions</FieldLegend>
           <TextField
             label="Forecast length (months)"
             name="months"
@@ -259,9 +272,12 @@ export function DebtForecast({ prefills }: { prefills: ForecastPrefill[] }) {
             name="fx"
             inputMode="decimal"
           />
-        </fieldset>
-        <fieldset className={styles.debts} disabled={pending}>
-          <legend>Your debts</legend>
+        </FieldSet>
+        <FieldSet
+          className="grid min-w-0 gap-4 rounded-xl border p-4"
+          disabled={pending}
+        >
+          <FieldLegend>Your debts</FieldLegend>
           {ids.map((id) => (
             <DebtFields
               key={id}
@@ -281,21 +297,21 @@ export function DebtForecast({ prefills }: { prefills: ForecastPrefill[] }) {
           >
             Add debt
           </Button>
-        </fieldset>
+        </FieldSet>
         <Button type="submit" disabled={pending}>
           Compare forecasts
         </Button>
       </form>
-      <p role="status">
+      <p role="status" className={muted}>
         {pending ? "Calculating forecasts…" : result ? "Forecasts ready." : ""}
       </p>
-      {error && <p role="alert">{error}</p>}
+      {error && <Failure message={error} />}
       {result ? (
         <Comparison result={result} />
       ) : (
-        !pending && <p>Projected balance unavailable</p>
+        !pending && <p className={muted}>Projected balance unavailable</p>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -312,21 +328,25 @@ function Comparison({ result }: { result: Result }) {
   const calendarMonth = (day: string) =>
     Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7));
   return (
-    <div className={styles.form}>
-      <h3>Forecast comparison</h3>
-      <p>
+    <div className="grid w-full gap-4">
+      <h3 className="font-semibold">Forecast comparison</h3>
+      <p className={muted}>
         Monthly debt budget {result.monthly_budget} USD over{" "}
         {result.assumptions.months} months.
       </p>
       {savings !== null && (
-        <p>Avalanche interest savings versus snowball (USD) {savings}</p>
+        <p className={muted}>
+          Avalanche interest savings versus snowball (USD) {savings}
+        </p>
       )}
       {result.assumptions.inr_per_usd && (
-        <p>Exchange rate {result.assumptions.inr_per_usd} INR per USD.</p>
+        <p className={muted}>
+          Exchange rate {result.assumptions.inr_per_usd} INR per USD.
+        </p>
       )}
       {firstDue &&
         forecasts.some(([, forecast]) => forecast.projection.payoff_on) && (
-          <figure className={styles.payoffChart}>
+          <figure className="grid gap-2 text-sm">
             <figcaption>Estimated months to payoff</figcaption>
             {forecasts.map(([name, { projection }]) => {
               const payoff = projection.payoff_on;
@@ -334,9 +354,13 @@ function Comparison({ result }: { result: Result }) {
               const elapsed =
                 calendarMonth(payoff) - calendarMonth(firstDue) + 1;
               return (
-                <label key={name}>
+                <label
+                  key={name}
+                  className="grid grid-cols-[minmax(7rem,auto)_1fr] items-center gap-2"
+                >
                   {name} ({elapsed})
                   <meter
+                    className="w-full"
                     min={0}
                     max={result.assumptions.months}
                     value={elapsed}
@@ -369,15 +393,15 @@ function ForecastSchedule({
 }) {
   const { installments, payoff_on, warnings } = forecast.projection;
   return (
-    <section className={styles.form}>
-      <h4>{name}</h4>
-      <p>
+    <section className="grid gap-3">
+      <h4 className="font-semibold">{name}</h4>
+      <p className={muted}>
         {payoff_on
           ? `Estimated payoff on ${payoff_on}`
           : "Estimated payoff date unavailable"}
       </p>
       {warnings.length > 0 && (
-        <ul>
+        <ul className="list-disc ps-5 text-sm">
           {warnings.map((warning, index) => (
             <li key={index}>{warning}</li>
           ))}
@@ -385,7 +409,7 @@ function ForecastSchedule({
       )}
       {installments.length > 0 && (
         <>
-          <ul>
+          <ul className="list-disc ps-5 text-sm">
             {forecast.totals.map((total) => (
               <li key={total.currency}>
                 {total.currency} {total.payment} paid, including{" "}
@@ -393,52 +417,49 @@ function ForecastSchedule({
               </li>
             ))}
           </ul>
-          <div
-            className={styles.tableScroll}
-            role="region"
-            aria-label={`${name} payment schedule`}
-            tabIndex={0}
-          >
-            <table>
-              <caption>{name} monthly payment breakdown</caption>
-              <thead>
-                <tr>
-                  {[
-                    "Due date",
-                    "Debt",
-                    "Currency",
-                    "Payment",
-                    "Interest paid",
-                    "Fees paid",
-                    "Principal paid",
-                    "Remaining balance",
-                    "Unpaid interest",
-                  ].map((heading) => (
-                    <th key={heading} scope="col">
-                      {heading}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {installments.map(({ debt_index, installment }) => (
-                  <tr key={`${debt_index}-${installment.due_on}`}>
-                    <td>{installment.due_on}</td>
-                    <td>{debts[debt_index].name}</td>
-                    <td>{debts[debt_index].currency}</td>
-                    <td>{installment.payment}</td>
-                    <td>{installment.interest_paid}</td>
-                    <td>{installment.fees_paid}</td>
-                    <td>{installment.principal_paid}</td>
-                    <td>{installment.remaining_balance}</td>
-                    <td>{installment.unpaid_interest}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption={`${name} monthly payment breakdown`}
+            columns={scheduleColumns(debts)}
+            rows={installments}
+            rowKey={({ debt_index, installment }) =>
+              `${debt_index}-${installment.due_on}`
+            }
+          />
         </>
       )}
     </section>
   );
+}
+
+// The payment schedule's columns: each installment, with its debt's name.
+function scheduleColumns(debts: Debt[]) {
+  const amount = (key: keyof Installment["installment"], header: string) => ({
+    key,
+    header,
+    align: "end" as const,
+    cell: ({ installment }: Installment) => installment[key],
+  });
+  return [
+    {
+      key: "due_on",
+      header: "Due date",
+      cell: ({ installment }: Installment) => installment.due_on,
+    },
+    {
+      key: "debt",
+      header: "Debt",
+      cell: ({ debt_index }: Installment) => debts[debt_index].name,
+    },
+    {
+      key: "currency",
+      header: "Currency",
+      cell: ({ debt_index }: Installment) => debts[debt_index].currency,
+    },
+    amount("payment", "Payment"),
+    amount("interest_paid", "Interest paid"),
+    amount("fees_paid", "Fees paid"),
+    amount("principal_paid", "Principal paid"),
+    amount("remaining_balance", "Remaining balance"),
+    amount("unpaid_interest", "Unpaid interest"),
+  ];
 }

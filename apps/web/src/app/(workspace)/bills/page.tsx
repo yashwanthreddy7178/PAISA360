@@ -5,10 +5,10 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { Page, PageHeader, Panel } from "@/components/page-layout";
 import { readAccounts } from "../accounts/account-data";
 import { readFinance } from "../../../lib/finance-api";
 import { createBill, markBillPaid, setBillReminders } from "./actions";
-import styles from "./bills.module.css";
 import { BillSuggestions } from "./suggestions";
 
 export const metadata = { title: "Bills | Paisa360" };
@@ -32,11 +32,11 @@ export default async function BillsPage({
     (item) => !status || item.status === status,
   );
   return (
-    <div className={styles.screen}>
-      <header>
-        <h1>Bills and subscriptions</h1>
-        <p>Upcoming obligations and in-app reminders.</p>
-      </header>
+    <Page>
+      <PageHeader
+        title="Bills and subscriptions"
+        description="Upcoming obligations and in-app reminders."
+      />
       {error && (
         <Alert variant="destructive">
           <AlertDescription>
@@ -51,9 +51,11 @@ export default async function BillsPage({
         />
       ) : (
         <>
-          <section className={styles.panel}>
-            <h2>Add a bill</h2>
-            <form action={createBill} className={styles.form}>
+          <Panel title="Add a bill">
+            <form
+              action={createBill}
+              className="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3"
+            >
               <TextField
                 label="Bill name"
                 name="name"
@@ -102,18 +104,19 @@ export default async function BillsPage({
                   Enable in-app reminders
                 </FieldLabel>
               </Field>
-              <Button type="submit">Add bill</Button>
+              <Button type="submit" className="self-end">
+                Add bill
+              </Button>
             </form>
-          </section>
+          </Panel>
           <BillSuggestions
             suggestions={Array.isArray(suggestions) ? suggestions : null}
             accountNames={Object.fromEntries(
               (accounts ?? []).map(({ id, name }) => [id, name]),
             )}
           />
-          <section className={styles.panel}>
-            <h2>Cash-flow impact</h2>
-            <dl>
+          <Panel title="Cash-flow impact">
+            <dl className="grid w-full gap-3 sm:grid-cols-2">
               {(
                 [
                   ["Due within 30 days", bills.upcoming_by_currency],
@@ -121,8 +124,8 @@ export default async function BillsPage({
                 ] as const
               ).map(([label, amounts]) => (
                 <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>
+                  <dt className="text-sm text-muted-foreground">{label}</dt>
+                  <dd className="font-semibold">
                     {Object.entries(amounts ?? {})
                       .map(([currency, amount]) => `${currency} ${amount}`)
                       .join(" · ") || "None"}
@@ -130,10 +133,12 @@ export default async function BillsPage({
                 </div>
               ))}
             </dl>
-          </section>
-          <section className={styles.panel}>
-            <h2>Payment calendar</h2>
-            <form method="get" className={styles.form}>
+          </Panel>
+          <Panel title="Payment calendar">
+            <form
+              method="get"
+              className="grid w-full max-w-md grid-cols-[minmax(0,1fr)_auto] items-end gap-3"
+            >
               <SelectField
                 label="Status"
                 name="status"
@@ -149,20 +154,27 @@ export default async function BillsPage({
                 Filter bills
               </Button>
             </form>
-            {occurrences?.length === 0 && <p>No bills match this view.</p>}
-            <ul className={styles.list}>
+            {occurrences?.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                No bills match this view.
+              </p>
+            )}
+            <ul className="grid w-full gap-3">
               {occurrences?.map((item) => {
                 const bill = schedules.get(item.bill_id);
                 if (!bill) return null;
                 return (
-                  <li key={`${item.bill_id}/${item.due_on}`}>
+                  <li
+                    key={`${item.bill_id}/${item.due_on}`}
+                    className="grid justify-items-start gap-1 border-b pb-3 text-sm"
+                  >
                     <p>
                       <strong>{bill.name}</strong> · {item.due_on} ·{" "}
                       {bill.currency} {bill.amount} ·{" "}
                       {item.status === "due" ? "due today" : item.status}
                     </p>
                     {item.reminder_active && (
-                      <p>
+                      <p className="text-muted-foreground">
                         Reminder active since {item.reminder_on} (
                         {bill.time_zone}).
                       </p>
@@ -170,7 +182,7 @@ export default async function BillsPage({
                     {!item.reminder_active &&
                       item.reminder_on &&
                       item.status !== "paid" && (
-                        <p>
+                        <p className="text-muted-foreground">
                           Reminder scheduled for {item.reminder_on} (
                           {bill.time_zone}).
                         </p>
@@ -188,11 +200,12 @@ export default async function BillsPage({
                 );
               })}
             </ul>
-          </section>
-          <section className={styles.panel}>
-            <h2>Notification preferences</h2>
+          </Panel>
+          <Panel title="Notification preferences" className="items-stretch">
             {bills.schedules.length === 0 && (
-              <p>Add a bill to set its reminder preference.</p>
+              <p className="text-sm text-muted-foreground">
+                Add a bill to set its reminder preference.
+              </p>
             )}
             {bills.schedules.map((bill) => (
               <form
@@ -202,7 +215,7 @@ export default async function BillsPage({
                   bill.id,
                   !bill.reminders_enabled,
                 )}
-                className={styles.form}
+                className="flex flex-wrap items-center justify-between gap-3 text-sm"
               >
                 <span>
                   {bill.name} · Reminders{" "}
@@ -215,9 +228,9 @@ export default async function BillsPage({
                 </Button>
               </form>
             ))}
-          </section>
+          </Panel>
         </>
       )}
-    </div>
+    </Page>
   );
 }

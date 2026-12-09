@@ -4,12 +4,11 @@ import { useActionState } from "react";
 import { TextField } from "@/components/fields";
 import { Button } from "@/components/ui/button";
 import { signIn } from "./actions";
-import styles from "./signin.module.css";
 
 export function SignInForm() {
   const [error, submit, pending] = useActionState(signIn, "");
   return (
-    <form className={styles.form} action={submit}>
+    <form className="grid gap-4" action={submit}>
       <TextField
         label="Email"
         name="email"
@@ -26,7 +25,7 @@ export function SignInForm() {
         maxLength={1024}
         required
       />
-      <p role="status" hidden={!error}>
+      <p role="status" hidden={!error} className="text-sm text-destructive">
         {error}
       </p>
       <Button type="submit" size="lg" disabled={pending}>

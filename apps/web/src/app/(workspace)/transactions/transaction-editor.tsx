@@ -17,6 +17,7 @@ import {
   useSave as useActionSave,
 } from "@/components/editing";
 import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -127,13 +128,13 @@ export function TransactionEditor({
 }
 
 export function EditorNotice() {
-  return <Notice className="transactions-note" />;
+  return <Notice className="text-sm text-muted-foreground" />;
 }
 
 export function HeaderActions() {
   const open = useOpenEditor<Editing>();
   return (
-    <div className="transactions-actions">
+    <div className="flex flex-wrap items-center gap-2">
       <Button variant="outline" onClick={() => open({ kind: "category" })}>
         Add category
       </Button>
@@ -200,7 +201,7 @@ function FormActions({
   children?: ReactNode;
 }) {
   return (
-    <div className="transactions-actions transactions-form-actions">
+    <DialogFooter>
       <Button variant="outline" onClick={onCancel}>
         Cancel
       </Button>
@@ -208,7 +209,7 @@ function FormActions({
       <Button type="submit" disabled={pending}>
         {pending ? "Saving…" : label}
       </Button>
-    </div>
+    </DialogFooter>
   );
 }
 
@@ -270,18 +271,23 @@ function RecordForm({
 
   if (accounts.length === 0) {
     return (
-      <div className="transactions-form">
+      <div className="grid gap-3">
         <p>
           Transactions are recorded on an active manual account. Linked accounts
           sync from Plaid.{" "}
-          <Link href="/accounts#add-manual-account">Add a manual account</Link>{" "}
+          <Link
+            href="/accounts#add-manual-account"
+            className="text-primary underline"
+          >
+            Add a manual account
+          </Link>{" "}
           first.
         </p>
-        <div className="transactions-actions transactions-form-actions">
+        <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
             Close
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     );
   }
@@ -309,7 +315,7 @@ function RecordForm({
   return (
     <form
       ref={form}
-      className="transactions-form"
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -393,7 +399,7 @@ function CategoryForm({ onDone, onCancel }: FormProps) {
   return (
     <form
       ref={form}
-      className="transactions-form"
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -435,13 +441,13 @@ function RuleForm({
 
   if (categories.length === 0) {
     return (
-      <div className="transactions-form">
+      <div className="grid gap-3">
         <p>A rule files transactions under a category. Add a category first.</p>
-        <div className="transactions-actions transactions-form-actions">
+        <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
             Close
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     );
   }
@@ -469,7 +475,7 @@ function RuleForm({
   return (
     <form
       ref={form}
-      className="transactions-form"
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -536,7 +542,7 @@ function RecategorizeForm({
 
   return (
     <form
-      className="transactions-form"
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -559,11 +565,11 @@ function RecategorizeForm({
         <CategoryOptions categories={categories} kind={kind} />
       </SelectField>
       {transaction.split && (
-        <p className="transactions-note">
+        <p className="text-sm text-muted-foreground">
           This transaction is split, so its allocations decide where it counts.
         </p>
       )}
-      <p className="transactions-note">
+      <p className="text-sm text-muted-foreground">
         Merchant rules won&apos;t change a category you set here.
       </p>
       <Failure message={failure} />
@@ -619,13 +625,13 @@ function SplitForm({
 
   if (loadFailed) {
     return (
-      <div className="transactions-form">
+      <div className="grid gap-3">
         <FailureText message="The current split can't be loaded right now. Try again later." />
-        <div className="transactions-actions transactions-form-actions">
+        <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
             Close
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     );
   }
@@ -658,7 +664,7 @@ function SplitForm({
 
   return (
     <form
-      className="transactions-form"
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -674,9 +680,12 @@ function SplitForm({
         Budgets and reports count each part in its own category.
         {total.startsWith("-") && " Enter negative amounts, as the refund is."}
       </p>
-      <ul className="transactions-split-lines">
+      <ul className="grid gap-3">
         {lines.map((line, index) => (
-          <li key={index}>
+          <li
+            key={index}
+            className="grid grid-cols-[minmax(0,1fr)_minmax(0,9rem)_auto] items-end gap-2 max-[480px]:grid-cols-1"
+          >
             <SelectField
               label={`Category ${index + 1}`}
               name={`category-${index}`}

@@ -14,6 +14,9 @@ type State =
   | { step: "retry" }
   | { step: "connected" };
 
+const muted = "text-sm text-muted-foreground";
+const failed = "text-sm font-semibold text-destructive";
+
 export function PlaidConnect() {
   const [state, setState] = useState<State>({ step: "idle" });
   const pendingPublicToken = useRef<string | null>(null);
@@ -78,7 +81,7 @@ export function PlaidConnect() {
       )}
       {state.step === "retry" ? (
         <>
-          <p role="alert">
+          <p role="alert" className="text-sm font-semibold text-destructive">
             The connection could not be confirmed. Retry saving or start again.
           </p>
           <Button
@@ -94,17 +97,24 @@ export function PlaidConnect() {
           </Button>
         </>
       ) : state.step === "connected" ? (
-        <p role="status">Connection saved. Account import is pending.</p>
+        <p role="status" className="text-sm text-muted-foreground">
+          Connection saved. Account import is pending.
+        </p>
       ) : (
         <>
           <Button disabled={busy} onClick={start}>
             Continue with Plaid
           </Button>
           {state.step === "idle" && state.message && (
-            <p role={state.error ? "alert" : "status"}>{state.message}</p>
+            <p
+              role={state.error ? "alert" : "status"}
+              className={state.error ? failed : muted}
+            >
+              {state.message}
+            </p>
           )}
           {busy && (
-            <p role="status">
+            <p role="status" className="text-sm text-muted-foreground">
               {state.step === "exchanging"
                 ? "Saving your connection…"
                 : "Opening Plaid Link…"}

@@ -50,23 +50,22 @@ const screens = {
   ],
 };
 
-test("each workspace screen owns a page and stylesheet in its route folder", async () => {
-  const folders = [
-    ["(overview)/overview", "dashboard.css"],
-    ["accounts", "accounts.css"],
-    ["transactions", "transactions.css"],
-    ...Object.keys(screens).map((route) => [
-      route,
-      `${route.split("/").at(-1)}.module.css`,
-    ]),
-  ];
-
-  for (const [route, stylesheet] of folders) {
+test("each workspace screen owns a page in its route folder", async () => {
+  for (const route of ["accounts", "transactions", ...Object.keys(screens)]) {
     const page = await stat(new URL(`${route}/page.tsx`, workspace));
-    const style = await stat(new URL(`${route}/${stylesheet}`, workspace));
     assert.ok(page.isFile(), `${route}/page.tsx is a file`);
-    assert.ok(style.isFile(), `${route}/${stylesheet} is a file`);
   }
+});
+
+// PFA1-134: pages are styled with Tailwind classes and shadcn/ui components. The
+// theme in globals.css is the only stylesheet.
+test("PFA1-134 the theme is the web app's only stylesheet", async () => {
+  const source = new URL("../../apps/web/src/", import.meta.url);
+  const entries = await readdir(source, { recursive: true });
+  const stylesheets = entries
+    .filter((name) => name.endsWith(".css"))
+    .map((name) => name.replaceAll("\\", "/"));
+  assert.deepEqual(stylesheets, ["app/globals.css"]);
 });
 
 test("each supplied design has a rendered route with its principal sections", async () => {

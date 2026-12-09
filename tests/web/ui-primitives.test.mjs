@@ -169,10 +169,10 @@ test("feedback states expose status, error, and empty messages with native actio
   assert.match(render(h(feedback.LoadingState)), /role="status">Loading…/);
   assert.match(
     render(h(feedback.ErrorState, props)),
-    /role="alert"[^>]*>.*<h2>Balances unavailable<\/h2>/,
+    /role="alert"[^>]*>.*<h2[^>]*>Balances unavailable<\/h2>/,
   );
   assert.match(
     render(h(feedback.EmptyState, { ...props, title: "No balances" })),
-    /<h2>No balances<\/h2>.*<button[^>]*>Retry<\/button>/,
+    /<h2[^>]*>No balances<\/h2>.*<button[^>]*>Retry<\/button>/,
   );
 });

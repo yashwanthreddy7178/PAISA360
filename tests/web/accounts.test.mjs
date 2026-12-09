@@ -258,8 +258,8 @@ test("TC-FE-002 the page lists manual and linked accounts from the API", async (
     assert.ok(html.includes(name), name);
   }
   assert.doesNotMatch(html, /Checking •• 4821|demo-bank|8,450/);
-  assert.match(html, /<h2>United States<\/h2>/);
-  assert.match(html, /<h2>India<\/h2>/);
+  assert.match(html, /<h2[^>]*>United States<\/h2>/);
+  assert.match(html, /<h2[^>]*>India<\/h2>/);
   assert.match(html, /\$1,234\.56/);
   assert.match(html, /₹50,000\.00/);
   assert.match(html, /Manual · Liability/);
@@ -273,7 +273,7 @@ test("TC-FE-002 the page lists manual and linked accounts from the API", async (
   assert.doesNotMatch(html, /aria-label="Actions for Plaid/);
   assert.match(
     html,
-    /<dt>Active accounts<\/dt><dd>5<\/dd>.*<dt>Linked institutions<\/dt><dd>1<\/dd>.*<dt>Need attention<\/dt><dd>2<\/dd>/s,
+    /<dt[^>]*>Active accounts<\/dt><dd[^>]*>5<\/dd>.*<dt[^>]*>Linked institutions<\/dt><dd[^>]*>1<\/dd>.*<dt[^>]*>Need attention<\/dt><dd[^>]*>2<\/dd>/s,
   );
   // A shadcn/ui dialog renders only when opened; the end-to-end tests check it.
   assert.doesNotMatch(html, /<dialog/);
@@ -298,7 +298,10 @@ test("TC-FE-002 the page follows the API cursor past the first 100 accounts", as
 
 test("TC-FE-003 an API failure is shown without signing the owner out", async () => {
   const html = await accountsPage("down");
-  assert.match(html, /role="alert"[^>]*>.*?<h2>Accounts are unavailable<\/h2>/);
+  assert.match(
+    html,
+    /role="alert"[^>]*>.*?<h2[^>]*>Accounts are unavailable<\/h2>/,
+  );
   assert.doesNotMatch(html, /Add manual account/);
 });
 

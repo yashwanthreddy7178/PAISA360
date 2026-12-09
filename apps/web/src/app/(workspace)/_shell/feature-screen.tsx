@@ -1,21 +1,31 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import {
+  Metric,
+  Metrics,
+  Page,
+  PageHeader,
+  Panel,
+  ProgressRow,
+  ProgressRows,
+  Row,
+  Rows,
+} from "@/components/page-layout";
 import { Button } from "@/components/ui/button";
-import "./feature-views.css";
 
-type Metric = readonly [label: string, value: string, detail?: string];
-type Row = readonly [
+type MetricData = readonly [label: string, value: string, detail?: string];
+type RowData = readonly [
   label: string,
   detail: string,
   value: string,
   href?: string,
   download?: boolean,
 ];
-type Progress = readonly [label: string, value: string, percent: number];
+type ProgressData = readonly [label: string, value: string, percent: number];
 
 export type FeatureSection =
-  | { title: string; rows: readonly Row[] }
-  | { title: string; progress: readonly Progress[] }
+  | { title: string; rows: readonly RowData[] }
+  | { title: string; progress: readonly ProgressData[] }
   | { title: string; paragraphs: readonly string[] };
 
 export type Feature = {
@@ -23,22 +33,21 @@ export type Feature = {
   description: string;
   action?: string;
   actionHref?: string;
-  metrics?: readonly Metric[];
+  metrics?: readonly MetricData[];
   sections?: readonly FeatureSection[];
 };
 
+/** A page drawn from a `Feature`: a header, summary figures, then panels. */
 export function FeatureScreen({
   feature,
-  className,
   children,
 }: {
   feature: Feature;
-  className: string;
   children?: ReactNode;
 }) {
   return (
-    <div className={`feature-screen ${className}`}>
-      <FeatureHeader title={feature.title} description={feature.description}>
+    <Page>
+      <PageHeader title={feature.title} description={feature.description}>
         {feature.action &&
           (feature.actionHref ? (
             <Button asChild>
@@ -47,95 +56,74 @@ export function FeatureScreen({
           ) : (
             <Button disabled>{feature.action}</Button>
           ))}
-      </FeatureHeader>
+      </PageHeader>
       {feature.metrics && (
-        <dl className="feature-metrics" aria-label={`${feature.title} summary`}>
+        <Metrics aria-label={`${feature.title} summary`}>
           {feature.metrics.map(([label, value, detail]) => (
-            <div className="feature-card" key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-              {detail && <dd>{detail}</dd>}
-            </div>
+            <Metric key={label} label={label} value={value} detail={detail} />
           ))}
-        </dl>
+        </Metrics>
       )}
       {children}
       {feature.sections?.map((panel) => (
         <FeaturePanel key={panel.title} panel={panel} />
       ))}
-    </div>
-  );
-}
-
-export function FeatureHeader({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children?: ReactNode;
-}) {
-  return (
-    <header className="feature-header">
-      <div className="workspace-page-header">
-        <h1 className="font-semibold">{title}</h1>
-        <p>{description}</p>
-      </div>
-      {children}
-    </header>
+    </Page>
   );
 }
 
 function FeaturePanel({ panel }: { panel: FeatureSection }) {
   return (
-    <section className="feature-card feature-panel">
-      <h2>{panel.title}</h2>
+    <Panel title={panel.title}>
       {"rows" in panel && (
-        <ul className="feature-rows">
+        <Rows>
           {panel.rows.map(([label, detail, value, href, download]) => (
-            <li key={`${label}-${detail}`}>
-              <div>
-                <h3>{label}</h3>
-                <p>{detail}</p>
-              </div>
-              {href && download ? (
-                <Button asChild variant="link" className="h-auto px-0">
-                  <a href={href} download>
-                    {value}
-                  </a>
-                </Button>
-              ) : href ? (
-                <Button asChild variant="link" className="h-auto px-0">
-                  <Link
-                    href={href}
-                    aria-label={`${value} ${label.toLowerCase()}`}
-                  >
-                    {value}
-                  </Link>
-                </Button>
-              ) : (
-                <strong>{value}</strong>
-              )}
-            </li>
+            <Row
+              key={`${label}-${detail}`}
+              title={label}
+              detail={detail}
+              value={href ? undefined : value}
+              action={
+                href && (
+                  <Button asChild variant="link" className="h-auto px-0">
+                    {download ? (
+                      <a href={href} download>
+                        {value}
+                      </a>
+                    ) : (
+                      <Link
+                        href={href}
+                        aria-label={`${value} ${label.toLowerCase()}`}
+                      >
+                        {value}
+                      </Link>
+                    )}
+                  </Button>
+                )
+              }
+            />
           ))}
-        </ul>
+        </Rows>
       )}
       {"progress" in panel && (
-        <ul className="feature-progress">
+        <ProgressRows>
           {panel.progress.map(([label, value, percent]) => (
-            <li key={label}>
-              <div>
-                <span>{label}</span>
-                <span className="feature-detail">{value}</span>
-              </div>
-              <progress max={100} value={percent} aria-label={label} />
-            </li>
+            <ProgressRow
+              key={label}
+              label={label}
+              detail={value}
+              percent={percent}
+              barLabel={label}
+            />
           ))}
-        </ul>
+        </ProgressRows>
       )}
       {"paragraphs" in panel &&
-        panel.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-    </section>
+        panel.paragraphs.map((paragraph) => (
+          <p key={paragraph} className="text-sm text-muted-foreground">
+            {paragraph}
+          </p>
+        ))}
+    </Panel>
   );
 }

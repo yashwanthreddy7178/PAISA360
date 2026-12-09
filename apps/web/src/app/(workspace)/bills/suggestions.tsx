@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Money } from "@/components/money";
+import { Panel } from "@/components/page-layout";
+import { DialogFooter } from "@/components/ui/dialog";
 import { trimDecimal } from "../../../lib/decimal";
 import { acceptSuggestion, dismissSuggestion } from "./actions";
 import {
@@ -20,7 +22,6 @@ import {
   failureMessages,
   parseAcceptance,
 } from "./suggestion-edit";
-import styles from "./bills.module.css";
 
 type Suggestion = components["schemas"]["Suggestion"];
 
@@ -55,22 +56,28 @@ export function BillSuggestions({
   }
 
   return (
-    <section className={styles.panel} aria-labelledby="suggestions-heading">
-      <h2 id="suggestions-heading">Suggestions to review</h2>
-      <p>
+    <Panel title="Suggestions to review" titleId="suggestions-heading">
+      <p className="text-sm text-muted-foreground">
         These repeat in your past charges. Track one as a bill to get reminders
         and see it in the payment calendar.
       </p>
-      <p role="status">{notice}</p>
+      <p role="status" className="text-sm text-muted-foreground">
+        {notice}
+      </p>
       <Failure message={dismissal.failure} />
       {suggestions === null ? (
-        <p role="alert">Suggestions are unavailable right now.</p>
+        <p className="text-sm font-semibold text-destructive" role="alert">
+          Suggestions are unavailable right now.
+        </p>
       ) : suggestions.length === 0 ? (
-        <p>No new suggestions.</p>
+        <p className="text-sm text-muted-foreground">No new suggestions.</p>
       ) : (
-        <ul className={styles.list}>
+        <ul className="grid w-full gap-3">
           {suggestions.map((item) => (
-            <li key={`${item.account_id}:${item.merchant}`}>
+            <li
+              key={`${item.account_id}:${item.merchant}`}
+              className="grid gap-2 border-b pb-3 text-sm"
+            >
               <p>
                 <strong>{item.merchant}</strong> ·{" "}
                 <Money amount={item.amount} currency={item.currency} /> · next
@@ -78,7 +85,7 @@ export function BillSuggestions({
                 {accountNames[item.account_id] &&
                   ` · ${accountNames[item.account_id]}`}
               </p>
-              <div className={styles.actions}>
+              <div className="flex flex-wrap justify-end gap-2">
                 <Button
                   disabled={dismissal.pending}
                   aria-label={`Track ${item.merchant} as a bill`}
@@ -107,7 +114,7 @@ export function BillSuggestions({
           <TrackForm suggestion={tracking} onDone={finish} onCancel={close} />
         )}
       </PageDialog>
-    </section>
+    </Panel>
   );
 }
 
@@ -159,7 +166,7 @@ function TrackForm({
 
   return (
     <form
-      className={styles.dialogForm}
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -230,14 +237,14 @@ function TrackForm({
         </FieldLabel>
       </Field>
       <Failure message={failure} />
-      <div className={styles.actions}>
+      <DialogFooter>
         <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Add bill"}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

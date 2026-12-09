@@ -342,32 +342,32 @@ test("TC-FE-005 the page shows the latest month's transactions and totals", asyn
   assert.match(html, /<option value="2026-10">October 2026<\/option>/);
   assert.match(
     html,
-    /<h3>Payroll deposit<\/h3><p>Salary · <time dateTime="2026-11-28">Nov 28<\/time> · Checking/,
+    /<h3[^>]*>Payroll deposit<\/h3><p[^>]*>Salary · <time dateTime="2026-11-28">Nov 28<\/time> · Checking/,
   );
   assert.match(html, /\+<span class="tabular-nums">\$2,450\.00/);
   assert.match(
     html,
-    /Grocery store<\/h3><p>Groceries · <time[^>]*>Nov 27<\/time> · Card/,
+    /Grocery store<\/h3><p[^>]*>Groceries · <time[^>]*>Nov 27<\/time> · Card/,
   );
   assert.match(html, /<span class="tabular-nums">-\$82\.40/);
   assert.match(
     html,
     /Grocery refund[\s\S]*?\+<span class="tabular-nums">\$10\.00/,
   );
-  assert.match(html, /<h3>Transfer<\/h3><p>Transfer · /);
-  assert.match(html, /<strong><span class="tabular-nums">\$250\.00/);
+  assert.match(html, /<h3[^>]*>Transfer<\/h3><p[^>]*>Transfer · /);
+  assert.match(html, /<strong[^>]*><span class="tabular-nums">\$250\.00/);
   assert.match(
     html,
-    /Kirana store<\/h3><p>Uncategorized · [\s\S]*?· Rupees \(archived\)/,
+    /Kirana store<\/h3><p[^>]*>Uncategorized · [\s\S]*?· Rupees \(archived\)/,
   );
   assert.match(html, /-₹500\.00/);
   assert.match(html, /aria-label="November 2026 totals in USD"/);
   assert.match(html, /aria-label="November 2026 totals in INR"/);
   assert.match(
     html,
-    /<dt>Spending<\/dt><dd><span class="tabular-nums">\$72\.40 USD/,
+    /<dt[^>]*>Spending<\/dt><dd[^>]*><span class="tabular-nums">\$72\.40 USD/,
   );
-  assert.match(html, /<dt>Transactions<\/dt><dd>3<\/dd>/);
+  assert.match(html, /<dt[^>]*>Transactions<\/dt><dd[^>]*>3<\/dd>/);
   assert.doesNotMatch(html, /Coffee shop|Card repayment|4,900/);
   assert.doesNotMatch(html, /Next page|Back to newest/);
   for (const label of ["Account", "Month", "Category"]) {
@@ -429,7 +429,7 @@ test("TC-FE-005 an API failure is shown without signing the owner out", async ()
   const html = await transactionsPage("down");
   assert.match(
     html,
-    /role="alert"[^>]*>.*?<h2>Transactions are unavailable<\/h2>/,
+    /role="alert"[^>]*>.*?<h2[^>]*>Transactions are unavailable<\/h2>/,
   );
 });
 
@@ -626,7 +626,10 @@ test("PFA1-127 the page records, categorizes and splits without leaving it", asy
   // tested above, and the end-to-end test opens a menu and splits a transaction.
   assert.match(html, /aria-label="Actions for Grocery store"/);
   assert.match(html, /aria-label="Actions for Payroll deposit"/);
-  assert.match(html, /Department store<\/h3><p>Split across categories · /);
+  assert.match(
+    html,
+    /Department store<\/h3><p[^>]*>Split across categories · /,
+  );
   assert.match(html, /aria-label="Actions for Department store"/);
   // Transfers have no category or split.
   assert.doesNotMatch(html, /aria-label="Actions for this transaction"/);

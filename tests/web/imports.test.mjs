@@ -185,8 +185,8 @@ test("TC-IMP-001 the documents page offers manual accounts as statement destinat
     queries.get("synthetic").some((query) => query.startsWith("accounts?")),
   );
   assert.ok(queries.get("synthetic").includes("debts"));
-  assert.match(html, /<h1 class="font-semibold">Documents and imports<\/h1>/);
-  assert.match(html, /<h2>Import financial records<\/h2>/);
+  assert.match(html, /<h1[^>]*>Documents and imports<\/h1>/);
+  assert.match(html, /<h2[^>]*>Import financial records<\/h2>/);
   assert.match(html, /Bank statement/);
   assert.match(html, /Loan repayment schedule/);
   assert.match(

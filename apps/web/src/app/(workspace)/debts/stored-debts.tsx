@@ -23,6 +23,8 @@ import {
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { Button } from "@/components/ui/button";
 import { Money } from "@/components/money";
+import { Panel } from "@/components/page-layout";
+import { DialogFooter } from "@/components/ui/dialog";
 import { trimDecimal } from "../../../lib/decimal";
 import {
   createDebt,
@@ -39,7 +41,6 @@ import {
   parseRateChange,
   rateToPercent,
 } from "./debt-view";
-import styles from "./debts.module.css";
 
 export type LinkableAccount = { id: string; name: string; currency: string };
 
@@ -91,11 +92,11 @@ export function StoredDebts({
   const closed = debts?.filter((debt) => debt.closed_on) ?? [];
 
   return (
-    <section
-      className={`feature-card feature-panel ${styles.stored}`}
-      aria-labelledby="stored-debts-heading"
+    <Panel
+      title="Stored debts"
+      titleId="stored-debts-heading"
+      className="items-stretch gap-4"
     >
-      <h2 id="stored-debts-heading">Stored debts</h2>
       {debts === null ? (
         <ErrorState
           title="Debts are unavailable"
@@ -103,10 +104,12 @@ export function StoredDebts({
         />
       ) : (
         <>
-          <p role="status">{notice}</p>
+          <p role="status" className="text-sm text-muted-foreground">
+            {notice}
+          </p>
           {reopen.failure && <FailureText message={reopen.failure} />}
           {open.length ? (
-            <ul className={styles.list}>
+            <ul>
               {open.map((debt) => (
                 <DebtRow
                   key={debt.id}
@@ -156,13 +159,13 @@ export function StoredDebts({
               message="Add a loan or card to import its repayment schedule and start a forecast from it."
             />
           )}
-          <div className={styles.actions}>
+          <div className="flex justify-end">
             <Button id="add-debt" onClick={() => openDialog({ kind: "add" })}>
               Add a debt
             </Button>
           </div>
           {closed.length > 0 && (
-            <Collapsible className={styles.closed}>
+            <Collapsible>
               <CollapsibleTrigger asChild>
                 <Button variant="ghost" className="group">
                   Closed debts ({closed.length})
@@ -177,7 +180,7 @@ export function StoredDebts({
                 forceMount
                 className="data-[state=closed]:hidden"
               >
-                <ul className={styles.list}>
+                <ul>
                   {closed.map((debt) => (
                     <DebtRow
                       key={debt.id}
@@ -234,7 +237,7 @@ export function StoredDebts({
           </>
         )}
       </PageDialog>
-    </section>
+    </Panel>
   );
 }
 
@@ -248,17 +251,17 @@ function DebtRow({
   children: ReactNode;
 }) {
   return (
-    <li className={styles.row}>
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-b py-4">
       <div>
-        <h3>{debt.name}</h3>
-        <p className={styles.note}>
+        <h3 className="font-medium wrap-anywhere">{debt.name}</h3>
+        <p className="text-sm text-muted-foreground">
           {debt.currency} · {debt.term_months}{" "}
           {debt.term_months === 1 ? "month" : "months"} from{" "}
           {showDate(debt.originated_on)}
           {debt.closed_on && ` · Closed ${showDate(debt.closed_on)}`}
           {account && ` · Linked to ${account}`}
         </p>
-        <dl className={styles.figures}>
+        <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-2 [&_dt]:text-[13px] [&_dt]:text-muted-foreground">
           <div>
             <dt>Borrowed</dt>
             <dd>
@@ -313,14 +316,14 @@ function FormActions({
   onCancel: () => void;
 }) {
   return (
-    <div className={styles.actions}>
+    <DialogFooter>
       <Button variant="outline" onClick={onCancel}>
         Cancel
       </Button>
       <Button type="submit" disabled={pending}>
         {pending ? "Saving…" : label}
       </Button>
-    </div>
+    </DialogFooter>
   );
 }
 
@@ -366,7 +369,7 @@ function AddDebtForm({
   return (
     <form
       ref={form}
-      className={styles.dialogForm}
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -468,7 +471,7 @@ function EditDebtForm({
   return (
     <form
       ref={form}
-      className={styles.dialogForm}
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -530,7 +533,7 @@ function RateForm({
   return (
     <form
       ref={form}
-      className={styles.dialogForm}
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -540,7 +543,7 @@ function RateForm({
         date that already has a rate replaces it.
       </p>
       {debt.rates.length > 0 && (
-        <ul className={styles.rates} aria-label="Rate history">
+        <ul className="list-disc ps-5 text-sm" aria-label="Rate history">
           {debt.rates.map((rate) => (
             <li key={rate.effective_from}>
               From {showDate(rate.effective_from)}:{" "}
@@ -577,14 +580,14 @@ function CloseDebt({
 }: FormProps & { debt: StoredDebt }) {
   const { pending, failure, save } = useSave(onDone);
   return (
-    <div className={styles.dialogForm} aria-busy={pending}>
+    <div className="grid gap-3" aria-busy={pending}>
       <p>
         Close {debt.name}? It leaves your active debts and takes no new
         repayment schedules. Its rates and imported schedules are kept, and you
         can reopen it later.
       </p>
       <Failure message={failure} />
-      <div className={styles.actions}>
+      <DialogFooter>
         <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
@@ -596,7 +599,7 @@ function CloseDebt({
         >
           {pending ? "Closing…" : "Close debt"}
         </Button>
-      </div>
+      </DialogFooter>
     </div>
   );
 }

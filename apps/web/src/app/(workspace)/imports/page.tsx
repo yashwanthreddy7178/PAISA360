@@ -1,9 +1,8 @@
 import { readAccounts } from "../accounts/account-data";
-import { FeatureHeader } from "../_shell/feature-screen";
+import { Page, PageHeader } from "@/components/page-layout";
 import { readFinance } from "../../../lib/finance-api";
 import { ImportPanel } from "./import-panel";
 import type { StoredDebt, Target } from "./import-view";
-import styles from "./imports.module.css";
 
 export const metadata = { title: "Documents | Paisa360" };
 
@@ -21,8 +20,8 @@ export default async function ImportsPage() {
     : null;
 
   return (
-    <div className={`feature-screen ${styles.screen}`}>
-      <FeatureHeader
+    <Page>
+      <PageHeader
         title="Documents and imports"
         description="Import bank statements and repayment schedules"
       />
@@ -30,6 +29,6 @@ export default async function ImportsPage() {
         accounts={statementTargets}
         debts={Array.isArray(debts) ? debts : null}
       />
-    </div>
+    </Page>
   );
 }

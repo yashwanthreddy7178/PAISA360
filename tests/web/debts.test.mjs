@@ -250,15 +250,15 @@ test("PFA1-126 the page lists stored debts and offers them to the forecast", asy
     "accounts?limit=100&include_archived=true",
     "debts?include_closed=true",
   ]);
-  assert.match(html, /<h1 class="font-semibold">Debt repayment<\/h1>/);
-  assert.match(html, /<h2 id="stored-debts-heading">Stored debts<\/h2>/);
-  assert.match(html, /<h3>Synthetic education loan<\/h3>/);
+  assert.match(html, /<h1[^>]*>Debt repayment<\/h1>/);
+  assert.match(html, /<h2 id="stored-debts-heading"[^>]*>Stored debts<\/h2>/);
+  assert.match(html, /<h3[^>]*>Synthetic education loan<\/h3>/);
   assert.ok(html.includes("Linked to Synthetic loan account"));
   assert.ok(html.includes("₹5,00,000.00"));
   assert.ok(html.includes("₹10,624.50"));
   assert.ok(html.includes("9.5%"));
   assert.ok(html.includes("$18,000.00"));
-  assert.match(html, /<dt>Annual rate<\/dt><dd>Unavailable<\/dd>/);
+  assert.match(html, /<dt[^>]*>Annual rate<\/dt><dd[^>]*>Unavailable<\/dd>/);
   assert.match(html, /aria-label="Actions for Synthetic car loan"/);
   assert.match(html, />Closed debts \((?:<!-- -->)?1(?:<!-- -->)?\)</);
   assert.match(html, /aria-label="Reopen Synthetic paid-off card"/);
@@ -306,11 +306,14 @@ test("PFA1-126 an owner without debts sees how to start", async () => {
 
 test("PFA1-126 an API failure is shown without signing the owner out", async () => {
   const html = await debtsPage("down");
-  assert.match(html, /role="alert"[^>]*>.*?<h2>Debts are unavailable<\/h2>/);
+  assert.match(
+    html,
+    /role="alert"[^>]*>.*?<h2[^>]*>Debts are unavailable<\/h2>/,
+  );
   assert.doesNotMatch(html, /id="add-debt"/);
   assert.ok(html.includes("Repayment strategy"));
   const withoutAccounts = await debtsPage("accounts-down");
-  assert.match(withoutAccounts, /<h3>Synthetic education loan<\/h3>/);
+  assert.match(withoutAccounts, /<h3[^>]*>Synthetic education loan<\/h3>/);
   assert.doesNotMatch(withoutAccounts, /Linked to/);
 });
 

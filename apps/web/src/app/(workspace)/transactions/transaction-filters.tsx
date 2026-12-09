@@ -43,7 +43,7 @@ export function TransactionFilters({
       key={`${filters.month}:${filters.account}:${filters.category}`}
       action="/transactions"
       scroll={false}
-      className="transactions-filters"
+      className="flex flex-wrap items-center gap-3 max-md:gap-2"
       aria-label="Filter transactions"
     >
       <NativeSelect
@@ -91,9 +91,7 @@ export function TransactionFilters({
             ),
         )}
       </NativeSelect>
-      <Button type="submit" className="transactions-apply">
-        Apply
-      </Button>
+      <Button type="submit">Apply</Button>
     </Form>
   );
 }

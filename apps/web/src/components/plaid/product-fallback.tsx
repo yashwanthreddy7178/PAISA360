@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Panel } from "@/components/page-layout";
 import { Button } from "@/components/ui/button";
 import { getPlaidAdvancedCapabilities } from "./capability-action";
 
@@ -35,14 +36,11 @@ export function PlaidProductFallback({
 
   if (available) return null;
   return (
-    <aside
-      aria-label="Manual account tracking"
-      className="feature-card feature-panel"
-    >
-      <p>{fallback[product]}</p>
+    <Panel role="complementary" aria-label="Manual account tracking">
+      <p className="text-sm text-muted-foreground">{fallback[product]}</p>
       <Button asChild variant="outline">
         <Link href="/accounts#add-manual-account">Add a manual account</Link>
       </Button>
-    </aside>
+    </Panel>
   );
 }

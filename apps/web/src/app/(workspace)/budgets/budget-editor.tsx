@@ -11,13 +11,13 @@ import {
 } from "@/components/editing";
 import { SelectField, TextField } from "@/components/fields";
 import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { trimDecimal } from "../../../lib/decimal";
 import { setBudget } from "./actions";
 import { type FieldErrors, failureMessages, parseBudget } from "./budget-edit";
 import type { BudgetActual } from "./budget-view";
-import styles from "./budgets.module.css";
 
 export type ExpenseCategory = { id: string; name: string };
 type Editing = { kind: "new" } | { kind: "edit"; budget: BudgetActual };
@@ -79,7 +79,7 @@ export function EditBudgetButton({ budget }: { budget: BudgetActual }) {
   return (
     <Button
       variant="link"
-      className={styles.edit}
+      className="ms-auto mt-1 flex h-8 px-2 text-[13px] underline"
       aria-label={`Edit the ${budget.category} budget in ${budget.currency}`}
       onClick={() => open({ kind: "edit", budget })}
     >
@@ -111,21 +111,21 @@ function BudgetForm({
 
   if (!budget && categories === null) {
     return (
-      <div className={styles.form}>
-        <p className={styles.failed} role="alert">
-          Categories are unavailable right now. Reload the page to try again.
-        </p>
+      <div className="grid gap-3">
+        <Failure message="Categories are unavailable right now. Reload the page to try again." />
         <Close onCancel={onCancel} />
       </div>
     );
   }
   if (!budget && categories?.length === 0) {
     return (
-      <div className={styles.form}>
+      <div className="grid gap-3">
         <p>
           Budgets are set for spending categories, and there are none yet.{" "}
-          <Link href="/transactions">Add a category</Link> on the Transactions
-          page first.
+          <Link href="/transactions" className="text-primary underline">
+            Add a category
+          </Link>{" "}
+          on the Transactions page first.
         </p>
         <Close onCancel={onCancel} />
       </div>
@@ -165,7 +165,7 @@ function BudgetForm({
   return (
     <form
       ref={form}
-      className={styles.form}
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -187,7 +187,7 @@ function BudgetForm({
               </option>
             ))}
           </SelectField>
-          <div className={styles.pair}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
             <TextField
               label="Month"
               type="month"
@@ -224,24 +224,24 @@ function BudgetForm({
         </FieldLabel>
       </Field>
       <Failure message={failure} />
-      <div className={styles.actions}>
+      <DialogFooter>
         <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save budget"}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }
 
 function Close({ onCancel }: { onCancel: () => void }) {
   return (
-    <div className={styles.actions}>
+    <DialogFooter>
       <Button variant="outline" onClick={onCancel}>
         Close
       </Button>
-    </div>
+    </DialogFooter>
   );
 }

@@ -1,6 +1,5 @@
 import { FeatureScreen, type Feature } from "../_shell/feature-screen";
 import { SignOutForm } from "./sign-out-form";
-import styles from "./settings.module.css";
 
 export const metadata = { title: "Settings | Paisa360" };
 
@@ -57,7 +56,7 @@ const feature = {
 export default function SettingsPage() {
   return (
     <>
-      <FeatureScreen feature={feature} className={styles.screen} />
+      <FeatureScreen feature={feature} />
       <SignOutForm />
     </>
   );

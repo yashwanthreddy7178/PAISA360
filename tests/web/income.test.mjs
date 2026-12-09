@@ -188,7 +188,7 @@ test("PFA1-128 a new owner can start from the empty state", async () => {
   assert.equal(html.match(/>Add expected pay<\/button>/g)?.length, 2);
   assert.match(
     await incomePage("down"),
-    /role="alert"[^>]*>.*?<h2>Income is unavailable/,
+    /role="alert"[^>]*>.*?<h2[^>]*>Income is unavailable/,
   );
 });
 

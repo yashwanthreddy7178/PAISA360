@@ -18,7 +18,7 @@ import {
   summaryQuery,
   transactionQuery,
 } from "./transaction-view";
-import "./transactions.css";
+import { Page, PageHeader } from "@/components/page-layout";
 
 export const metadata = { title: "Transactions | Paisa360" };
 
@@ -62,14 +62,13 @@ export default async function TransactionsPage({
       categories={categoryList}
       today={today}
     >
-      <div className="transactions">
-        <header className="transactions-header">
-          <div className="workspace-page-header">
-            <h1 className="font-semibold">Transactions</h1>
-            <p>Review, categorize and reconcile financial activity</p>
-          </div>
+      <Page className="gap-5 max-md:gap-4">
+        <PageHeader
+          title="Transactions"
+          description="Review, categorize and reconcile financial activity"
+        >
           <HeaderActions />
-        </header>
+        </PageHeader>
         <EditorNotice />
 
         <TransactionFilters
@@ -86,7 +85,7 @@ export default async function TransactionsPage({
           accounts={new Map(accountOptions.map(({ id, name }) => [id, name]))}
           categories={new Map(categoryList.map(({ id, name }) => [id, name]))}
         />
-      </div>
+      </Page>
     </TransactionEditor>
   );
 }

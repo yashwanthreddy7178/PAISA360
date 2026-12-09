@@ -13,8 +13,16 @@ export function MonthNav({
   const previous = shiftMonth(month, -1);
   const next = shiftMonth(month, 1);
   return (
-    <nav className="month-nav" aria-label="Month">
-      <Button asChild variant="ghost" size="sm">
+    <nav
+      className="flex flex-wrap items-center gap-3 text-sm"
+      aria-label="Month"
+    >
+      <Button
+        asChild
+        variant="ghost"
+        size="sm"
+        className="font-semibold text-primary"
+      >
         <Link
           href={link(previous)}
           aria-label={`Previous month, ${monthLabel(previous)}`}
@@ -23,7 +31,12 @@ export function MonthNav({
         </Link>
       </Button>
       <strong aria-current="date">{monthLabel(month)}</strong>
-      <Button asChild variant="ghost" size="sm">
+      <Button
+        asChild
+        variant="ghost"
+        size="sm"
+        className="font-semibold text-primary"
+      >
         <Link href={link(next)} aria-label={`Next month, ${monthLabel(next)}`}>
           {monthLabel(next)} →
         </Link>

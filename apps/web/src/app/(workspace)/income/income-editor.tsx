@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { DateField, SelectField, TextField } from "@/components/fields";
-import { FieldError } from "@/components/ui/field";
+import { FieldError, FieldLegend, FieldSet } from "@/components/ui/field";
 import {
   EditorDialog,
   EditorNotice,
@@ -12,6 +12,7 @@ import {
   useSave as useActionSave,
 } from "@/components/editing";
 import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
 import { Money } from "@/components/money";
 import { recordPayroll, recordReceipt } from "./actions";
 import {
@@ -24,7 +25,6 @@ import {
   parseReceipt,
 } from "./income-edit";
 import type { Payroll } from "./income-view";
-import styles from "./income.module.css";
 
 export type DepositAccount = { id: string; name: string; currency: string };
 type Editing = { kind: "payroll" } | { kind: "receipt"; entry: Payroll };
@@ -116,14 +116,14 @@ function Actions({
   onCancel: () => void;
 }) {
   return (
-    <div className={styles.actions}>
+    <DialogFooter>
       <Button variant="outline" onClick={onCancel}>
         Cancel
       </Button>
       <Button type="submit" disabled={pending}>
         {pending ? "Saving…" : label}
       </Button>
-    </div>
+    </DialogFooter>
   );
 }
 
@@ -148,18 +148,23 @@ function PayrollForm({
 
   if (accounts.length === 0) {
     return (
-      <div className={styles.form}>
+      <div className="grid gap-3">
         <p>
           Pay is deposited into an active manual asset account, such as
           checking.{" "}
-          <Link href="/accounts#add-manual-account">Add a manual account</Link>{" "}
+          <Link
+            href="/accounts#add-manual-account"
+            className="text-primary underline"
+          >
+            Add a manual account
+          </Link>{" "}
           first.
         </p>
-        <div className={styles.actions}>
+        <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
             Close
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     );
   }
@@ -198,7 +203,7 @@ function PayrollForm({
   return (
     <form
       ref={form}
-      className={styles.form}
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -216,7 +221,7 @@ function PayrollForm({
           </option>
         ))}
       </SelectField>
-      <div className={styles.pair}>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3">
         <DateField
           label="Pay period starts"
           name="periodStart"
@@ -244,11 +249,16 @@ function PayrollForm({
         onChange={(event) => setGross(event.target.value)}
         error={errors.gross}
       />
-      <fieldset className={styles.deductions}>
-        <legend>Deductions</legend>
-        <p>Taxes, retirement and other amounts taken out of gross pay.</p>
+      <FieldSet className="grid min-w-0 gap-2 rounded-lg border p-3">
+        <FieldLegend variant="label">Deductions</FieldLegend>
+        <p className="text-sm text-muted-foreground">
+          Taxes, retirement and other amounts taken out of gross pay.
+        </p>
         {lines.map((line, index) => (
-          <div key={index} className={styles.deduction}>
+          <div
+            key={index}
+            className="grid grid-cols-[minmax(0,1fr)_minmax(0,8rem)_auto] items-end gap-2 max-[480px]:grid-cols-1"
+          >
             <TextField
               name={`deduction-name-${index}`}
               label={`Deduction ${index + 1}`}
@@ -293,7 +303,7 @@ function PayrollForm({
         >
           Add a deduction
         </Button>
-      </fieldset>
+      </FieldSet>
       <TextField
         name="net"
         label={`Net pay${currency ? ` (${currency})` : ""}`}
@@ -340,7 +350,7 @@ function ReceiptForm({
 
   return (
     <form
-      className={styles.form}
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
