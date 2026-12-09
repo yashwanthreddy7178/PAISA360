@@ -35,7 +35,10 @@ async def main() -> None:
             app = create_app()
             app.dependency_overrides[require_owner] = lambda: owner
             app.state.plaid_exchange = PlaidExchange(
-                sessions, lambda _: PlaidItem(item, item, item, "Synthetic E1 bank"), cipher
+                sessions,
+                lambda _: PlaidItem(item, item, item, "Synthetic E1 bank"),
+                cipher,
+                environment="sandbox",
             )
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app), base_url="http://e1"
@@ -58,7 +61,7 @@ async def main() -> None:
                 assert token == item
                 return [PlaidAccount(item, "E1 checking", "USD", Decimal("12.34"), None)]
 
-            worker = PlaidInitialSync(sessions, fetch, cipher)
+            worker = PlaidInitialSync(sessions, fetch, cipher, environment="sandbox")
             claimed = await worker.run_next(datetime.now(UTC), job_id=UUID(sys.argv[2]))
             print("processed" if claimed else "duplicate")
         elif sys.argv[1] == "verify":

@@ -11,7 +11,9 @@ Paisa360 has a single owner, so hosting is sized for one user. The browser only 
 | Database and Auth | Supabase, one project per environment | Connected through the session pooler with `verify-full` TLS |
 | Infrastructure | Terraform in [infrastructure/terraform/aws](../infrastructure/terraform/aws) | Covers ECR, GitHub OIDC, deploy and execution roles, Lambda, logs and a budget alert |
 
-E2 uses synthetic data and Plaid Sandbox only. The API refuses live Plaid settings outside E3.
+E2 uses synthetic data and Plaid Sandbox only. The API refuses live Plaid settings outside E3. E3, production, is defined in [E3 production](#e3-production) but not deployed.
+
+In E2 and E3, the API refuses to start without `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `PAISA360_OWNER_ID`, and the Plaid worker without `DATABASE_URL`. The error names every missing setting, and never a value.
 
 ## How a release reaches E2
 
@@ -24,7 +26,7 @@ E2 uses synthetic data and Plaid Sandbox only. The API refuses live Plaid settin
    5. Smoke-tests the function URL. It expects readiness 200, an unknown session 401 and sign-out 204.
    6. Points the Plaid worker at the same digest, gives it only the database and Plaid settings, and runs it once. The run must succeed and report how many jobs it processed.
    7. Records the commit, image digest, scan result and migration revision in the job summary, and keeps the log, SBOM and scan report as artifacts.
-3. E3 will reuse that digest without rebuilding (`--image-digest`) after an explicit approval. The promotion scans the digest again, because vulnerabilities are published after an image is built.
+3. E3 reuses that digest without rebuilding (`--image-digest`), only after the owner approves it. See [E3 production](#e3-production). The promotion scans the digest again, because vulnerabilities are published after an image is built.
 
 Pushes deploy automatically only when the repository variable `E2_DEPLOY_ENABLED` is `true`. You can run the workflow manually at any time.
 
@@ -125,6 +127,8 @@ To rotate the key, add a new key ID to the object and make it the active key. Ke
 
 To test, connect **First Platypus Bank** and sign in with `user_good` and `pass_good`. It doesn't use OAuth, so Link finishes without leaving the page. The page reports that the account import is pending. The worker imports the accounts within about a minute, and then starts the transaction sync.
 
+To test a bank that signs in on its own site, as Chase and other OAuth banks do in E3, connect **Platypus OAuth Bank** with the same Sandbox credentials. Link opens the bank in a pop-up, or a new tab on a phone. When a browser can't open pop-ups, as in some in-app browsers, the bank sends you back to `/accounts/connect`, and the page resumes Link with the link token it kept in local storage. The token is deleted once Link finishes, and ignored after 30 minutes.
+
 ### 5. First deployment
 
 1. Run **Actions > Deploy E2 (PFA1-90) > Run workflow** on the release branch. It pushes the image and migrates the database. It then stops because the function does not exist yet, and prints the image reference.
@@ -175,6 +179,135 @@ python scripts/deploy_api_lambda.py --environment e2 --image-digest sha256:<dige
 The script scans the digest first, so Trivy must be on `PATH`. Install the version pinned in [setup-trivy](../.github/actions/setup-trivy/action.yml) from Trivy's GitHub release, and check the download against the release's checksums file. An older digest can fail the scan if a fixable critical vulnerability has been published since it was built. Then fix forward with a new build instead.
 
 Migrations only move forward. If a release included a migration, fix forward instead of returning to code that expects the old schema.
+
+## E3 production
+
+E3 holds the owner's real financial data. It's defined here, but nothing creates it or deploys to it until the owner works through the [go-live checklist](#go-live-checklist). Terraform provisions only E2 by default, there is no E3 workflow, and the deploy script refuses E3 unless `E3_DEPLOY_ENABLED` is `true`.
+
+### How E3 differs from E2
+
+| | E2 | E3 |
+| --- | --- | --- |
+| Data | Synthetic | The owner's real accounts and transactions |
+| Plaid | Sandbox | Optional. Plaid's free [Trial plan](#providers-and-costs), through Plaid's Production environment. Without Plaid, E3 has manual accounts and statement imports |
+| Image | Built from the release branch | The digest E2 tested, promoted with `--image-digest`. E3's deploy role can pull images but not push them |
+| Database TLS | `verify-full`, checked by the deploy script | `verify-full`, checked by the deploy script and again by the API at startup |
+| Backups | None needed | Paisa360's own, from PFA1-116. See [Backups](#backups) |
+| Deployment | Automatic on merge once `E2_DEPLOY_ENABLED` is `true` | By hand, one approved digest at a time |
+
+### Settings
+
+Store these in a GitHub environment named `e3`. Never copy a value from `e2`: E3 has its own Supabase project, database roles, passwords, owner ID and deploy role.
+
+| Type | Name | Value | Checked by |
+| --- | --- | --- | --- |
+| Variable | `AWS_DEPLOY_ROLE_ARN` | `deploy_role_arns["e3"]` from `terraform output` | AWS: the role trusts only jobs in the `e3` environment |
+| Variable | `SUPABASE_URL` | The production project URL | API: must be HTTPS |
+| Variable | `SUPABASE_PUBLISHABLE_KEY` | The production `sb_publishable_` key | API |
+| Secret | `DATABASE_URL` | Runtime role, transaction pooler on port 6543, `sslmode=verify-full&sslrootcert=/app/certs/supabase-root-2021-ca.crt` | API and deploy script: refused without `verify-full` and `sslrootcert` |
+| Secret | `MIGRATION_DATABASE_URL` | Migration role, session pooler on port 5432, same TLS settings | Deploy script: must use a different role |
+| Secret | `PAISA360_OWNER_ID` | The owner's user ID in the production project | API |
+| Secret | `METRICS_TOKEN` | Optional | API |
+
+The script sets `APP_ENV=e3` itself.
+
+#### Plaid in E3
+
+E3 runs with or without Plaid. To connect real banks, add all of these, or none:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| Variable | `PLAID_ENV` | `production` |
+| Variable | `ENABLE_PLAID_LIVE` | `true` |
+| Secret | `PLAID_CLIENT_ID` | Client ID from the [Plaid Dashboard](https://dashboard.plaid.com/developers/keys) |
+| Secret | `PLAID_SECRET` | The **Production** secret, which the Trial plan provides |
+| Secret | `PLAID_TOKEN_ACTIVE_KEY` | `e3-1` |
+| Secret | `PLAID_TOKEN_KEYS` | A new key ring whose key IDs start with `e3-`, such as `{"e3-1": "<44-character key>"}` |
+| Variable | `PLAID_REDIRECT_URI` | `https://<E3 web origin>/accounts/connect`. Add it under **Allowed redirect URIs** in the Plaid Dashboard |
+| Variable | `PLAID_WEBHOOK_URL` | E3's function URL followed by `/api/v1/plaid/webhook` |
+
+Generate the key ring with:
+
+```powershell
+python -c "import base64, json, os; print(json.dumps({'e3-1': base64.b64encode(os.urandom(32)).decode()}))"
+```
+
+Never copy E2's key ring. The API refuses to start, and the deploy script stops before changing anything, if E3 has Sandbox Plaid settings, a partial set, or a key ID that doesn't start with `e3-` (TC-ENV-002). If the key ring is malformed, the API stops at startup in E3, where lower environments only disable Plaid.
+
+E3's connections are stored as Plaid Production connections, so they never mix with Sandbox ones.
+
+#### Protecting the Trial's 10 Items
+
+On the Trial plan, an Item is used when Paisa360 exchanges Link's public token for an access token, and removing it later doesn't give the slot back. Paisa360 avoids using one by mistake:
+
+- **Already-connected banks are caught before the exchange.** When Link connects a bank that already has an active connection, the API answers `409 PLAID_ITEM_EXISTS` without exchanging the token, so no Item is used. The page then offers **Repair** on the existing connection, or **Connect anyway** for a second login at the same bank. Some banks, such as Chase, end the older connection when you sign in again.
+- **Repair keeps its Item.** Fixing a broken connection uses Plaid's update mode, which never creates an Item. Use it instead of disconnecting and linking again: a disconnected bank linked again is a new Item.
+- **A failed save is retried with the same token.** **Retry saving** reuses Link's public token, and the API recognises a token it has already stored, so a retry never uses a second Item. **Start again** opens Link afresh.
+- **History is requested once.** A new connection asks Plaid for two years of transactions, the most Plaid allows. History can't be extended later without linking again.
+- **Test in E2.** Sandbox Items are free and unlimited. Try new flows there, including **Platypus OAuth Bank**, before E3.
+
+One case still uses an Item without a connection. If Plaid exchanges the token but the database write fails straight after, the access token is lost. The page says the connection couldn't be saved, and linking again uses another Item. To see how many Items remain, check the Plaid Dashboard.
+
+There's no E3 workflow yet: environment promotion (PFA1-99) adds one. Until then, the owner runs the deploy script by hand with these values, as for a [rollback](#rollback). The script also needs `E3_DEPLOY_ENABLED=true` in its environment, set only after the checklist below is approved. Without it, the script refuses E3 before reading any other setting.
+
+### TLS
+
+Every hop is encrypted, and the certificates are checked:
+
+- **Browser to web app:** HTTPS with Vercel's certificate. The session cookie is `__Host-` prefixed and `Secure`.
+- **Web app to API:** the Lambda function URL accepts HTTPS only. Set `PAISA360_API_ORIGIN` to its `https://` address.
+- **API to Supabase Auth:** `SUPABASE_URL` must be HTTPS outside E0.
+- **API to PostgreSQL:** `verify-full` against Supabase's root CA, which the image carries. In E3 the API refuses to start without it.
+
+### Managed secrets
+
+- Secrets live only in the GitHub environment `e3`. The deploy script copies an allowlist of them into the Lambda environment, which AWS encrypts at rest. The migration credential stays on the Actions runner.
+- E3 shares nothing with E2 (TC-ENV-002). Terraform gives each environment its own deploy role, trusted only from its own GitHub environment, its own execution role, and its own functions and log groups. Supabase gives E3 its own project.
+- To rotate a database password: change it in Supabase, update the GitHub secret, and promote the same digest again.
+
+### Backups
+
+E3 runs on Supabase's Free plan, which gives no backups you can restore. Paisa360 takes its own instead: PFA1-116 adds a scheduled, encrypted database backup and a rehearsed restore. Don't put real data into E3 until that backup has run once.
+
+Before promoting a release that includes a migration, check that a recent backup exists: migrations only move forward.
+
+A Free project also pauses after 7 days of low activity. While it's paused, the app can't sign in or load data. Restore it from the Supabase dashboard within 90 days; after that, it can't be restored there.
+
+### Go-live checklist
+
+The owner approves each step. Nothing on this list happens automatically.
+
+1. Approve the providers and monthly costs in [Providers and costs](#providers-and-costs).
+2. Create the production Supabase project on the Free plan in `us-west-2`, with the owner and the runtime role, as in [Supabase staging project](#2-supabase-staging-project). Don't reuse the E2 project.
+3. Create the GitHub environment `e3` with the [settings](#settings) above. Limit deployment branches to `release/*`, and add the owner as a required reviewer if the repository's plan allows it.
+4. Add `e3` to `environments` in `terraform.tfvars`. Check that `terraform plan` adds only E3's deploy role, execution role and log groups, then apply it.
+5. Promote the digest that passed E2, with the `e3` settings in the environment:
+
+   ```powershell
+   python scripts/deploy_api_lambda.py --environment e3 --image-digest sha256:<digest>
+   ```
+
+   The first run scans the digest, migrates the database, and stops because the function doesn't exist yet. It prints the image reference.
+6. In the production project's SQL editor, grant the runtime role and register the owner, as in [First deployment](#5-first-deployment).
+7. Add the image reference to `api_image_uri` as `e3`, and apply Terraform. It creates the API function and its URL. E3 gets no Plaid worker until step 11.
+8. Promote the same digest again. It finishes after the smoke test.
+9. Set up the Vercel production deployment with the E3 origins, as in [Vercel](#6-vercel).
+10. Run the backup from PFA1-116 once, and check it, before adding real accounts.
+11. Optional, to connect real banks: add the [Plaid settings](#plaid-in-e3), add `e3` to `plaid_environments` in `terraform.tfvars`, and apply Terraform. It creates E3's Plaid worker and its schedule. Promote the same digest again, which updates the worker and runs it once. Then connect one bank from **Accounts > Connect account**.
+
+### Providers and costs
+
+The owner chose free plans on 2026-12-09. Prices and limits were checked that day.
+
+| Provider | Plan | Monthly cost | Limits that matter |
+| --- | --- | --- | --- |
+| Vercel | Hobby | $0 | Personal, non-commercial use, which a single-owner app is. Pro is $20 a month if that changes |
+| Supabase | Free | $0 | No restorable backups, so PFA1-116 provides them. Pauses after 7 days of low activity. Pro, at $25 a month, would add daily backups and never pause |
+| AWS: Lambda, ECR, CloudWatch, EventBridge | Pay as you go | Cents. Lambda stays within its free tier for one user | The $10 budget alert reports spend before credits |
+| Plaid | Trial | $0 | Real bank data through Plaid's Production environment, including OAuth banks such as Chase. Up to 10 Items in total, one per bank sign-in: removing an Item doesn't free its slot. Includes Transactions. More Items need a paid plan |
+| **Total** | | **Cents a month** | |
+
+Because the Trial plan counts every Item ever created, fix a broken connection with **Repair**, which keeps its Item, instead of disconnecting and linking the bank again. Each bank you link uses one Item, so test the flow in E2 with Sandbox, not with real banks in E3.
 
 ## Cost
 

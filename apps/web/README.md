@@ -36,7 +36,8 @@ src/
 │   ├── feedback.tsx         Loading, error and empty states
 │   ├── data-table.tsx       A captioned table that scrolls sideways on narrow screens
 │   ├── money.tsx            Formats an exact decimal amount in USD or INR
-│   └── plaid/               Plaid Link session and the "add manually" fallback (accounts, debts, investments)
+│   └── plaid/               Plaid Link session, resuming it after an OAuth bank sends the owner
+│                            back, and the "add manually" fallback (accounts, debts, investments)
 ├── lib/utils.ts             cn(), which shadcn components use to merge class names
 └── app/                     Routes: each folder is a URL
     ├── layout.tsx           Root HTML, font and global styles

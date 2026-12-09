@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 from paisa360_api.auth import OwnerAuth
 from paisa360_api.auth import router as auth_router
-from paisa360_api.config import Settings
+from paisa360_api.config import HOSTED_API_SETTINGS, Settings, check_hosted_settings
 from paisa360_api.dependencies import ApiDependencies
 from paisa360_api.errors import register_exception_handlers
 from paisa360_api.health import router as health_router
@@ -81,20 +81,25 @@ async def database_lifespan(application: FastAPI) -> AsyncIterator[None]:
         if plaid_link is not None:
             settings: Settings = application.state.settings
             application.state.plaid_webhook = PlaidWebhook(
-                sessions, PlaidVerificationKeys(settings).get
+                sessions, PlaidVerificationKeys(settings).get, environment=settings.plaid_env
             )
             try:
                 cipher = PlaidTokenCipher.from_env()
             except ValueError:
+                # Production stops rather than run with Plaid half working.
+                if settings.app_env == "e3":
+                    raise
                 # Exchange and connection routes answer 503 until the key ring is fixed.
                 logger.warning(
                     "Plaid Link is configured, but PLAID_TOKEN_ACTIVE_KEY or PLAID_TOKEN_KEYS "
                     "is invalid, so accounts can't be linked."
                 )
             else:
-                application.state.plaid_connections = PlaidConnections(sessions, cipher)
+                application.state.plaid_connections = PlaidConnections(
+                    sessions, cipher, environment=settings.plaid_env
+                )
                 application.state.plaid_exchange = PlaidExchange(
-                    sessions, plaid_link.redeem_token, cipher
+                    sessions, plaid_link.redeem_token, cipher, environment=settings.plaid_env
                 )
         yield
     finally:
@@ -109,6 +114,7 @@ async def database_lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 def create_app(*, dependencies: ApiDependencies | None = None) -> FastAPI:
     settings = Settings.from_env()
+    check_hosted_settings(settings, HOSTED_API_SETTINGS)
     application = FastAPI(
         title="Paisa360 API",
         version="1.0.0",

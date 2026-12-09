@@ -7,6 +7,7 @@ locals {
   worker_name   = "paisa360-${var.environment}-worker"
   worker_arn    = "arn:aws:lambda:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:function:${local.worker_name}"
   create        = var.image_uri != ""
+  create_worker = local.create && var.enable_worker
 }
 
 resource "aws_cloudwatch_log_group" "api" {
@@ -116,7 +117,7 @@ resource "aws_lambda_permission" "url_invoke" {
 # processes due Plaid account imports and transaction syncs from the outbox. It
 # has no function URL: only the schedule below and deploys can invoke it.
 resource "aws_lambda_function" "worker" {
-  count = local.create ? 1 : 0
+  count = local.create_worker ? 1 : 0
 
   function_name = local.worker_name
   role          = aws_iam_role.lambda.arn
@@ -145,7 +146,7 @@ resource "aws_lambda_function" "worker" {
 # The next scheduled run picks up whatever a failed run left, so don't retry
 # or deliver late events.
 resource "aws_lambda_function_event_invoke_config" "worker" {
-  count = local.create ? 1 : 0
+  count = local.create_worker ? 1 : 0
 
   function_name                = aws_lambda_function.worker[0].function_name
   maximum_retry_attempts       = 0
@@ -190,7 +191,7 @@ resource "aws_iam_role_policy" "scheduler_invoke" {
 # The worker's input is ignored. The Lambda Web Adapter forwards any event
 # that isn't an HTTP request to the worker's /events route.
 resource "aws_scheduler_schedule" "worker" {
-  count = local.create ? 1 : 0
+  count = local.create_worker ? 1 : 0
 
   name                = local.worker_name
   schedule_expression = var.worker_schedule

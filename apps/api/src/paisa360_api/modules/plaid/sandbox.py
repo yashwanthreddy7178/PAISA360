@@ -9,6 +9,7 @@ from plaid.model.sandbox_public_token_create_request import (  # type: ignore[im
 from urllib3.exceptions import HTTPError
 
 from paisa360_api.config import Settings
+from paisa360_api.modules.plaid.client import plaid_client
 
 FIRST_PLATYPUS_BANK = "ins_109508"
 
@@ -22,11 +23,7 @@ def sandbox_client(settings: Settings) -> plaid.ApiClient:
         raise ValueError("Plaid Sandbox operations require Sandbox.")
     if not settings.plaid_client_id or not settings.plaid_secret:
         raise ValueError("Set PLAID_CLIENT_ID and PLAID_SECRET for Sandbox.")
-    config = plaid.Configuration(
-        host=plaid.Environment.Sandbox,
-        api_key={"clientId": settings.plaid_client_id, "secret": settings.plaid_secret},
-    )
-    return plaid.ApiClient(config)
+    return plaid_client(settings)
 
 
 class SandboxPlaidAdapter:

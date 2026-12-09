@@ -9,6 +9,6 @@ output "function_url" {
 }
 
 output "worker_function" {
-  description = "Scheduled Plaid worker, or null until the function exists."
-  value       = local.create ? aws_lambda_function.worker[0].function_name : null
+  description = "Scheduled Plaid worker, or null until the function exists or when it's turned off."
+  value       = local.create_worker ? aws_lambda_function.worker[0].function_name : null
 }

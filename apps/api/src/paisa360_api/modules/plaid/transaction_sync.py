@@ -19,8 +19,8 @@ from starlette.concurrency import run_in_threadpool
 from urllib3.exceptions import HTTPError
 
 from paisa360_api.config import Settings
+from paisa360_api.modules.plaid.client import plaid_client
 from paisa360_api.modules.plaid.credentials import PlaidCredentialStore
-from paisa360_api.modules.plaid.sandbox import sandbox_client
 from paisa360_api.modules.plaid.token_crypto import PlaidTokenCipher
 from paisa360_api.modules.transactions.application.reconciliation import reconcile_observations
 from paisa360_api.modules.transactions.category_rules import classify
@@ -60,7 +60,7 @@ class SyncPage:
 
 class PlaidTransactions:
     def __init__(self, settings: Settings) -> None:
-        self._provider = plaid_api.PlaidApi(sandbox_client(settings))
+        self._provider = plaid_api.PlaidApi(plaid_client(settings))
 
     def page(self, token: str, cursor: str | None) -> SyncPage:
         request = TransactionsSyncRequest(access_token=token, count=500)
@@ -153,17 +153,22 @@ class PlaidTransactionSync:
         sessions: async_sessionmaker[AsyncSession],
         fetch: Callable[[str, str | None], SyncPage],
         cipher: PlaidTokenCipher,
+        *,
+        environment: str,
     ) -> None:
         self._sessions = sessions
         self._fetch = fetch
         self._cipher = cipher
+        # The Plaid environment, "sandbox" or "production". Connections are stored under the
+        # environment that created them, and each environment sees only its own.
+        self._environment = environment
 
     async def sync(self, owner_id: UUID, connection_id: UUID) -> None:
         query = select(ProviderConnection).where(
             ProviderConnection.owner_id == owner_id,
             ProviderConnection.id == connection_id,
             ProviderConnection.provider == "plaid",
-            ProviderConnection.provider_environment == "sandbox",
+            ProviderConnection.provider_environment == self._environment,
         )
         for _ in range(MAX_SYNC_ATTEMPTS):
             async with self._sessions() as session:
@@ -285,21 +290,20 @@ class PlaidTransactionSync:
 
 
 async def sync_connection(owner_id: UUID, connection_id: UUID) -> None:
-    provider = PlaidTransactions(Settings.from_env())
+    settings = Settings.from_env()
+    provider = PlaidTransactions(settings)
     cipher = PlaidTokenCipher.from_env()
     engine = runtime_engine()
     try:
-        await PlaidTransactionSync(session_factory(engine), provider.page, cipher).sync(
-            owner_id, connection_id
-        )
+        await PlaidTransactionSync(
+            session_factory(engine), provider.page, cipher, environment=settings.plaid_env
+        ).sync(owner_id, connection_id)
     finally:
         await engine.dispose()
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Sync Plaid Sandbox transactions for one connection."
-    )
+    parser = argparse.ArgumentParser(description="Sync Plaid transactions for one connection.")
     parser.add_argument("--owner", required=True, type=UUID)
     parser.add_argument("--connection", required=True, type=UUID)
     args = parser.parse_args()

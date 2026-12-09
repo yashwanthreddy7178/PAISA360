@@ -40,7 +40,7 @@ Paths are under `src/paisa360_api/modules/`. URLs are under `/api/v1` unless the
 | Exchange rates | `/fx-rates` | `fx/`: `routes.py`, `rates.py` (rules), `rate_store.py` (storage) |
 | Dashboard and reports | `/dashboard`, `/reports/financial` | `reports/routes.py` |
 | Record lookup and CSV export | `/imports/{id}`, `/connections/{id}`, `/exports/financial` | `export/`: `routes.py`, `reader.py` |
-| Plaid linking and webhooks | `/plaid/...` | `plaid/`: `link.py`, `webhook.py`, `exchange.py`, `connections.py`, `credentials.py`, `token_crypto.py` |
+| Plaid linking and webhooks | `/plaid/...` | `plaid/`: `link.py`, `webhook.py`, `exchange.py`, `connections.py`, `credentials.py`, `token_crypto.py`, and `client.py`, which reaches Plaid's Sandbox, or Production in E3 |
 | Plaid background sync | not HTTP | `plaid/initial_sync.py` and `plaid/transaction_sync.py`, run by [worker.py](src/paisa360_api/worker.py) through `jobs/` |
 | Synthetic Plaid data | not HTTP | `plaid/sandbox.py` |
 | Ledger (journal entries and postings) | not HTTP | `ledger/` |
@@ -60,7 +60,8 @@ apps/api/
 └── src/paisa360_api/
     ├── main.py              Builds the app and mounts every feature's router
     ├── worker.py            Background worker app that processes queued Plaid jobs
-    ├── config.py            Settings, read from environment variables
+    ├── config.py            Settings, read from environment variables. E2 and E3 refuse to
+    │                        start without theirs (docs/hosted-environments.md)
     ├── auth.py              Sign-in and sessions
     ├── dependencies.py      Per-request dependencies: owner, database session, repositories
     ├── api_types.py         Request and response types every feature shares: Name, Amount, Money, Input

@@ -186,10 +186,26 @@ async def verify_plaid_exchange(sessions: async_sessionmaker[AsyncSession]) -> N
                 )
             ).all()
             assert len(jobs) == 1 and jobs[0].payload["resource_id"] == str(connection_id)
+        # PFA1-135: the same bank, still connected, isn't exchanged, so no Plaid Item is used.
+        again = {"public_token": "public-sandbox-again", "institution_id": "ins_synthetic"}
+        duplicate = await client.post(url, json=again)
+        assert duplicate.status_code == 409
+        assert duplicate.json()["code"] == "PLAID_ITEM_EXISTS"
+        assert len(calls) == 2
+        # Asked to link it again, the exchange goes ahead. A failed write keeps this check
+        # from leaving a second connection behind.
+        with patch.object(
+            SqlOutboxWriter, "enqueue", side_effect=OperationalError(None, None, RuntimeError())
+        ):
+            response = await client.post(url, json={**again, "link_again": True})
+        assert response.status_code == 503
+        assert calls[-1] == again["public_token"]
+        calls.pop()
         app.dependency_overrides[require_owner] = lambda: OTHER
         assert (await client.post(url, json=body)).status_code == 409
         assert len(calls) == 2
     print("PASS PFA1-55 atomic Plaid exchange, initial sync outbox and concurrent replay isolation")
+    print("PASS PFA1-135 a bank that's still connected isn't exchanged again unless asked")
     await verify_plaid_account_import(sessions, cipher, connection_id)
     await verify_plaid_transaction_sync(sessions, cipher, connection_id)
     await verify_plaid_connection_lifecycle(sessions, cipher, connection_id)
@@ -199,7 +215,7 @@ async def verify_plaid_connection_lifecycle(
     sessions: async_sessionmaker[AsyncSession], cipher: PlaidTokenCipher, connection_id: UUID
 ) -> None:
     app = create_app()
-    app.state.plaid_connections = PlaidConnections(sessions, cipher)
+    app.state.plaid_connections = PlaidConnections(sessions, cipher, environment="sandbox")
     provider = Mock(spec=PlaidLink)
     app.state.plaid_link = provider
     expires = datetime.now(UTC) + timedelta(days=30)
@@ -208,7 +224,7 @@ async def verify_plaid_connection_lifecycle(
         link_token=repair_link_token, expiration=expires
     )
     provider.check_item.return_value = (False, None)
-    receiver = PlaidWebhook(sessions, lambda _: {})
+    receiver = PlaidWebhook(sessions, lambda _: {}, environment="sandbox")
     prior = datetime.now(UTC) - timedelta(seconds=1)
     await receiver.mark_repair_required("public-sandbox-synthetic", prior)
     async with sessions.begin() as session:
@@ -286,7 +302,9 @@ async def verify_plaid_connection_lifecycle(
         assert count == 3
 
     unused = Mock(side_effect=AssertionError("Disconnected connections cannot sync."))
-    await PlaidTransactionSync(sessions, unused, cipher).sync(OWNER, connection_id)
+    await PlaidTransactionSync(sessions, unused, cipher, environment="sandbox").sync(
+        OWNER, connection_id
+    )
     unused.assert_not_called()
     print(
         "PASS PFA1-60 owner-scoped repair, consent, disconnect failure, retention and sync denial"
@@ -319,7 +337,7 @@ async def verify_plaid_transaction_sync(
         assert cursor == "v2"
         return SyncPage((), (), (), "v2", False)
 
-    worker = PlaidTransactionSync(sessions, fetch, cipher)
+    worker = PlaidTransactionSync(sessions, fetch, cipher, environment="sandbox")
     await worker.sync(OWNER, connection_id)
     assert requests == [None, "invalidated", None, "middle"]
 
@@ -365,7 +383,7 @@ async def verify_plaid_transaction_sync(
         assert sources["removed"].review_reason == "source_removed"
     print("PASS PFA1-58 pagination restart, cursor rollback, edits/removals and replay")
 
-    receiver = PlaidWebhook(sessions, lambda _: {})
+    receiver = PlaidWebhook(sessions, lambda _: {}, environment="sandbox")
     await asyncio.gather(
         *(
             receiver.enqueue("public-sandbox-synthetic", "synthetic-verified-delivery")
@@ -387,7 +405,9 @@ async def verify_plaid_transaction_sync(
     def unexpected_fetch(_token: str) -> tuple[PlaidAccount, ...]:
         raise AssertionError("Account import has already completed.")
 
-    queue_worker = PlaidInitialSync(sessions, unexpected_fetch, cipher, worker.sync)
+    queue_worker = PlaidInitialSync(
+        sessions, unexpected_fetch, cipher, worker.sync, environment="sandbox"
+    )
     now = datetime.now(UTC)
     assert await queue_worker.run_next(now)
     assert await queue_worker.run_next(now)
@@ -418,7 +438,7 @@ async def verify_plaid_account_import(
             ),
         )
 
-    worker = PlaidInitialSync(sessions, fetch, cipher)
+    worker = PlaidInitialSync(sessions, fetch, cipher, environment="sandbox")
     now = datetime.now(UTC)
     assert await worker.run_next(now)
     async with sessions() as session:

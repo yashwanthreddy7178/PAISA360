@@ -24,6 +24,12 @@ variable "oidc_provider_arn" {
   type        = string
 }
 
+variable "enable_worker" {
+  description = "Create the scheduled Plaid worker. An environment without Plaid has nothing for it to do."
+  type        = bool
+  default     = true
+}
+
 variable "allow_image_push" {
   description = "Let this environment's deploy role push images. E3 only promotes digests built for E2."
   type        = bool
