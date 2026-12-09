@@ -12,6 +12,7 @@ import uvicorn
 from fastapi import FastAPI
 from pydantic import BaseModel
 
+from paisa360_api.config import HOSTED_WORKER_SETTINGS, Settings, check_hosted_settings
 from paisa360_api.errors import register_exception_handlers
 from paisa360_api.modules.plaid.initial_sync import drain
 
@@ -44,6 +45,8 @@ async def process_due_jobs() -> Processed:
 
 
 def main() -> None:
+    # Fail before the first scheduled run, not during it, when a setting is missing.
+    check_hosted_settings(Settings.from_env(), HOSTED_WORKER_SETTINGS)
     # Only the Lambda Web Adapter calls the worker, from inside the same sandbox, and it
     # connects to 127.0.0.1 by default. Nothing else needs to reach it.
     uvicorn.run(

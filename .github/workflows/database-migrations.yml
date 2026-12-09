@@ -26,12 +26,4 @@ jobs:
       - name: Verify migrations, constraints and financial repositories with Testcontainers
         env:
           PYTHONPATH: ${{ github.workspace }}/apps/api/src
-        run: python scripts/check_database.py 2>&1 | tee database-migrations.log
-        shell: bash
-      - name: Upload migration evidence
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: database-migrations-${{ github.sha }}
-          path: database-migrations.log
-          if-no-files-found: ignore
+        run: python scripts/check_database.py

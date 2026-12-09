@@ -1,1 +1,1 @@
-"""Durable background jobs: the transactional outbox and its Celery adapter. No routes."""
+"""Durable background jobs: the transactional outbox that the Plaid worker polls. No routes."""

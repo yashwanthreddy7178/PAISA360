@@ -129,4 +129,6 @@ module "api" {
   github_subject_repository = local.github_subject_repository
   oidc_provider_arn         = aws_iam_openid_connect_provider.github.arn
   allow_image_push          = each.key == "e2"
+  # Only an environment with Plaid gets the scheduled Plaid worker (PFA1-135).
+  enable_worker = contains(var.plaid_environments, each.key)
 }

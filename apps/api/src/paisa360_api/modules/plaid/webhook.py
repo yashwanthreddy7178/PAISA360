@@ -25,9 +25,9 @@ from urllib3.exceptions import HTTPError
 
 from paisa360_api.config import Settings
 from paisa360_api.errors import problem_responses
-from paisa360_api.modules.jobs.domain.job import PLAID_TRANSACTION_SYNC, Job
-from paisa360_api.modules.jobs.infrastructure.outbox import SqlOutboxWriter
-from paisa360_api.modules.plaid.sandbox import sandbox_client
+from paisa360_api.modules.jobs.job import PLAID_TRANSACTION_SYNC, Job
+from paisa360_api.modules.jobs.outbox import SqlOutboxWriter
+from paisa360_api.modules.plaid.client import plaid_client
 from paisa360_api.persistence.models import ProviderConnection
 
 router = APIRouter(prefix="/plaid")
@@ -43,7 +43,7 @@ class InvalidPlaidWebhook(ValueError):
 
 class PlaidVerificationKeys:
     def __init__(self, settings: Settings) -> None:
-        self._client = plaid_api.PlaidApi(sandbox_client(settings))
+        self._client = plaid_api.PlaidApi(plaid_client(settings))
         self._cached = lru_cache(maxsize=32)(self._fetch)
 
     def _fetch(self, key_id: str, _minute: int) -> dict[str, object]:
@@ -61,9 +61,14 @@ class PlaidWebhook:
         self,
         sessions: async_sessionmaker[AsyncSession],
         get_key: Callable[[str], dict[str, object]],
+        *,
+        environment: str,
     ) -> None:
         self._sessions = sessions
         self._get_key = get_key
+        # The Plaid environment, "sandbox" or "production". Connections are stored under the
+        # environment that created them, and each environment sees only its own.
+        self.environment = environment
 
     def verify(self, signature: str, body: bytes) -> str:
         if not signature or len(signature) > 4096:
@@ -115,7 +120,7 @@ class PlaidWebhook:
                 await session.scalars(
                     select(ProviderConnection).where(
                         ProviderConnection.provider == "plaid",
-                        ProviderConnection.provider_environment == "sandbox",
+                        ProviderConnection.provider_environment == self.environment,
                         ProviderConnection.external_id == item_id,
                         ProviderConnection.disconnected_at.is_(None),
                     )
@@ -138,7 +143,7 @@ class PlaidWebhook:
                 update(ProviderConnection)
                 .where(
                     ProviderConnection.provider == "plaid",
-                    ProviderConnection.provider_environment == "sandbox",
+                    ProviderConnection.provider_environment == self.environment,
                     ProviderConnection.external_id == item_id,
                     ProviderConnection.disconnected_at.is_(None),
                     or_(
@@ -185,7 +190,8 @@ async def receive_plaid_webhook(request: Request) -> Response:
         raise HTTPException(status_code=400) from None
     if not isinstance(event, dict):
         raise HTTPException(status_code=400)
-    if event.get("environment", "sandbox") != "sandbox":
+    # Plaid names the environment that sent the event. Ignore events from another one.
+    if event.get("environment", "sandbox") != service.environment:
         return Response(status_code=204)
     event_type, code, item_error = (
         event.get("webhook_type"),

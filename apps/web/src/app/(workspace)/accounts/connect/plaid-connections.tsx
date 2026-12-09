@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PlaidLinkSession } from "../../../../components/plaid/link-session";
+import { useResumedLink } from "../../../../components/plaid/use-resumed-link";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,7 +35,23 @@ export function PlaidConnections() {
   );
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
   const [busy, setBusy] = useState(false);
-  const [repair, setRepair] = useState<{ id: string; token: string }>();
+  const [repair, setRepair] = useState<{
+    id: string;
+    token: string;
+    receivedRedirectUri?: string;
+  }>();
+
+  // Back from an OAuth bank during a repair: resume the Link that sent the owner there.
+  const resumed = useResumedLink();
+  const activeRepair =
+    repair ??
+    (resumed?.mode === "update"
+      ? {
+          id: resumed.connectionId,
+          token: resumed.token,
+          receivedRedirectUri: resumed.receivedRedirectUri,
+        }
+      : undefined);
 
   useEffect(() => {
     let active = true;
@@ -132,12 +149,14 @@ export function PlaidConnections() {
   return (
     <div className="grid w-full gap-3">
       <h3 className="font-semibold">Plaid connections</h3>
-      {repair && (
+      {activeRepair && (
         <PlaidLinkSession
-          token={repair.token}
+          token={activeRepair.token}
+          receivedRedirectUri={activeRepair.receivedRedirectUri}
           completion={{
             mode: "update",
-            onSuccess: () => void changeConnection(repair.id, "repair"),
+            connectionId: activeRepair.id,
+            onSuccess: () => void changeConnection(activeRepair.id, "repair"),
           }}
           onExit={(failed) => {
             setRepair(undefined);
@@ -178,14 +197,17 @@ export function PlaidConnections() {
                   </p>
                   <div className="mt-1 flex flex-wrap gap-2">
                     <Button
-                      disabled={busy}
+                      disabled={busy || activeRepair !== undefined}
                       onClick={() => void startRepair(connection.connection_id)}
                     >
                       Repair
                     </Button>
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
-                        <Button variant="destructive" disabled={busy}>
+                        <Button
+                          variant="destructive"
+                          disabled={busy || activeRepair !== undefined}
+                        >
                           Disconnect
                         </Button>
                       </AlertDialogTrigger>
@@ -195,7 +217,10 @@ export function PlaidConnections() {
                             Disconnect {connection.institution}?
                           </AlertDialogTitle>
                           <AlertDialogDescription>
-                            Imported records will be kept.
+                            Imported records will be kept. If the connection
+                            stopped working, choose Repair instead: linking this
+                            bank again later counts as a new connection toward
+                            your Plaid plan&apos;s limit.
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>

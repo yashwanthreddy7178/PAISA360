@@ -27,7 +27,7 @@ class PlaidWebhookTest(unittest.TestCase):
         key.update(kid="synthetic", alg="ES256", use="sig", expired_at=None)
         self.get_key = Mock(return_value=key)
         app = create_app()
-        service = PlaidWebhook(async_sessionmaker(), self.get_key)
+        service = PlaidWebhook(async_sessionmaker(), self.get_key, environment="sandbox")
         self.enqueue = AsyncMock()
         service.enqueue = self.enqueue  # type: ignore[method-assign]
         app.state.plaid_webhook = service

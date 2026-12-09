@@ -46,6 +46,17 @@ variable "environments" {
   }
 }
 
+variable "plaid_environments" {
+  description = "Hosted environments with Plaid, which get the scheduled Plaid worker. Add e3 once E3 has its Plaid Production settings."
+  type        = set(string)
+  default     = ["e2"]
+
+  validation {
+    condition     = alltrue([for name in var.plaid_environments : contains(["e2", "e3"], name)])
+    error_message = "Plaid environments are e2 and e3."
+  }
+}
+
 variable "api_image_uri" {
   description = "Bootstrap image per environment, as repository@sha256 digest. The Lambda function is created once an entry exists; later deploys change the image."
   type        = map(string)

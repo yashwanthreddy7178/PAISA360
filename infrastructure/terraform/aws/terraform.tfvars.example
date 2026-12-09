@@ -9,6 +9,9 @@ github_owner_id      = 123456
 github_repository_id = 456789
 monthly_budget_usd = 10
 environments       = ["e2"]
+# Environments with Plaid get the scheduled Plaid worker. Add "e3" once E3 has
+# its Plaid Production settings (docs/hosted-environments.md).
+plaid_environments = ["e2"]
 
 # Leave empty for the first apply. After the first Deploy E2 run pushes an
 # image, paste the repository@sha256 reference it prints, then apply again.

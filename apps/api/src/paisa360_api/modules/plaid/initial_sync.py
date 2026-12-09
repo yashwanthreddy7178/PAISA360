@@ -22,11 +22,16 @@ from paisa360_api.modules.accounts.application.balances import record_balance
 from paisa360_api.modules.accounts.domain.balances import PLAID_CACHED_BALANCE_SOURCE, BalanceReport
 from paisa360_api.modules.accounts.domain.entities import Currency
 from paisa360_api.modules.accounts.infrastructure.balances import SqlBalanceRepository
-from paisa360_api.modules.jobs.application.processing import MAX_ATTEMPTS, retry_delay
-from paisa360_api.modules.jobs.domain.job import PLAID_INITIAL_SYNC, PLAID_TRANSACTION_SYNC, Job
-from paisa360_api.modules.jobs.infrastructure.outbox import SqlOutboxWriter
+from paisa360_api.modules.jobs.job import (
+    MAX_ATTEMPTS,
+    PLAID_INITIAL_SYNC,
+    PLAID_TRANSACTION_SYNC,
+    Job,
+    retry_delay,
+)
+from paisa360_api.modules.jobs.outbox import SqlOutboxWriter
+from paisa360_api.modules.plaid.client import plaid_client
 from paisa360_api.modules.plaid.credentials import PlaidCredentialStore
-from paisa360_api.modules.plaid.sandbox import sandbox_client
 from paisa360_api.modules.plaid.token_crypto import PlaidTokenCipher
 from paisa360_api.modules.plaid.transaction_sync import PlaidTransactions, PlaidTransactionSync
 from paisa360_api.persistence.database import runtime_engine, session_factory
@@ -47,7 +52,7 @@ class PlaidAccount:
 
 class PlaidAccounts:
     def __init__(self, settings: Settings) -> None:
-        self._provider = plaid_api.PlaidApi(sandbox_client(settings))
+        self._provider = plaid_api.PlaidApi(plaid_client(settings))
 
     def fetch(self, token: str) -> tuple[PlaidAccount, ...]:
         result = self._provider.accounts_get(
@@ -88,11 +93,16 @@ class PlaidInitialSync:
         fetch: Callable[[str], Sequence[PlaidAccount]],
         cipher: PlaidTokenCipher,
         sync_transactions: Callable[[UUID, UUID], Awaitable[None]] | None = None,
+        *,
+        environment: str,
     ) -> None:
         self._sessions = sessions
         self._fetch = fetch
         self._cipher = cipher
         self._sync_transactions = sync_transactions
+        # The Plaid environment, "sandbox" or "production". Connections are stored under the
+        # environment that created them, and each environment sees only its own.
+        self._environment = environment
 
     async def run_next(self, now: datetime, *, job_id: UUID | None = None) -> bool:
         async with self._sessions.begin() as session:
@@ -154,7 +164,7 @@ class PlaidInitialSync:
             ProviderConnection.owner_id == owner_id,
             ProviderConnection.id == connection_id,
             ProviderConnection.provider == "plaid",
-            ProviderConnection.provider_environment == "sandbox",
+            ProviderConnection.provider_environment == self._environment,
             ProviderConnection.disconnected_at.is_(None),
         )
         if (await session.scalars(query)).one_or_none() is None:
@@ -233,7 +243,10 @@ async def drain(limit: int) -> int:
             sessions,
             provider.fetch,
             cipher,
-            PlaidTransactionSync(sessions, transactions.page, cipher).sync,
+            PlaidTransactionSync(
+                sessions, transactions.page, cipher, environment=settings.plaid_env
+            ).sync,
+            environment=settings.plaid_env,
         )
         processed = 0
         while processed < limit and await worker.run_next(datetime.now(UTC)):
@@ -245,7 +258,7 @@ async def drain(limit: int) -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Process pending Plaid Sandbox account and transaction syncs."
+        description="Process pending Plaid account and transaction syncs."
     )
     parser.add_argument("--limit", type=int, default=20)
     args = parser.parse_args()

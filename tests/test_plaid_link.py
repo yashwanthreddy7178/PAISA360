@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from paisa360_api.auth import OwnerAuth
 from paisa360_api.config import Settings
 from paisa360_api.main import create_app
+from paisa360_api.modules.plaid.exchange import PlaidItemExists
 from paisa360_api.modules.plaid.link import PlaidLink
 
 OWNER = UUID("00000000-0000-4000-8000-000000000001")
@@ -62,6 +63,9 @@ class PlaidLinkTest(unittest.TestCase):
         self.assertEqual(result.link_token, self.link_token)
         self.assertEqual(payload["access_token"], self.access_token)
         self.assertNotIn("products", payload)
+        # A repair keeps the Item, and its history setting and consents with it.
+        self.assertNotIn("transactions", payload)
+        self.assertNotIn("additional_consented_products", payload)
 
     def test_product_capabilities_are_owner_scoped_and_reflect_available_integration(self) -> None:
         url = "/api/v1/plaid/capabilities"
@@ -152,6 +156,38 @@ class PlaidLinkTest(unittest.TestCase):
         self.assertIn("IntegrityError (SQLSTATE 23503)", logs.output[0])
         self.assertNotIn("synthetic-owner", "\n".join(logs.output))
 
+    def test_a_bank_already_connected_is_not_exchanged_unless_asked(self) -> None:
+        # PFA1-135: exchanging creates the access token that uses up a Trial Item.
+        url = "/api/v1/plaid/exchange-public-token"
+        exchange = Mock()
+        exchange.exchange = AsyncMock(side_effect=PlaidItemExists)
+        app = create_app()
+        with TestClient(app) as client:
+            app.state.plaid_exchange = exchange
+            body = {"public_token": "synthetic", "institution_id": "ins_109508"}
+            response = client.post(url, headers=self.headers, json=body)
+            self.assertEqual(response.status_code, 409)
+            self.assertEqual(response.json()["code"], "PLAID_ITEM_EXISTS")
+            self.assertEqual(response.headers["cache-control"], "no-store")
+            exchange.exchange.assert_awaited_once_with(
+                OWNER, "synthetic", bank_id="ins_109508", link_again=False
+            )
+
+            exchange.exchange = AsyncMock(return_value=OWNER)
+            response = client.post(url, headers=self.headers, json={**body, "link_again": True})
+            self.assertEqual(response.json(), {"connection_id": str(OWNER)})
+            exchange.exchange.assert_awaited_once_with(
+                OWNER, "synthetic", bank_id="ins_109508", link_again=True
+            )
+
+            for bad in ("", "ins 1", "ins/../1", "x" * 65):
+                with self.subTest(institution_id=bad):
+                    response = client.post(
+                        url, headers=self.headers, json={**body, "institution_id": bad}
+                    )
+                    self.assertEqual(response.status_code, 422)
+                    self.assertNotIn("ins/../1", response.text)
+
     def test_provider_exchange_uses_item_metadata_and_redacts_the_credential(self) -> None:
         with patch("paisa360_api.modules.plaid.link.plaid_api.PlaidApi") as factory:
             provider = factory.return_value
@@ -201,6 +237,10 @@ class PlaidLinkTest(unittest.TestCase):
         payload = self.create_token.call_args.args[0].to_dict()
         self.assertEqual(payload["user"], {"client_user_id": str(OWNER)})
         self.assertEqual(payload["country_codes"], ["US"])
+        # PFA1-135: a new Item asks for all the history Plaid allows, once, and consents to
+        # investments and liabilities without fetching or billing them yet.
+        self.assertEqual(payload["transactions"], {"days_requested": 730})
+        self.assertEqual(payload["additional_consented_products"], ["investments", "liabilities"])
         self.assertEqual(payload["products"], ["transactions"])
         self.assertEqual(payload["redirect_uri"], CONFIG["PLAID_REDIRECT_URI"])
         self.assertEqual(payload["webhook"], CONFIG["PLAID_WEBHOOK_URL"])

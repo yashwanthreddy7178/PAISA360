@@ -2,9 +2,9 @@
 
 Every feature is one package under `modules/` (PFA1-133). The package root and
 `persistence/` hold only code that every feature shares, so a feature's routes, rules and
-storage can't drift back to the top level. A feature may split its code into `domain/`,
-`application/`, `infrastructure/` and `presentation/` layers; where it does, each layer may
-import only the layers listed in LAYER_DEPENDENCIES.
+storage can't drift back to the top level. The `domain/`, `application/`, `infrastructure/`
+and `presentation/` layers are frozen: only the features in FROZEN_LAYERS have them, and
+only the ones listed there. Each layer may import only the layers in LAYER_DEPENDENCIES.
 """
 
 import ast
@@ -37,6 +37,13 @@ LAYER_DEPENDENCIES = {
     "application": {"application", "domain"},
     "infrastructure": {"infrastructure", "application", "domain"},
     "presentation": {"presentation", "application", "domain"},
+}
+# The layers these features already had when the layers were frozen. No other feature adds
+# layers, and these don't add new ones. Flattening a layer away is fine: drop it here too.
+FROZEN_LAYERS = {
+    "accounts": {"domain", "application", "infrastructure", "presentation"},
+    "ledger": {"domain", "application", "infrastructure"},
+    "transactions": {"domain", "application", "infrastructure"},
 }
 
 
@@ -108,6 +115,18 @@ class ApiArchitectureTest(unittest.TestCase):
                 for folder in feature.rglob("*"):
                     if folder.is_dir() and folder.name != "__pycache__":
                         self.assertTrue((folder / "__init__.py").is_file(), str(folder))
+
+    def test_no_feature_adds_layers(self) -> None:
+        for feature in packages(self.modules):
+            with self.subTest(feature=feature.name):
+                layers = {layer for layer in LAYER_DEPENDENCIES if (feature / layer).is_dir()}
+                added = sorted(layers - FROZEN_LAYERS.get(feature.name, set()))
+                self.assertEqual(
+                    added,
+                    [],
+                    f"Layers are frozen, so {feature.name} can't add {', '.join(added)}. "
+                    "Put the code in a plain module in the feature package, such as routes.py.",
+                )
 
     def test_installed_feature_modules_follow_layer_boundaries(self) -> None:
         root = self.modules

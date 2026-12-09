@@ -1490,6 +1490,17 @@ export interface components {
             /** Format: password */
             public_token: string;
         };
+        PlaidExchangeInput: {
+            /** Format: password */
+            public_token: string;
+            /** @description Plaid's institution ID from Link's onSuccess metadata. When the owner already has an active connection to this institution, the token isn't exchanged and the API answers 409 with the code PLAID_ITEM_EXISTS. */
+            institution_id?: string;
+            /**
+             * @description Connect the institution even though it's already connected, such as a second login at the same bank.
+             * @default false
+             */
+            link_again: boolean;
+        };
         PlaidExchangeResult: {
             /** Format: uuid */
             connection_id: string;
@@ -3220,7 +3231,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PlaidExchangeRequest"];
+                "application/json": components["schemas"]["PlaidExchangeInput"];
             };
         };
         responses: {

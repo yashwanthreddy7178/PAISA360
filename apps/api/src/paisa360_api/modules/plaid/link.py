@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from plaid.api import plaid_api  # type: ignore[import-untyped]
 from plaid.exceptions import ApiException  # type: ignore[import-untyped]
 from plaid.model.country_code import CountryCode  # type: ignore[import-untyped]
@@ -20,6 +21,7 @@ from plaid.model.link_token_create_request import LinkTokenCreateRequest  # type
 from plaid.model.link_token_create_request_user import (  # type: ignore[import-untyped]
     LinkTokenCreateRequestUser,
 )
+from plaid.model.link_token_transactions import LinkTokenTransactions  # type: ignore[import-untyped]
 from plaid.model.products import Products  # type: ignore[import-untyped]
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, SecretStr, ValidationError
 from sqlalchemy.exc import SQLAlchemyError
@@ -28,17 +30,30 @@ from urllib3.exceptions import HTTPError
 from paisa360_api.auth import NO_STORE
 from paisa360_api.config import Settings
 from paisa360_api.dependencies import AuthenticatedOwner
-from paisa360_api.errors import problem_responses
+from paisa360_api.errors import problem_response, problem_responses
+from paisa360_api.modules.plaid.client import plaid_client
 from paisa360_api.modules.plaid.connections import (
     PlaidConnections,
     PlaidConnectionSummary,
     PlaidConnectionUnavailable,
     PlaidRepairIncomplete,
 )
-from paisa360_api.modules.plaid.exchange import PlaidExchange, PlaidExchangeConflict, PlaidItem
-from paisa360_api.modules.plaid.sandbox import sandbox_client
+from paisa360_api.modules.plaid.exchange import (
+    PlaidExchange,
+    PlaidExchangeConflict,
+    PlaidItem,
+    PlaidItemExists,
+)
 
 router = APIRouter(prefix="/plaid")
+# Transaction history to request when a bank is first linked: Plaid's maximum, two years. It
+# can't be changed for an existing Item, and on the Trial plan linking a bank again to get
+# more history would use up another Item (PFA1-135).
+HISTORY_DAYS = 730
+# Consented when a bank is first linked, and neither fetched nor billed until Paisa360 calls
+# their endpoints. Unlike products, they don't hide banks that lack them, and they spare a
+# re-consent in Link when the debts and investments pages start using Plaid (PFA1-135).
+CONSENTED_LATER = ("investments", "liabilities")
 logger = logging.getLogger(__name__)
 
 
@@ -53,9 +68,16 @@ class PlaidCapabilities(BaseModel):
     investments: bool
 
 
-class PlaidExchangeRequest(BaseModel):
+class PlaidExchangeInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     public_token: SecretStr = Field(min_length=1, max_length=512)
+    # The bank Link connected, from Link's onSuccess metadata. When the owner already has an
+    # active connection to it, the token isn't exchanged, so no Plaid Item is used up.
+    institution_id: str | None = Field(
+        default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_]+$"
+    )
+    # The owner chose to connect that bank again, such as a second login at the same bank.
+    link_again: bool = False
 
 
 class PlaidExchangeResult(BaseModel):
@@ -80,15 +102,14 @@ def get_plaid_capabilities(
 
 class PlaidLink:
     def __init__(self, settings: Settings, *, redirect_uri: str, webhook_url: str) -> None:
-        self._provider = plaid_api.PlaidApi(sandbox_client(settings))
+        self._provider = plaid_api.PlaidApi(plaid_client(settings))
         self._redirect_uri = redirect_uri
         self._webhook_url = webhook_url
 
     @classmethod
     def from_settings(cls, settings: Settings) -> PlaidLink | None:
         if not (
-            settings.plaid_env == "sandbox"
-            and settings.plaid_client_id
+            settings.plaid_client_id
             and settings.plaid_secret
             and settings.plaid_redirect_uri
             and settings.plaid_webhook_url
@@ -111,6 +132,10 @@ class PlaidLink:
         )
         if access_token is None:
             payload.products = [Products("transactions")]
+            payload.transactions = LinkTokenTransactions(days_requested=HISTORY_DAYS)
+            payload.additional_consented_products = [
+                Products(product) for product in CONSENTED_LATER
+            ]
         else:
             payload.access_token = access_token
         result = self._provider.link_token_create(payload, _request_timeout=(3, 10))
@@ -293,19 +318,28 @@ def create_plaid_link_token(
 @router.post(
     "/exchange-public-token",
     operation_id="exchangePlaidPublicToken",
+    response_model=PlaidExchangeResult,
     responses=problem_responses(401, 409, 422, 502, 503),
 )
 async def exchange_plaid_public_token(
-    payload: PlaidExchangeRequest,
+    payload: PlaidExchangeInput,
     owner_id: AuthenticatedOwner,
     request: Request,
     response: Response,
-) -> PlaidExchangeResult:
+) -> PlaidExchangeResult | JSONResponse:
     exchange: PlaidExchange | None = request.app.state.plaid_exchange
     if exchange is None:
         raise HTTPException(status_code=503)
     try:
-        connection_id = await exchange.exchange(owner_id, payload.public_token.get_secret_value())
+        connection_id = await exchange.exchange(
+            owner_id,
+            payload.public_token.get_secret_value(),
+            bank_id=payload.institution_id,
+            link_again=payload.link_again,
+        )
+    except PlaidItemExists:
+        # The web app asks the owner whether to connect this bank again.
+        return problem_response(409, "PLAID_ITEM_EXISTS", NO_STORE)
     except PlaidExchangeConflict:
         raise HTTPException(status_code=409) from None
     except ApiException, HTTPError, KeyError, ValueError:

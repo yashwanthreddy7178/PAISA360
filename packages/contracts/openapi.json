@@ -1910,7 +1910,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PlaidExchangeRequest"
+                "$ref": "#/components/schemas/PlaidExchangeInput"
               }
             }
           }
@@ -4476,6 +4476,32 @@
             "writeOnly": true,
             "minLength": 1,
             "maxLength": 512
+          }
+        }
+      },
+      "PlaidExchangeInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["public_token"],
+        "properties": {
+          "public_token": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "institution_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_]+$",
+            "description": "Plaid's institution ID from Link's onSuccess metadata. When the owner already has an active connection to this institution, the token isn't exchanged and the API answers 409 with the code PLAID_ITEM_EXISTS."
+          },
+          "link_again": {
+            "type": "boolean",
+            "default": false,
+            "description": "Connect the institution even though it's already connected, such as a second login at the same bank."
           }
         }
       },

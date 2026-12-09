@@ -129,6 +129,37 @@ def check_environment(environment: str) -> None:
         raise SystemExit("DATABASE_URL must use Supabase's transaction pooler on port 6543.")
 
 
+def check_production(requested_digest: str | None) -> None:
+    """Refuse E3 until it is switched on, and then only promote a tested digest."""
+    # PFA1-91: production stays off until the go-live checklist in
+    # docs/hosted-environments.md is done and this is set in the e3 environment.
+    if os.environ.get("E3_DEPLOY_ENABLED") != "true":
+        raise SystemExit(
+            "E3 deployment is disabled. Set E3_DEPLOY_ENABLED=true only after working through "
+            "the go-live checklist in docs/hosted-environments.md."
+        )
+    if not requested_digest:
+        raise SystemExit("E3 promotes the digest E2 tested. Pass --image-digest sha256:<digest>.")
+    # The same rules as the API's E3 startup check, before anything changes.
+    plaid = [name for name in OPTIONAL if name.startswith("PLAID_")]
+    if not any(os.environ.get(name) for name in plaid):
+        return  # E3 without Plaid: manual accounts and statement imports.
+    if os.environ.get("PLAID_ENV") != "production" or os.environ.get("ENABLE_PLAID_LIVE") != "true":
+        raise SystemExit(
+            "E3 uses Plaid Production. Set PLAID_ENV=production and ENABLE_PLAID_LIVE=true."
+        )
+    if missing := [name for name in plaid if not os.environ.get(name)]:
+        raise SystemExit(f"E3 with Plaid also needs {', '.join(missing)}.")
+    try:
+        keys = json.loads(os.environ["PLAID_TOKEN_KEYS"])
+    except ValueError:
+        keys = None
+    key_ids = [*keys, os.environ["PLAID_TOKEN_ACTIVE_KEY"]] if isinstance(keys, dict) else []
+    if not key_ids or not all(key_id.startswith("e3-") for key_id in key_ids):
+        # E3 shares no key with another environment (TC-ENV-002).
+        raise SystemExit("In E3, every Plaid token key ID starts with 'e3-'.")
+
+
 def check_plaid() -> bool:
     """Return whether Plaid is configured, and reject a partial or malformed configuration."""
     present = [name for name in PLAID_CREDENTIALS if os.environ.get(name)]
@@ -355,6 +386,8 @@ def main() -> None:
     environment: str = options.environment
     function = FUNCTIONS[environment]
     worker = WORKERS[environment]
+    if environment == "e3":
+        check_production(requested_digest)
     check_environment(environment)
     plaid = check_plaid()
     if shutil.which("trivy") is None:

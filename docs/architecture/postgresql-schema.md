@@ -85,7 +85,7 @@ The audit entity ID names a historical subject across modules. Audit events can 
 | Canonical transaction | At most one per primary observation. Alembic revision `0002_reconciliation` adds links from pending observations and transfer counterparts to the same canonical row and backfills existing provenance. |
 | Imports, webhooks and jobs | Import content fingerprint within the account, delivery key within the connection and request key within the connection, respectively |
 
-Index prefixes support owner-scoped foreign key lookups, account activity, journal dates, balance history, debt rates, reporting periods and audit history. The pending-outbox partial index supports dispatch ordered by availability. Unique constraints supply the indexes for source deduplication.
+Index prefixes support owner-scoped foreign key lookups, account activity, journal dates, balance history, debt rates, reporting periods and audit history. Migration 0020 dropped the unused `outbox.published_at` column and, with it, the pending-outbox partial index on it. The worker selects due jobs by status. Unique constraints supply the indexes for source deduplication.
 
 ## Financial precision and effective time
 
@@ -115,5 +115,3 @@ psql -X -v ON_ERROR_STOP=1 -c "BEGIN" -f apps/api/db/schema-design.sql -f tests/
 | TC-DB-002 | Hosted Supabase PostgreSQL 17, rolled-back transaction, two synthetic owners with valid accounts and ledger rows | Passed. Rejected cross-owner connections, transfer destinations and postings, plus mismatched account provenance and posting currency. |
 | TC-DB-003 | Same transaction, repeated synthetic item and transaction IDs with fresh row IDs | Passed. Rejected repeated item IDs across owners and repeated transaction IDs within the account. Accepted reused IDs in independent account scopes. |
 | Data API access | Same transaction, RLS and table read privilege checks | Passed. The final query confirmed the validation schema was rolled back. |
-
-The owner approved the design on 2026-11-30. E1/E2 evidence is pending.

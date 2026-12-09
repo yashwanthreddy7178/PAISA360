@@ -1,7 +1,7 @@
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from paisa360_api.modules.jobs.domain.job import Job
+from paisa360_api.modules.jobs.job import Job
 from paisa360_api.persistence.models import OutboxMessage
 
 

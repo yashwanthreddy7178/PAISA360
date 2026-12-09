@@ -10,8 +10,8 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.concurrency import run_in_threadpool
 
-from paisa360_api.modules.jobs.domain.job import PLAID_TRANSACTION_SYNC, Job
-from paisa360_api.modules.jobs.infrastructure.outbox import SqlOutboxWriter
+from paisa360_api.modules.jobs.job import PLAID_TRANSACTION_SYNC, Job
+from paisa360_api.modules.jobs.outbox import SqlOutboxWriter
 from paisa360_api.modules.plaid.credentials import PlaidCredentialStore
 from paisa360_api.modules.plaid.token_crypto import PlaidTokenCipher
 from paisa360_api.persistence.models import Consent, Institution, ProviderConnection
@@ -47,10 +47,17 @@ def connection_status(connection: ProviderConnection, now: datetime) -> Connecti
 
 class PlaidConnections:
     def __init__(
-        self, sessions: async_sessionmaker[AsyncSession], cipher: PlaidTokenCipher
+        self,
+        sessions: async_sessionmaker[AsyncSession],
+        cipher: PlaidTokenCipher,
+        *,
+        environment: str,
     ) -> None:
         self._sessions = sessions
         self._cipher = cipher
+        # The Plaid environment, "sandbox" or "production". Connections are stored under the
+        # environment that created them, and each environment sees only its own.
+        self._environment = environment
 
     async def list(self, owner_id: UUID) -> list[PlaidConnectionSummary]:
         async with self._sessions() as session:
@@ -60,7 +67,7 @@ class PlaidConnections:
                 .where(
                     ProviderConnection.owner_id == owner_id,
                     ProviderConnection.provider == "plaid",
-                    ProviderConnection.provider_environment == "sandbox",
+                    ProviderConnection.provider_environment == self._environment,
                 )
                 .order_by(Institution.name, ProviderConnection.id)
             )
@@ -87,7 +94,7 @@ class PlaidConnections:
                     ProviderConnection.owner_id == owner_id,
                     ProviderConnection.id == connection_id,
                     ProviderConnection.provider == "plaid",
-                    ProviderConnection.provider_environment == "sandbox",
+                    ProviderConnection.provider_environment == self._environment,
                 )
                 .with_for_update()
             )

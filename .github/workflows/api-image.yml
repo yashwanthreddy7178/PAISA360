@@ -40,7 +40,7 @@ jobs:
       - name: Scan for secrets and vulnerabilities, and generate the SBOM
         shell: bash
         run: python3 scripts/scan_api_image.py
-      - name: Retain image evidence
+      - name: Keep the logs, SBOM and scan reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
