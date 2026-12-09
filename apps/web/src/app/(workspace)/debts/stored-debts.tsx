@@ -20,7 +20,7 @@ import {
   useDialog,
   useSave as useActionSave,
 } from "@/components/editing";
-import { EmptyState, ErrorState } from "@/components/feedback";
+import { EmptyState, ErrorState, StatusLine } from "@/components/feedback";
 import { Button } from "@/components/ui/button";
 import { Money } from "@/components/money";
 import { Panel } from "@/components/page-layout";
@@ -104,9 +104,7 @@ export function StoredDebts({
         />
       ) : (
         <>
-          <p role="status" className="text-sm text-muted-foreground">
-            {notice}
-          </p>
+          <StatusLine>{notice}</StatusLine>
           {reopen.failure && <FailureText message={reopen.failure} />}
           {open.length ? (
             <ul>

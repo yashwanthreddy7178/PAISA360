@@ -8,7 +8,7 @@ import {
   useDialog,
   useSave as useActionSave,
 } from "@/components/editing";
-import { EmptyState, ErrorState } from "@/components/feedback";
+import { EmptyState, ErrorState, StatusLine } from "@/components/feedback";
 import { DateField, SelectField } from "@/components/fields";
 import {
   DropdownMenu,
@@ -120,13 +120,7 @@ export function Accounts({
             />
           </Metrics>
 
-          {/* Takes no room while empty. */}
-          <p
-            className="text-sm text-muted-foreground empty:-mt-4"
-            role="status"
-          >
-            {notice}
-          </p>
+          <StatusLine>{notice}</StatusLine>
 
           {accounts.length ? (
             <div className="grid gap-5.5">

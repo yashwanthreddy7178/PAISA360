@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { StatusLine } from "@/components/feedback";
 import type { ActionFailure, ActionResult } from "@/lib/forms";
 import { cn } from "@/lib/utils";
 
@@ -176,11 +177,7 @@ export function useOpenEditor<T>() {
 /** What the last save did, announced to screen readers. */
 export function EditorNotice({ className }: { className?: string }) {
   const { notice } = useContext(EditorContext);
-  return (
-    <p className={className} role="status">
-      {notice}
-    </p>
-  );
+  return <StatusLine className={className}>{notice}</StatusLine>;
 }
 
 /** Why a save failed. An alert, so screen readers announce it. */

@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { StatusLine } from "@/components/feedback";
 import { Money } from "@/components/money";
 import { Panel } from "@/components/page-layout";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -61,9 +62,7 @@ export function BillSuggestions({
         These repeat in your past charges. Track one as a bill to get reminders
         and see it in the payment calendar.
       </p>
-      <p role="status" className="text-sm text-muted-foreground">
-        {notice}
-      </p>
+      <StatusLine>{notice}</StatusLine>
       <Failure message={dismissal.failure} />
       {suggestions === null ? (
         <p className="text-sm font-semibold text-destructive" role="alert">

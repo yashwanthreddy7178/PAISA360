@@ -11,7 +11,7 @@ import {
 import { DateField, SelectField, TextField } from "@/components/fields";
 import {
   EditorDialog,
-  EditorNotice as Notice,
+  EditorNotice,
   Failure as FailureText,
   useOpenEditor,
   useSave as useActionSave,
@@ -127,9 +127,7 @@ export function TransactionEditor({
   );
 }
 
-export function EditorNotice() {
-  return <Notice className="text-sm text-muted-foreground" />;
-}
+export { EditorNotice };
 
 export function HeaderActions() {
   const open = useOpenEditor<Editing>();

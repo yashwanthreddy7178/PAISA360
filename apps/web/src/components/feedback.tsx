@@ -1,5 +1,6 @@
 // Loading, error and empty states for a page or panel, built on shadcn/ui's Spinner,
-// Alert and Empty. Titles are headings, so screen reader users can find them.
+// Alert and Empty, and a status line. Titles are headings, so screen reader users can
+// find them.
 import type { ReactNode } from "react";
 import { AlertCircleIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -11,6 +12,29 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
+import { cn } from "@/lib/utils";
+
+/**
+ * A line such as "Account added.", which screen readers announce when it appears. It
+ * stays in the page while empty, so the announcement works, but takes no room there:
+ * `empty:absolute` lifts it out of the page's grid, so it adds no gap.
+ */
+export function StatusLine({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <p
+      role="status"
+      className={cn("text-sm text-muted-foreground empty:absolute", className)}
+    >
+      {children}
+    </p>
+  );
+}
 
 export function LoadingState({ message = "Loading…" }: { message?: string }) {
   return (
