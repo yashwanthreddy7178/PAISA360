@@ -85,7 +85,7 @@ The audit entity ID names a historical subject across modules. Audit events can 
 | Canonical transaction | At most one per primary observation. Alembic revision `0002_reconciliation` adds links from pending observations and transfer counterparts to the same canonical row and backfills existing provenance. |
 | Imports, webhooks and jobs | Import content fingerprint within the account, delivery key within the connection and request key within the connection, respectively |
 
-Index prefixes support owner-scoped foreign key lookups, account activity, journal dates, balance history, debt rates, reporting periods and audit history. The pending-outbox partial index supports dispatch ordered by availability. Unique constraints supply the indexes for source deduplication.
+Index prefixes support owner-scoped foreign key lookups, account activity, journal dates, balance history, debt rates, reporting periods and audit history. Migration 0020 dropped the unused `outbox.published_at` column and, with it, the pending-outbox partial index on it. The worker selects due jobs by status. Unique constraints supply the indexes for source deduplication.
 
 ## Financial precision and effective time
 
