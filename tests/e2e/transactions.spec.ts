@@ -32,7 +32,7 @@ test("PFA1-127 an owner records, categorizes and splits a transaction", async ({
   await expect(row).toContainText("-$42.50");
 
   await row.getByLabel(`Actions for ${merchant}`).click();
-  await row.getByRole("button", { name: `Split ${merchant}` }).click();
+  await page.getByRole("menuitem", { name: `Split ${merchant}` }).click();
   const split = page.getByRole("dialog");
   await split.getByLabel("Category 1").selectOption({ label: food });
   await split.getByLabel("Amount 1").fill("30");

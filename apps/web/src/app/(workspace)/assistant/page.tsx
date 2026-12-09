@@ -1,6 +1,9 @@
-import { Button } from "../../../components/ui/form";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Panel } from "@/components/page-layout";
 import { FeatureScreen, type Feature } from "../_shell/feature-screen";
-import styles from "./assistant.module.css";
+
+const muted = "text-sm text-muted-foreground";
 
 export const metadata = { title: "AI Assistant | Paisa360" };
 
@@ -12,7 +15,7 @@ const feature = {
 
 export default function AssistantPage() {
   return (
-    <FeatureScreen feature={feature} className={styles.screen}>
+    <FeatureScreen feature={feature}>
       <AssistantPanel />
     </FeatureScreen>
   );
@@ -20,34 +23,40 @@ export default function AssistantPage() {
 
 function AssistantPanel() {
   return (
-    <section className="feature-card feature-panel">
-      <h2>How can I help with your finances?</h2>
-      <p>Ask about spending, cash flow, budgets or debt projections.</p>
+    <Panel title="How can I help with your finances?">
+      <p className={muted}>
+        Ask about spending, cash flow, budgets or debt projections.
+      </p>
       <div
-        className="feature-chips"
+        className="flex flex-wrap items-center gap-3"
         role="group"
         aria-label="Suggested questions"
       >
-        <Button disabled>Summarize spending</Button>
-        <Button disabled>Compare debt strategies</Button>
-        <Button disabled>Explain cash flow</Button>
+        <Button variant="outline" disabled>
+          Summarize spending
+        </Button>
+        <Button variant="outline" disabled>
+          Compare debt strategies
+        </Button>
+        <Button variant="outline" disabled>
+          Explain cash flow
+        </Button>
       </div>
-      <div className={`feature-callout ${styles.conversation}`}>
-        <p>No conversation yet.</p>
+      <div className="grid min-h-30 w-full content-center gap-1 rounded-2xl border bg-muted p-5">
+        <p className={muted}>No conversation yet.</p>
       </div>
-      <div className={styles.composer}>
-        <input
-          className="ui-input"
+      <div className="flex w-full items-center gap-3">
+        <Input
           aria-label="Financial question"
           placeholder="Ask a financial question…"
           disabled
         />
         <Button disabled>Send</Button>
       </div>
-      <p>
+      <p className={muted}>
         AI explanations are informational. Financial calculations come from
         Paisa360 records.
       </p>
-    </section>
+    </Panel>
   );
 }

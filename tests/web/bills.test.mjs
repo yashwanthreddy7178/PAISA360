@@ -127,23 +127,24 @@ test("PFA1-130 the bills page lists suggestions to track or dismiss", async () =
   assert.doesNotMatch(html, /\/finance#bills|Review recurring expense/);
   assert.match(
     html,
-    /<h2 id="suggestions-heading">Suggestions to review<\/h2>/,
+    /<h2 id="suggestions-heading"[^>]*>Suggestions to review<\/h2>/,
   );
   assert.match(
     html,
-    /<strong>Synthetic Gym<\/strong> · <span class="ui-money">\$49\.99 USD<\/span> · next\s*around 2026-12-20 · Everyday checking/,
+    /<strong>Synthetic Gym<\/strong> · <span class="tabular-nums">\$49\.99 USD<\/span> · next\s*around 2026-12-20 · Everyday checking/,
   );
   assert.match(
     html,
     /aria-label="Track Synthetic Gym as a bill"[^>]*>Track as a bill</,
   );
   assert.match(html, /aria-label="Dismiss Synthetic Gym"[^>]*>Dismiss</);
-  assert.match(html, /<dialog[^>]*aria-labelledby="suggestion-dialog-title"/);
+  // A shadcn/ui dialog renders only when opened; the end-to-end tests check it.
+  assert.doesNotMatch(html, /<dialog/);
   assert.match(await billsPage("none"), /No new suggestions\./);
   const down = await billsPage("down");
   assert.match(down, /Suggestions are unavailable right now\./);
   // The rest of the page still works without suggestions.
-  assert.match(down, /<h2>Add a bill<\/h2>/);
+  assert.match(down, /<h2[^>]*>Add a bill<\/h2>/);
 });
 
 const actionResult = (name, token, args) =>

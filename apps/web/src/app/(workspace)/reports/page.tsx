@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { EmptyState, ErrorState } from "../../../components/ui/feedback";
-import { Money } from "../../../components/ui/money";
+import { EmptyState, ErrorState } from "@/components/feedback";
+import { Button } from "@/components/ui/button";
+import { Money } from "@/components/money";
 import { compareDecimal } from "../../../lib/decimal";
 import {
   monthLabel,
@@ -13,7 +14,17 @@ import {
   incompleteAccounts,
   readCurrency,
 } from "../(overview)/overview/overview-view";
-import { FeatureHeader } from "../_shell/feature-screen";
+import {
+  Metric,
+  Metrics,
+  Page,
+  PageHeader,
+  Panel,
+  ProgressRow,
+  ProgressRows,
+  Row,
+  Rows,
+} from "@/components/page-layout";
 import { readFinance } from "../../../lib/finance-api";
 import { MonthNav } from "../_shell/month-nav";
 import {
@@ -23,7 +34,6 @@ import {
   savingsRate,
   spendingByCategory,
 } from "./report-view";
-import styles from "./reports.module.css";
 
 export const metadata = { title: "Reports | Paisa360" };
 
@@ -48,30 +58,42 @@ export default async function ReportsPage({
     `/reports?${new URLSearchParams({ month: other, currency: otherCurrency })}`;
 
   return (
-    <div className={`feature-screen ${styles.screen}`}>
-      <FeatureHeader
+    <Page>
+      <PageHeader
         title="Reports and analytics"
         description="Review financial trends and export results"
       >
-        <a className="ui-button" href={exportHref} download>
-          Export CSV
-        </a>
-      </FeatureHeader>
+        <Button asChild>
+          <a href={exportHref} download>
+            Export CSV
+          </a>
+        </Button>
+      </PageHeader>
       <div
-        className="feature-chips"
+        className="flex flex-wrap items-center gap-3 text-sm"
         role="group"
         aria-label="Report period and currency"
       >
         <MonthNav month={month} link={link} />
-        <span role="group" aria-label="Report currency" className="month-nav">
+        <span
+          role="group"
+          aria-label="Report currency"
+          className="flex flex-wrap items-center gap-3"
+        >
           {CURRENCIES.map((option) => (
-            <Link
+            <Button
               key={option}
-              href={link(month, option)}
-              aria-current={option === currency ? "true" : undefined}
+              asChild
+              size="sm"
+              variant={option === currency ? "secondary" : "ghost"}
             >
-              {option}
-            </Link>
+              <Link
+                href={link(month, option)}
+                aria-current={option === currency ? "true" : undefined}
+              >
+                {option}
+              </Link>
+            </Button>
           ))}
         </span>
       </div>
@@ -89,7 +111,7 @@ export default async function ReportsPage({
       ) : (
         <ReportBody report={report} label={label} exportHref={exportHref} />
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -110,35 +132,39 @@ function ReportBody({
 
   return (
     <>
-      <dl className="feature-metrics" aria-label={`${label} report summary`}>
-        <div className="feature-card">
-          <dt>Net cash flow</dt>
-          <dd>
-            {net !== null && compareDecimal(net, "0") > 0 && "+"}
-            <Money amount={net} currency={report.currency} />
-          </dd>
-          <dd>Income minus spending, {label}</dd>
-        </div>
-        <div className="feature-card">
-          <dt>Savings rate</dt>
-          <dd>{rate === null ? "Unavailable" : `${rate}%`}</dd>
-          <dd>Share of income kept</dd>
-        </div>
-        <div className="feature-card">
-          <dt>Net worth</dt>
-          <dd>
+      <Metrics aria-label={`${label} report summary`}>
+        <Metric
+          label="Net cash flow"
+          value={
+            <>
+              {net !== null && compareDecimal(net, "0") > 0 && "+"}
+              <Money amount={net} currency={report.currency} />
+            </>
+          }
+          detail={`Income minus spending, ${label}`}
+        />
+        <Metric
+          label="Savings rate"
+          value={rate === null ? "Unavailable" : `${rate}%`}
+          detail="Share of income kept"
+        />
+        <Metric
+          label="Net worth"
+          value={
             <Money amount={closing.net_worth} currency={report.currency} />
-          </dd>
-          <dd>
-            As of{" "}
-            <time dateTime={closing.as_of}>
-              {asOfFormat.format(new Date(`${closing.as_of}T00:00:00Z`))}
-            </time>
-          </dd>
-        </div>
-      </dl>
+          }
+          detail={
+            <>
+              As of{" "}
+              <time dateTime={closing.as_of}>
+                {asOfFormat.format(new Date(`${closing.as_of}T00:00:00Z`))}
+              </time>
+            </>
+          }
+        />
+      </Metrics>
       {(net === null || !closing.complete) && (
-        <p className={styles.incomplete} role="status">
+        <p className="text-sm font-semibold text-destructive" role="status">
           {net === null &&
             `Some activity has no exchange rate to ${report.currency}, so totals are unavailable. `}
           {!closing.complete &&
@@ -146,46 +172,46 @@ function ReportBody({
         </p>
       )}
 
-      <section className="feature-card feature-panel">
-        <h2>Spending by category</h2>
+      <Panel title="Spending by category">
         {categories.length > 0 ? (
-          <ul className="feature-progress">
+          <ProgressRows>
             {categories.map(({ name, amount, share }) => (
-              <li key={name}>
-                <div>
-                  <span>{name}</span>
-                  <span className="feature-detail">
+              <ProgressRow
+                key={name}
+                label={name}
+                detail={
+                  <>
                     <Money amount={amount} currency={report.currency} />
                     {share !== null && ` · ${share}%`}
-                  </span>
-                </div>
-                <progress
-                  max={100}
-                  value={share === null ? 0 : Math.min(100, Number(share))}
-                  aria-label={`${name}: ${share ?? "unknown"}% of spending`}
-                />
-              </li>
+                  </>
+                }
+                percent={share === null ? 0 : Math.min(100, Number(share))}
+                barLabel={`${name}: ${share ?? "unknown"}% of spending`}
+              />
             ))}
-          </ul>
+          </ProgressRows>
         ) : (
-          <p>No spending in {label}.</p>
+          <p className="text-sm text-muted-foreground">
+            No spending in {label}.
+          </p>
         )}
-      </section>
+      </Panel>
 
-      <section className="feature-card feature-panel">
-        <h2>Available reports</h2>
-        <ul className="feature-rows">
-          <li>
-            <div>
-              <h3>Financial report, {label}</h3>
-              <p>Cash flow, spending by category, net worth and balances</p>
-            </div>
-            <a href={exportHref} download>
-              CSV
-            </a>
-          </li>
-        </ul>
-      </section>
+      <Panel title="Available reports">
+        <Rows>
+          <Row
+            title={`Financial report, ${label}`}
+            detail="Cash flow, spending by category, net worth and balances"
+            action={
+              <Button asChild variant="link" className="h-auto px-0">
+                <a href={exportHref} download>
+                  CSV
+                </a>
+              </Button>
+            }
+          />
+        </Rows>
+      </Panel>
     </>
   );
 }

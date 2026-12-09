@@ -2,6 +2,11 @@
 
 import Form from "next/form";
 import type { ChangeEvent } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  NativeSelect,
+  NativeSelectOptGroup,
+} from "@/components/ui/native-select";
 import type { Category, Filters } from "./transaction-view";
 
 type Option = { id: string; name: string };
@@ -38,10 +43,10 @@ export function TransactionFilters({
       key={`${filters.month}:${filters.account}:${filters.category}`}
       action="/transactions"
       scroll={false}
-      className="transactions-filters"
+      className="flex flex-wrap items-center gap-3 max-md:gap-2"
       aria-label="Filter transactions"
     >
-      <select
+      <NativeSelect
         name="account"
         aria-label="Account"
         defaultValue={filters.account}
@@ -53,8 +58,8 @@ export function TransactionFilters({
             {name}
           </option>
         ))}
-      </select>
-      <select
+      </NativeSelect>
+      <NativeSelect
         name="month"
         aria-label="Month"
         defaultValue={filters.month}
@@ -65,8 +70,8 @@ export function TransactionFilters({
             {label}
           </option>
         ))}
-      </select>
-      <select
+      </NativeSelect>
+      <NativeSelect
         name="category"
         aria-label="Category"
         defaultValue={filters.category}
@@ -76,19 +81,17 @@ export function TransactionFilters({
         {groups.map(
           ({ label, items }) =>
             items.length > 0 && (
-              <optgroup key={label} label={label}>
+              <NativeSelectOptGroup key={label} label={label}>
                 {items.map(({ id, name }) => (
                   <option key={id} value={id}>
                     {name}
                   </option>
                 ))}
-              </optgroup>
+              </NativeSelectOptGroup>
             ),
         )}
-      </select>
-      <button type="submit" className="ui-button transactions-apply">
-        Apply
-      </button>
+      </NativeSelect>
+      <Button type="submit">Apply</Button>
     </Form>
   );
 }

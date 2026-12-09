@@ -2,8 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { PlaidLinkSession } from "../../../../components/plaid/link-session";
-import { Button } from "../../../../components/ui/form";
-import styles from "./connect.module.css";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import {
   completePlaidRepair,
   createRepairToken,
@@ -120,8 +130,8 @@ export function PlaidConnections() {
   }
 
   return (
-    <div className={styles.connections}>
-      <h3>Plaid connections</h3>
+    <div className="grid w-full gap-3">
+      <h3 className="font-semibold">Plaid connections</h3>
       {repair && (
         <PlaidLinkSession
           token={repair.token}
@@ -142,46 +152,68 @@ export function PlaidConnections() {
         />
       )}
       {connections === null && !message && (
-        <p role="status">Loading connections…</p>
+        <p role="status" className="text-sm text-muted-foreground">
+          Loading connections…
+        </p>
       )}
-      {connections?.length === 0 && <p>No Plaid connections yet.</p>}
+      {connections?.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          No Plaid connections yet.
+        </p>
+      )}
       {connections && connections.length > 0 && (
-        <ul className={styles.connectionList}>
+        <ul className="grid gap-3">
           {connections.map((connection) => (
-            <li key={connection.connection_id}>
+            <li key={connection.connection_id} className="grid gap-1">
               <strong>{connection.institution}</strong>
-              <p>{statusLabel[connection.status]}</p>
+              <p className="text-sm text-muted-foreground">
+                {statusLabel[connection.status]}
+              </p>
               {connection.status !== "disconnected" && (
                 <>
-                  <p>
+                  <p className="text-sm text-muted-foreground">
                     {connection.consent_expires_at
                       ? `Consent expiry: ${new Date(connection.consent_expires_at).toLocaleDateString()}`
                       : "Consent expiry was not reported."}
                   </p>
-                  <div className={styles.connectionActions}>
+                  <div className="mt-1 flex flex-wrap gap-2">
                     <Button
                       disabled={busy}
                       onClick={() => void startRepair(connection.connection_id)}
                     >
                       Repair
                     </Button>
-                    <Button
-                      disabled={busy}
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            `Disconnect ${connection.institution}? Imported records will be kept.`,
-                          )
-                        ) {
-                          void changeConnection(
-                            connection.connection_id,
-                            "disconnect",
-                          );
-                        }
-                      }}
-                    >
-                      Disconnect
-                    </Button>
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="destructive" disabled={busy}>
+                          Disconnect
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>
+                            Disconnect {connection.institution}?
+                          </AlertDialogTitle>
+                          <AlertDialogDescription>
+                            Imported records will be kept.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction
+                            variant="destructive"
+                            onClick={() =>
+                              void changeConnection(
+                                connection.connection_id,
+                                "disconnect",
+                              )
+                            }
+                          >
+                            Disconnect
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
                   </div>
                 </>
               )}
@@ -190,7 +222,16 @@ export function PlaidConnections() {
         </ul>
       )}
       {message && (
-        <p role={message.error ? "alert" : "status"}>{message.text}</p>
+        <p
+          role={message.error ? "alert" : "status"}
+          className={
+            message.error
+              ? "text-sm font-semibold text-destructive"
+              : "text-sm text-muted-foreground"
+          }
+        >
+          {message.text}
+        </p>
       )}
     </div>
   );

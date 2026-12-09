@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { EmptyState, ErrorState } from "../../../components/ui/feedback";
-import { Money } from "../../../components/ui/money";
+import { Button } from "@/components/ui/button";
+import { EmptyState, ErrorState } from "@/components/feedback";
+import { Money } from "@/components/money";
+import { Metric, Metrics, Panel } from "@/components/page-layout";
 import { RowActions } from "./transaction-editor";
 import {
   type Filters,
@@ -35,9 +37,9 @@ export function TransactionActivity({
         message="Reload the page to try again."
         action={
           filters.after && (
-            <Link className="ui-button" href={pageLink(filters)}>
-              Back to newest
-            </Link>
+            <Button asChild variant="outline">
+              <Link href={pageLink(filters)}>Back to newest</Link>
+            </Button>
           )
         }
       />
@@ -49,53 +51,54 @@ export function TransactionActivity({
     <>
       {totals.length > 0 ? (
         totals.map((row) => (
-          <dl
+          <Metrics
             key={row.currency}
-            className="transactions-metrics"
             aria-label={`${label} totals in ${row.currency}`}
+            className="max-md:grid-cols-2"
           >
-            <div className="transactions-card">
-              <dt>Income</dt>
-              <dd>
+            <Metric
+              label="Income"
+              value={
                 <Money
                   amount={row.income}
                   currency={row.currency}
                   showCurrencyCode={totals.length > 1}
                 />
-              </dd>
-              <dd>{label}</dd>
-            </div>
-            <div className="transactions-card">
-              <dt>Spending</dt>
-              <dd>
+              }
+              detail={label}
+            />
+            <Metric
+              label="Spending"
+              value={
                 <Money
                   amount={row.expenses}
                   currency={row.currency}
                   showCurrencyCode={totals.length > 1}
                 />
-              </dd>
-              <dd>Posted transactions</dd>
-            </div>
-            <div className="transactions-card">
-              <dt>Transactions</dt>
-              <dd>{row.transactions}</dd>
-              <dd>Transfers excluded</dd>
-            </div>
-          </dl>
+              }
+              detail="Posted transactions"
+            />
+            <Metric
+              label="Transactions"
+              value={row.transactions}
+              detail="Transfers excluded"
+              className="max-md:col-span-full"
+            />
+          </Metrics>
         ))
       ) : (
-        <p className="transactions-note" role="status">
+        <p className="text-sm text-muted-foreground" role="status">
           {summary === null
             ? "Monthly totals are unavailable right now."
             : `No income or spending in ${label}.`}
         </p>
       )}
 
-      <section
-        className="transactions-card transactions-activity"
-        aria-labelledby="transaction-activity-heading"
+      <Panel
+        title="Transaction activity"
+        titleId="transaction-activity-heading"
+        className="items-stretch"
       >
-        <h2 id="transaction-activity-heading">Transaction activity</h2>
         <p className="sr-only" role="status">
           {transactions.length}{" "}
           {transactions.length === 1 ? "transaction" : "transactions"} shown
@@ -105,10 +108,13 @@ export function TransactionActivity({
             {transactions.map((transaction) => {
               const entry = describe(transaction, accounts, categories);
               return (
-                <li key={transaction.id}>
+                <li
+                  key={transaction.id}
+                  className="grid min-h-19 grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-3 text-sm"
+                >
                   <div>
-                    <h3>{entry.title}</h3>
-                    <p>
+                    <h3 className="font-medium">{entry.title}</h3>
+                    <p className="text-muted-foreground">
                       {entry.category} ·{" "}
                       <time dateTime={transaction.effective_date}>
                         {dayLabel(transaction.effective_date)}
@@ -116,7 +122,7 @@ export function TransactionActivity({
                       · {entry.account}
                     </p>
                   </div>
-                  <strong>
+                  <strong className="text-end">
                     {entry.positive && "+"}
                     <Money
                       amount={signedAmount(transaction)}
@@ -136,23 +142,25 @@ export function TransactionActivity({
           />
         )}
         {(filters.after || transactions.length === PAGE_SIZE) && (
-          <nav className="transactions-paging" aria-label="Transaction pages">
+          <nav
+            className="mt-1 flex flex-wrap justify-end gap-2"
+            aria-label="Transaction pages"
+          >
             {filters.after && (
-              <Link className="ui-button" href={pageLink(filters)}>
-                Back to newest
-              </Link>
+              <Button asChild variant="outline">
+                <Link href={pageLink(filters)}>Back to newest</Link>
+              </Button>
             )}
             {transactions.length === PAGE_SIZE && (
-              <Link
-                className="ui-button"
-                href={pageLink(filters, transactions[PAGE_SIZE - 1].id)}
-              >
-                Next page
-              </Link>
+              <Button asChild variant="outline">
+                <Link href={pageLink(filters, transactions[PAGE_SIZE - 1].id)}>
+                  Next page
+                </Link>
+              </Button>
             )}
           </nav>
         )}
-      </section>
+      </Panel>
     </>
   );
 }

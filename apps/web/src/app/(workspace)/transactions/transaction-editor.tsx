@@ -8,17 +8,24 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { DateField, SelectField, TextField } from "@/components/fields";
 import {
-  DateField,
   EditorDialog,
-  EditorNotice as Notice,
+  EditorNotice,
   Failure as FailureText,
-  SelectField,
   useOpenEditor,
   useSave as useActionSave,
-} from "../../../components/ui/editing";
-import { Button, TextField } from "../../../components/ui/form";
-import { Money } from "../../../components/ui/money";
+} from "@/components/editing";
+import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { MoreHorizontalIcon } from "lucide-react";
+import { Money } from "@/components/money";
 import { trimDecimal } from "../../../lib/decimal";
 import {
   createCategory,
@@ -79,8 +86,6 @@ export function TransactionEditor({
 }) {
   return (
     <EditorDialog<Editing>
-      className="transactions-dialog"
-      titleId="transaction-dialog-title"
       title={(editing) => titles[editing.kind]}
       render={(editing, { finish, close }) =>
         editing.kind === "record" ? (
@@ -122,24 +127,16 @@ export function TransactionEditor({
   );
 }
 
-export function EditorNotice() {
-  return <Notice className="transactions-note" />;
-}
+export { EditorNotice };
 
 export function HeaderActions() {
   const open = useOpenEditor<Editing>();
   return (
-    <div className="transactions-actions">
-      <Button
-        className="transactions-secondary"
-        onClick={() => open({ kind: "category" })}
-      >
+    <div className="flex flex-wrap items-center gap-2">
+      <Button variant="outline" onClick={() => open({ kind: "category" })}>
         Add category
       </Button>
-      <Button
-        className="transactions-secondary"
-        onClick={() => open({ kind: "rule" })}
-      >
+      <Button variant="outline" onClick={() => open({ kind: "rule" })}>
         Add merchant rule
       </Button>
       <Button id="record-transaction" onClick={() => open({ kind: "record" })}>
@@ -154,27 +151,30 @@ export function RowActions({ transaction }: { transaction: Transaction }) {
   if (transaction.kind === "transfer") return null;
   const name = transaction.merchant ?? "this transaction";
   return (
-    <details className="transactions-row-menu">
-      <summary aria-label={`Actions for ${name}`}>···</summary>
-      <div className="transactions-row-options">
-        <Button
-          className="transactions-secondary"
+    // Not modal: a modal menu that opens a dialog can leave the page unclickable.
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={`Actions for ${name}`}>
+          <MoreHorizontalIcon aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem
           aria-label={`Change the category of ${name}`}
-          onClick={() => open({ kind: "recategorize", transaction })}
+          onSelect={() => open({ kind: "recategorize", transaction })}
         >
           Category
-        </Button>
+        </DropdownMenuItem>
         {canSplit(transaction) && (
-          <Button
-            className="transactions-secondary"
+          <DropdownMenuItem
             aria-label={`${transaction.split ? "Edit the split of" : "Split"} ${name}`}
-            onClick={() => open({ kind: "split", transaction })}
+            onSelect={() => open({ kind: "split", transaction })}
           >
             {transaction.split ? "Edit split" : "Split"}
-          </Button>
+          </DropdownMenuItem>
         )}
-      </div>
-    </details>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -184,7 +184,7 @@ type FormProps = {
 };
 
 function Failure({ message }: { message: string }) {
-  return <FailureText message={message} className="transactions-failed" />;
+  return <FailureText message={message} />;
 }
 
 function FormActions({
@@ -199,15 +199,15 @@ function FormActions({
   children?: ReactNode;
 }) {
   return (
-    <div className="transactions-actions transactions-form-actions">
-      <Button className="transactions-secondary" onClick={onCancel}>
+    <DialogFooter>
+      <Button variant="outline" onClick={onCancel}>
         Cancel
       </Button>
       {children}
       <Button type="submit" disabled={pending}>
         {pending ? "Saving…" : label}
       </Button>
-    </div>
+    </DialogFooter>
   );
 }
 
@@ -269,18 +269,23 @@ function RecordForm({
 
   if (accounts.length === 0) {
     return (
-      <div className="transactions-form">
+      <div className="grid gap-3">
         <p>
           Transactions are recorded on an active manual account. Linked accounts
           sync from Plaid.{" "}
-          <Link href="/accounts#add-manual-account">Add a manual account</Link>{" "}
+          <Link
+            href="/accounts#add-manual-account"
+            className="text-primary underline"
+          >
+            Add a manual account
+          </Link>{" "}
           first.
         </p>
-        <div className="transactions-actions transactions-form-actions">
-          <Button className="transactions-secondary" onClick={onCancel}>
+        <DialogFooter>
+          <Button variant="outline" onClick={onCancel}>
             Close
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     );
   }
@@ -308,7 +313,7 @@ function RecordForm({
   return (
     <form
       ref={form}
-      className="transactions-form"
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -392,7 +397,7 @@ function CategoryForm({ onDone, onCancel }: FormProps) {
   return (
     <form
       ref={form}
-      className="transactions-form"
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -434,13 +439,13 @@ function RuleForm({
 
   if (categories.length === 0) {
     return (
-      <div className="transactions-form">
+      <div className="grid gap-3">
         <p>A rule files transactions under a category. Add a category first.</p>
-        <div className="transactions-actions transactions-form-actions">
-          <Button className="transactions-secondary" onClick={onCancel}>
+        <DialogFooter>
+          <Button variant="outline" onClick={onCancel}>
             Close
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     );
   }
@@ -468,7 +473,7 @@ function RuleForm({
   return (
     <form
       ref={form}
-      className="transactions-form"
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -535,7 +540,7 @@ function RecategorizeForm({
 
   return (
     <form
-      className="transactions-form"
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -558,11 +563,11 @@ function RecategorizeForm({
         <CategoryOptions categories={categories} kind={kind} />
       </SelectField>
       {transaction.split && (
-        <p className="transactions-note">
+        <p className="text-sm text-muted-foreground">
           This transaction is split, so its allocations decide where it counts.
         </p>
       )}
-      <p className="transactions-note">
+      <p className="text-sm text-muted-foreground">
         Merchant rules won&apos;t change a category you set here.
       </p>
       <Failure message={failure} />
@@ -618,15 +623,13 @@ function SplitForm({
 
   if (loadFailed) {
     return (
-      <div className="transactions-form">
-        <p className="transactions-failed" role="alert">
-          The current split can&apos;t be loaded right now. Try again later.
-        </p>
-        <div className="transactions-actions transactions-form-actions">
-          <Button className="transactions-secondary" onClick={onCancel}>
+      <div className="grid gap-3">
+        <FailureText message="The current split can't be loaded right now. Try again later." />
+        <DialogFooter>
+          <Button variant="outline" onClick={onCancel}>
             Close
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     );
   }
@@ -659,7 +662,7 @@ function SplitForm({
 
   return (
     <form
-      className="transactions-form"
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -675,9 +678,12 @@ function SplitForm({
         Budgets and reports count each part in its own category.
         {total.startsWith("-") && " Enter negative amounts, as the refund is."}
       </p>
-      <ul className="transactions-split-lines">
+      <ul className="grid gap-3">
         {lines.map((line, index) => (
-          <li key={index}>
+          <li
+            key={index}
+            className="grid grid-cols-[minmax(0,1fr)_minmax(0,9rem)_auto] items-end gap-2 max-[480px]:grid-cols-1"
+          >
             <SelectField
               label={`Category ${index + 1}`}
               name={`category-${index}`}
@@ -701,7 +707,7 @@ function SplitForm({
             />
             {lines.length > 2 && (
               <Button
-                className="transactions-secondary"
+                variant="outline"
                 aria-label={`Remove line ${index + 1}`}
                 onClick={() => setLines(lines.filter((_, at) => at !== index))}
               >
@@ -725,13 +731,9 @@ function SplitForm({
           </>
         )}
       </p>
-      {errors.split && (
-        <p className="transactions-failed" role="alert">
-          {errors.split}
-        </p>
-      )}
+      <FailureText message={errors.split ?? ""} />
       <Button
-        className="transactions-secondary"
+        variant="outline"
         disabled={lines.length >= SPLIT_LIMIT}
         onClick={() => setLines([...lines, { categoryId: "", amount: "" }])}
       >
@@ -741,7 +743,7 @@ function SplitForm({
       <FormActions pending={pending} label="Save split" onCancel={onCancel}>
         {transaction.split && (
           <Button
-            className="transactions-secondary"
+            variant="outline"
             disabled={pending}
             onClick={() =>
               save(

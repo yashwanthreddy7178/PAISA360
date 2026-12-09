@@ -1,14 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, type FormEvent } from "react";
 import {
   Failure as FailureText,
+  PageDialog,
+  useDialog,
   useSave as useActionSave,
-} from "../../../components/ui/editing";
-import { EmptyState, ErrorState } from "../../../components/ui/feedback";
-import { Button, TextField } from "../../../components/ui/form";
-import { Money } from "../../../components/ui/money";
+} from "@/components/editing";
+import { EmptyState, ErrorState, StatusLine } from "@/components/feedback";
+import { DateField, SelectField } from "@/components/fields";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { MoreHorizontalIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { TextField } from "@/components/fields";
+import { Money } from "@/components/money";
+import {
+  Metric,
+  Metrics,
+  Page,
+  PageHeader,
+  Panel,
+} from "@/components/page-layout";
+import { DialogFooter } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import {
   type AccountSummary,
   type FieldErrors,
@@ -42,40 +62,35 @@ export function Accounts({
   accounts: AccountSummary[] | null;
   today: string;
 }) {
-  const [action, setAction] = useState<DialogAction | null>(null);
-  const [notice, setNotice] = useState("");
-  const dialog = useRef<HTMLDialogElement>(null);
+  const {
+    editing: action,
+    notice,
+    open: setAction,
+    close,
+    finish: finishDialog,
+    dialog,
+  } = useDialog<DialogAction>();
   const addButton = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (action && !dialog.current?.open) dialog.current?.showModal();
-  }, [action]);
+  // After a save, focus moves to the Add button: archiving removes the row that opened
+  // the dialog. Cancelling returns focus to the opener.
+  const saved = useRef(false);
 
   function finish(message: string) {
-    setNotice(message);
-    dialog.current?.close();
-    addButton.current?.focus();
+    saved.current = true;
+    finishDialog(message);
   }
-
-  const close = () => dialog.current?.close();
   const metrics = accountMetrics(accounts ?? []);
 
   return (
-    <div className="accounts-screen">
-      <header className="accounts-header">
-        <div className="workspace-page-header">
-          <h1 className="font-semibold">Accounts</h1>
-          <p>Track linked and manual accounts</p>
-        </div>
-        <div className="accounts-actions">
-          <Link
-            href="/accounts/connect"
-            className="ui-button accounts-connect-link"
-          >
-            Connect account
-          </Link>
-        </div>
-      </header>
+    <Page className="gap-4">
+      <PageHeader
+        title="Accounts"
+        description="Track linked and manual accounts"
+      >
+        <Button asChild>
+          <Link href="/accounts/connect">Connect account</Link>
+        </Button>
+      </PageHeader>
 
       {accounts === null ? (
         <ErrorState
@@ -84,36 +99,39 @@ export function Accounts({
         />
       ) : (
         <>
-          <dl className="accounts-metrics" aria-label="Account summary">
-            <div>
-              <dt>Active accounts</dt>
-              <dd>{metrics.total}</dd>
-            </div>
-            <div>
-              <dt>Linked institutions</dt>
-              <dd>{metrics.institutions}</dd>
-              <dd>Through Plaid</dd>
-            </div>
-            <div>
-              <dt>Need attention</dt>
-              <dd>{metrics.attention}</dd>
-              <dd>Stale, missing or disconnected</dd>
-            </div>
-          </dl>
+          <Metrics
+            aria-label="Account summary"
+            className="max-w-230 gap-3 max-md:grid-cols-2 max-md:gap-3"
+          >
+            <Metric
+              label="Active accounts"
+              value={metrics.total}
+              className="max-md:col-span-full"
+            />
+            <Metric
+              label="Linked institutions"
+              value={metrics.institutions}
+              detail="Through Plaid"
+            />
+            <Metric
+              label="Need attention"
+              value={metrics.attention}
+              detail="Stale, missing or disconnected"
+            />
+          </Metrics>
 
-          <p className="accounts-notice" role="status">
-            {notice}
-          </p>
+          <StatusLine>{notice}</StatusLine>
 
           {accounts.length ? (
-            <div className="accounts-groups">
+            <div className="grid gap-5.5">
               {groupByCountry(accounts).map(({ country, accounts: group }) => (
-                <section
+                <Panel
                   key={country}
-                  className="accounts-country"
+                  title={country}
+                  role="region"
                   aria-label={country}
+                  className="items-stretch gap-2"
                 >
-                  <h2>{country}</h2>
                   <ul>
                     {group.map((account) => (
                       <AccountRow
@@ -124,11 +142,11 @@ export function Accounts({
                     ))}
                   </ul>
                   {country === "India" && (
-                    <p className="accounts-note">
+                    <p className="text-sm text-muted-foreground">
                       Import a statement to update balances.
                     </p>
                   )}
-                </section>
+                </Panel>
               ))}
             </div>
           ) : (
@@ -138,9 +156,9 @@ export function Accounts({
             />
           )}
 
-          <div className="accounts-footer">
+          <div>
             <Button
-              className="accounts-secondary"
+              variant="outline"
               id="add-manual-account"
               ref={addButton}
               onClick={() => setAction({ kind: "add" })}
@@ -150,15 +168,18 @@ export function Accounts({
           </div>
         </>
       )}
-      <dialog
-        ref={dialog}
-        className="accounts-dialog"
-        aria-labelledby="account-dialog-title"
-        onClose={() => setAction(null)}
+      <PageDialog
+        dialog={dialog}
+        title={action ? titles[action.kind] : ""}
+        onCloseAutoFocus={(event) => {
+          if (!saved.current) return;
+          saved.current = false;
+          event.preventDefault();
+          addButton.current?.focus();
+        }}
       >
         {action && (
           <>
-            <h2 id="account-dialog-title">{titles[action.kind]}</h2>
             {action.kind === "add" ? (
               <AddAccountForm today={today} onDone={finish} onCancel={close} />
             ) : action.kind === "edit" ? (
@@ -176,8 +197,8 @@ export function Accounts({
             )}
           </>
         )}
-      </dialog>
-    </div>
+      </PageDialog>
+    </Page>
   );
 }
 
@@ -190,27 +211,29 @@ function AccountRow({
 }) {
   const note = accountNote(account);
   return (
-    <li className="accounts-row">
+    <li className="grid min-h-28 grid-cols-[minmax(0,1fr)_auto_36px] items-center gap-3 text-sm max-md:min-h-20 max-md:gap-1.5">
       <div>
-        <h3>{account.name}</h3>
+        <h3 className="font-medium wrap-anywhere">{account.name}</h3>
         <p
-          className={
-            note.attention ? "accounts-note accounts-failed" : "accounts-note"
-          }
+          className={cn(
+            "text-muted-foreground",
+            note.attention && "font-semibold text-destructive",
+          )}
         >
           {note.text}
         </p>
         {needsReconnect(account) && (
-          <Link
-            href="/accounts/connect"
-            className="accounts-reconnect"
-            aria-label={`Reconnect ${account.institution ?? account.name}`}
-          >
-            Reconnect
-          </Link>
+          <Button asChild variant="link" className="h-auto px-0">
+            <Link
+              href="/accounts/connect"
+              aria-label={`Reconnect ${account.institution ?? account.name}`}
+            >
+              Reconnect
+            </Link>
+          </Button>
         )}
       </div>
-      <strong className="accounts-balance">
+      <strong className="text-end">
         <Money
           amount={account.balance.amount}
           currency={account.currency}
@@ -218,25 +241,33 @@ function AccountRow({
         />
       </strong>
       {account.source === "manual" && (
-        <details className="accounts-row-menu">
-          <summary aria-label={`Actions for ${account.name}`}>···</summary>
-          <div className="accounts-row-options">
+        // Not modal: a modal menu that opens a dialog can leave the page unclickable.
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
             <Button
-              className="accounts-secondary"
+              variant="ghost"
+              size="icon"
+              aria-label={`Actions for ${account.name}`}
+            >
+              <MoreHorizontalIcon aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
               aria-label={`Rename ${account.name}`}
-              onClick={() => onAction({ kind: "edit", account })}
+              onSelect={() => onAction({ kind: "edit", account })}
             >
               Rename
-            </Button>
-            <Button
-              className="accounts-secondary"
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              variant="destructive"
               aria-label={`Archive ${account.name}`}
-              onClick={() => onAction({ kind: "archive", account })}
+              onSelect={() => onAction({ kind: "archive", account })}
             >
               Archive
-            </Button>
-          </div>
-        </details>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
     </li>
   );
@@ -251,7 +282,7 @@ const useSave = (onDone: (message: string) => void) =>
   useActionSave<FieldErrors>(onDone, failureMessages);
 
 function Failure({ message }: { message: string }) {
-  return <FailureText message={message} className="accounts-failed" />;
+  return <FailureText message={message} />;
 }
 
 function AddAccountForm({
@@ -286,7 +317,7 @@ function AddAccountForm({
   return (
     <form
       ref={form}
-      className="accounts-form"
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -298,30 +329,14 @@ function AddAccountForm({
         required
         maxLength={200}
       />
-      <div className="ui-field">
-        <label htmlFor="account-kind">Type</label>
-        <select
-          id="account-kind"
-          className="ui-input"
-          name="kind"
-          defaultValue="asset"
-        >
-          <option value="asset">Asset, such as cash or savings</option>
-          <option value="liability">Liability, such as a loan or card</option>
-        </select>
-      </div>
-      <div className="ui-field">
-        <label htmlFor="account-currency">Currency</label>
-        <select
-          id="account-currency"
-          className="ui-input"
-          name="currency"
-          defaultValue="USD"
-        >
-          <option value="USD">USD</option>
-          <option value="INR">INR</option>
-        </select>
-      </div>
+      <SelectField label="Type" name="kind" defaultValue="asset">
+        <option value="asset">Asset, such as cash or savings</option>
+        <option value="liability">Liability, such as a loan or card</option>
+      </SelectField>
+      <SelectField label="Currency" name="currency" defaultValue="USD">
+        <option value="USD">USD</option>
+        <option value="INR">INR</option>
+      </SelectField>
       <TextField
         name="openingBalance"
         label="Opening balance"
@@ -331,36 +346,22 @@ function AddAccountForm({
         error={errors.openingBalance}
         hint="For a liability, enter the amount owed as a positive number."
       />
-      <div className="ui-field">
-        <label htmlFor="account-opened-on">Opened on</label>
-        <input
-          id="account-opened-on"
-          className="ui-input"
-          name="openedOn"
-          type="date"
-          max={today}
-          defaultValue={today}
-          required
-          aria-invalid={errors.openedOn ? true : undefined}
-          aria-describedby={
-            errors.openedOn ? "account-opened-on-error" : undefined
-          }
-        />
-        {errors.openedOn && (
-          <p id="account-opened-on-error" className="ui-field-error">
-            {errors.openedOn}
-          </p>
-        )}
-      </div>
+      <DateField
+        label="Opened on"
+        name="openedOn"
+        max={today}
+        defaultValue={today}
+        error={errors.openedOn}
+      />
       <Failure message={failure} />
-      <div className="accounts-actions">
-        <Button className="accounts-secondary" onClick={onCancel}>
+      <DialogFooter>
+        <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save account"}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }
@@ -390,7 +391,7 @@ function RenameAccountForm({
 
   return (
     <form
-      className="accounts-form"
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
@@ -405,14 +406,14 @@ function RenameAccountForm({
         maxLength={200}
       />
       <Failure message={failure} />
-      <div className="accounts-actions">
-        <Button className="accounts-secondary" onClick={onCancel}>
+      <DialogFooter>
+        <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save name"}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }
@@ -424,14 +425,14 @@ function ArchiveAccount({
 }: FormProps & { account: AccountSummary }) {
   const { pending, failure, save } = useSave(onDone);
   return (
-    <div className="accounts-form" aria-busy={pending}>
+    <div className="grid gap-3" aria-busy={pending}>
       <p>
         Archive {account.name} and remove it from active accounts? Its history
         stays in your reports.
       </p>
       <Failure message={failure} />
-      <div className="accounts-actions">
-        <Button className="accounts-secondary" onClick={onCancel}>
+      <DialogFooter>
+        <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
         <Button
@@ -442,7 +443,7 @@ function ArchiveAccount({
         >
           {pending ? "Archiving…" : "Archive account"}
         </Button>
-      </div>
+      </DialogFooter>
     </div>
   );
 }

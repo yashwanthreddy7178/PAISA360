@@ -163,7 +163,8 @@ test("PFA1-128 the income page adds pay and records receipts in place", async ()
     html,
     /<button[^>]*id="add-pay"[^>]*>Add expected pay<\/button>/,
   );
-  assert.match(html, /<dialog[^>]*aria-labelledby="income-dialog-title"/);
+  // A shadcn/ui dialog renders only when opened; the end-to-end tests check it.
+  assert.doesNotMatch(html, /<dialog/);
   // Only pay not yet received can be recorded.
   const receipts = [
     ...html.matchAll(/aria-label="Record receipt for ([^"]+)"/g),
@@ -187,7 +188,7 @@ test("PFA1-128 a new owner can start from the empty state", async () => {
   assert.equal(html.match(/>Add expected pay<\/button>/g)?.length, 2);
   assert.match(
     await incomePage("down"),
-    /role="alert"><h2>Income is unavailable/,
+    /role="alert"[^>]*>.*?<h2[^>]*>Income is unavailable/,
   );
 });
 

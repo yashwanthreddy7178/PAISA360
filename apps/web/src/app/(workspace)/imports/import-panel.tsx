@@ -2,8 +2,21 @@
 
 import Link from "next/link";
 import { useRef, useState, useTransition, type FormEvent } from "react";
-import { Button } from "../../../components/ui/form";
-import { Money } from "../../../components/ui/money";
+import { DataTable } from "@/components/data-table";
+import { SelectField } from "@/components/fields";
+import { Panel } from "@/components/page-layout";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Money } from "@/components/money";
 import {
   type ConfirmResult,
   type PreviewResult,
@@ -21,9 +34,10 @@ import {
   formats,
   toBase64,
 } from "./import-view";
-import styles from "./imports.module.css";
 
 const SHOWN_ROWS = 100;
+const muted = "text-sm text-muted-foreground";
+const failed = "text-sm font-semibold text-destructive";
 
 async function attempt<T extends PreviewResult | ConfirmResult>(
   run: () => Promise<T>,
@@ -146,106 +160,111 @@ export function ImportPanel({
   }
 
   return (
-    <section className={`feature-card feature-panel ${styles.importPanel}`}>
-      <h2>Import financial records</h2>
+    <Panel title="Import financial records">
       <form
-        className={styles.form}
+        className="grid w-full max-w-140 gap-3"
         onSubmit={submit}
         noValidate
         aria-busy={pending}
       >
-        <fieldset className={styles.kinds}>
-          <legend>What are you importing?</legend>
-          {(Object.keys(formats) as ImportKind[]).map((option) => (
-            <label key={option}>
-              <input
-                type="radio"
-                name="kind"
-                value={option}
-                checked={kind === option}
-                onChange={() => reset(option)}
-              />{" "}
-              {formats[option].label}
-            </label>
-          ))}
-        </fieldset>
+        <FieldSet className="gap-1.5">
+          <FieldLegend variant="label">What are you importing?</FieldLegend>
+          <RadioGroup
+            name="kind"
+            value={kind}
+            onValueChange={(option) => reset(option as ImportKind)}
+          >
+            {(Object.keys(formats) as ImportKind[]).map((option) => (
+              <Field key={option} orientation="horizontal">
+                <RadioGroupItem id={`import-kind-${option}`} value={option} />
+                <FieldLabel htmlFor={`import-kind-${option}`}>
+                  {formats[option].label}
+                </FieldLabel>
+              </Field>
+            ))}
+          </RadioGroup>
+        </FieldSet>
         {targets === null ? (
-          <p role="alert">
+          <p className={failed} role="alert">
             {kind === "statement" ? "Accounts" : "Debts"} are unavailable right
             now. Reload the page to try again.
           </p>
         ) : targets.length === 0 ? (
-          <p>
+          <p className="text-sm">
             {kind === "statement" ? (
               <>
                 Statements import into an active manual account.{" "}
-                <Link href="/accounts#add-manual-account">
-                  Add a manual account
-                </Link>{" "}
+                <Button asChild variant="link" className="h-auto p-0">
+                  <Link href="/accounts#add-manual-account">
+                    Add a manual account
+                  </Link>
+                </Button>{" "}
                 first.
               </>
             ) : (
               <>
                 Repayment schedules attach to a stored debt.{" "}
-                <Link href="/debts#add-debt">Add a debt</Link> first.
+                <Button asChild variant="link" className="h-auto p-0">
+                  <Link href="/debts#add-debt">Add a debt</Link>
+                </Button>{" "}
+                first.
               </>
             )}
           </p>
         ) : (
           <>
-            <div className="ui-field">
-              <label htmlFor="import-target">
-                {kind === "statement" ? "Import into" : "Debt"}
-              </label>
-              <select
-                id="import-target"
-                className="ui-input"
-                name="target"
-                key={kind}
-                onChange={() => reset()}
-              >
-                {targets.map(({ id, name, currency }) => (
-                  <option key={id} value={id}>
-                    {name} ({currency})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="ui-field">
-              <label htmlFor="import-file">File</label>
-              <input
+            <SelectField
+              key={kind}
+              label={kind === "statement" ? "Import into" : "Debt"}
+              name="target"
+              onChange={() => reset()}
+            >
+              {targets.map(({ id, name, currency }) => (
+                <option key={id} value={id}>
+                  {name} ({currency})
+                </option>
+              ))}
+            </SelectField>
+            <Field>
+              <FieldLabel htmlFor="import-file">File</FieldLabel>
+              <Input
                 id="import-file"
                 ref={fileInput}
                 type="file"
                 name="file"
                 accept={formats[kind].accept}
+                aria-describedby="import-file-hint"
                 onChange={() => {
                   setPreview(null);
                   setMessage(null);
                 }}
               />
-              <p>
+              <FieldDescription id="import-file-hint">
                 {kind === "statement" ? "CSV" : "CSV or text PDF"}, up to 256
                 KB. The first row must be <code>{formats[kind].header}</code>
                 {kind === "schedule" && ", ending with a TOTAL row"}.
-              </p>
-            </div>
+              </FieldDescription>
+            </Field>
             <Button type="submit" disabled={pending}>
               {pending && !preview ? "Reading…" : "Preview"}
             </Button>
           </>
         )}
       </form>
-      <p>Nothing is saved until you confirm the preview.</p>
+      <p className={muted}>Nothing is saved until you confirm the preview.</p>
       {message && (
-        <p className={message.error ? styles.error : undefined} role="alert">
+        <p className={message.error ? failed : muted} role="alert">
           {message.text}
         </p>
       )}
       {done && (
-        <p role="status">
+        <p className="text-sm" role="status">
           {done.text}{" "}
-          {done.href && <Link href={done.href}>View transactions</Link>}
+          {done.href && (
+            <Button asChild variant="link" className="h-auto p-0">
+              <Link href={done.href}>View transactions</Link>
+            </Button>
+          )}
         </p>
       )}
       {preview && input && (
@@ -259,7 +278,7 @@ export function ImportPanel({
           currency={targets?.find(({ id }) => id === input.target)?.currency}
         />
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -290,25 +309,28 @@ function PreviewTable({
       amount
     );
   return (
-    <div className={styles.preview} aria-labelledby="import-preview-heading">
-      <h3 id="import-preview-heading">Preview</h3>
-      <p role="status">
+    <section
+      className="grid w-full justify-items-start gap-2.5"
+      aria-labelledby="import-preview-heading"
+    >
+      <h3 id="import-preview-heading" className="font-semibold">
+        Preview
+      </h3>
+      <p className="text-sm" role="status">
         {preview.rows.length} {preview.rows.length === 1 ? "row" : "rows"} ready
         {preview.errors.length > 0 &&
           `, ${preview.errors.length} ${preview.errors.length === 1 ? "row" : "rows"} with errors`}
         .
       </p>
       {preview.duplicate && (
-        <p className={styles.error}>
+        <p className={failed}>
           This file was already imported, so there is nothing new to save.
         </p>
       )}
       {preview.errors.length > 0 && (
         <>
-          <p className={styles.error}>
-            Fix these rows and preview the file again:
-          </p>
-          <ul className={styles.errors}>
+          <p className={failed}>Fix these rows and preview the file again:</p>
+          <ul className="list-disc ps-4.5 text-[13px]">
             {preview.errors.map(({ line, message }) => (
               <li key={`${line}:${message}`}>
                 Line {line}: {message}
@@ -317,69 +339,82 @@ function PreviewTable({
           </ul>
         </>
       )}
-      {preview.rows.length > 0 && (
-        <table className={styles.table}>
-          <caption className="sr-only">Rows to import</caption>
-          <thead>
-            {kind === "statement" ? (
-              <tr>
-                <th scope="col">Line</th>
-                <th scope="col">Date</th>
-                <th scope="col">Type</th>
-                <th scope="col">Merchant</th>
-                <th scope="col">Amount</th>
-              </tr>
-            ) : (
-              <tr>
-                <th scope="col">Due date</th>
-                <th scope="col">EMI</th>
-                <th scope="col">Principal</th>
-                <th scope="col">Interest</th>
-              </tr>
-            )}
-          </thead>
-          <tbody>
-            {"transaction" in (preview.rows[0] ?? {})
-              ? (preview as StatementPreview).rows
-                  .slice(0, SHOWN_ROWS)
-                  .map((row) => (
-                    <tr key={row.line}>
-                      <td>{row.line}</td>
-                      <td>{row.transaction.effective_date}</td>
-                      <td>
-                        {row.transaction.kind === "income"
-                          ? "Income"
-                          : "Spending"}
-                      </td>
-                      <td>{row.transaction.merchant}</td>
-                      <td>{money(row.transaction.amount)}</td>
-                    </tr>
-                  ))
-              : (preview as SchedulePreview).rows
-                  .slice(0, SHOWN_ROWS)
-                  .map((row) => (
-                    <tr key={row.due_date}>
-                      <td>{row.due_date}</td>
-                      <td>{money(row.emi)}</td>
-                      <td>{money(row.principal)}</td>
-                      <td>{money(row.interest)}</td>
-                    </tr>
-                  ))}
-          </tbody>
-        </table>
-      )}
+      {preview.rows.length > 0 &&
+        (kind === "statement" ? (
+          <DataTable
+            caption="Rows to import"
+            columns={[
+              { key: "line", header: "Line", cell: (row) => row.line },
+              {
+                key: "date",
+                header: "Date",
+                cell: (row) => row.transaction.effective_date,
+              },
+              {
+                key: "type",
+                header: "Type",
+                cell: (row) =>
+                  row.transaction.kind === "income" ? "Income" : "Spending",
+              },
+              {
+                key: "merchant",
+                header: "Merchant",
+                cell: (row) => row.transaction.merchant,
+              },
+              {
+                key: "amount",
+                header: "Amount",
+                align: "end",
+                cell: (row) => money(row.transaction.amount),
+              },
+            ]}
+            rows={(preview as StatementPreview).rows.slice(0, SHOWN_ROWS)}
+            rowKey={(row) => row.line}
+          />
+        ) : (
+          <DataTable
+            caption="Rows to import"
+            columns={[
+              { key: "due", header: "Due date", cell: (row) => row.due_date },
+              {
+                key: "emi",
+                header: "EMI",
+                align: "end",
+                cell: (row) => money(row.emi),
+              },
+              {
+                key: "principal",
+                header: "Principal",
+                align: "end",
+                cell: (row) => money(row.principal),
+              },
+              {
+                key: "interest",
+                header: "Interest",
+                align: "end",
+                cell: (row) => money(row.interest),
+              },
+            ]}
+            rows={(preview as SchedulePreview).rows.slice(0, SHOWN_ROWS)}
+            rowKey={(row) => row.due_date}
+          />
+        ))}
       {preview.rows.length > SHOWN_ROWS && (
-        <p>And {preview.rows.length - SHOWN_ROWS} more rows.</p>
+        <p className={muted}>
+          And {preview.rows.length - SHOWN_ROWS} more rows.
+        </p>
       )}
       {review && (
-        <label className={styles.review}>
-          <input
-            type="checkbox"
+        <Field orientation="horizontal">
+          <Checkbox
+            id="import-reviewed"
             checked={reviewed}
-            onChange={(event) => onReview(event.target.checked)}
-          />{" "}
-          I compared every value above with the PDF.
-        </label>
+            onCheckedChange={(checked) => onReview(checked === true)}
+          />
+          <FieldLabel htmlFor="import-reviewed">
+            I compared every value above with the PDF.
+          </FieldLabel>
+        </Field>
       )}
       <Button
         disabled={pending || !canConfirm(preview, reviewed)}
@@ -387,6 +422,6 @@ function PreviewTable({
       >
         {pending ? "Saving…" : "Confirm import"}
       </Button>
-    </div>
+    </section>
   );
 }

@@ -1,14 +1,36 @@
 import assert from "node:assert/strict";
+import { statSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { createElement as h } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import ts from "typescript";
 
-const ui = new URL("../../apps/web/src/components/ui/", import.meta.url);
+// Load the web app's components as Next.js does: resolve the `@/` alias and imports
+// without extensions, and compile TSX.
+const src = new URL("../../apps/web/src/", import.meta.url);
+const isFile = (url) =>
+  statSync(fileURLToPath(url), { throwIfNoEntry: false })?.isFile();
 const hooks = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    const local =
+      specifier.startsWith("@/") ||
+      (/^\.\.?\//.test(specifier) && context.parentURL?.startsWith(src.href));
+    if (local) {
+      const base = specifier.startsWith("@/")
+        ? new URL(specifier.slice(2), src)
+        : new URL(specifier, context.parentURL);
+      for (const suffix of ["", ".tsx", ".ts", "/index.tsx", "/index.ts"]) {
+        const candidate = new URL(base.href + suffix);
+        if (isFile(candidate))
+          return { url: candidate.href, shortCircuit: true };
+      }
+    }
+    return nextResolve(specifier, context);
+  },
   load(url, context, nextLoad) {
-    if (!url.startsWith(ui.href) || !url.endsWith(".tsx")) {
+    if (!url.startsWith(src.href) || !url.endsWith(".tsx")) {
       return nextLoad(url, context);
     }
     const { source } = nextLoad(url, { ...context, format: "module" });
@@ -24,11 +46,15 @@ const hooks = registerHooks({
   },
 });
 
-const [{ Button, TextField }, { Money }, { DataTable }, feedback] =
+const [{ Button }, { TextField }, { Money }, { DataTable }, feedback] =
   await Promise.all(
-    ["form", "money", "data-table", "feedback"].map(
-      (name) => import(new URL(`${name}.tsx`, ui).href),
-    ),
+    [
+      "components/ui/button",
+      "components/fields",
+      "components/money",
+      "components/data-table",
+      "components/feedback",
+    ].map((name) => import(new URL(`${name}.tsx`, src).href)),
   );
 hooks.deregister();
 
@@ -58,7 +84,7 @@ test("TC-FE-002 renders exact decimal amounts and distinguishes missing balances
   for (const [amount, currency, expected] of cases) {
     assert.equal(
       render(h(Money, { amount, currency })),
-      `<span class="ui-money">${expected}</span>`,
+      `<span class="tabular-nums">${expected}</span>`,
     );
   }
 });
@@ -74,7 +100,7 @@ test("TC-FE-001 links form labels, hints, and errors to native controls", () => 
       "aria-describedby": "currency-note",
     }),
   );
-  assert.match(html, /<label for="amount">Amount<\/label>/);
+  assert.match(html, /<label[^>]*for="amount"[^>]*>Amount<\/label>/);
   assert.match(html, /<input[^>]*id="amount"[^>]*aria-invalid="true"/);
   assert.match(
     html,
@@ -82,10 +108,10 @@ test("TC-FE-001 links form labels, hints, and errors to native controls", () => 
   );
   assert.match(html, /id="amount-hint"/);
   assert.match(html, /id="amount-error"/);
-  assert.match(render(h(Button, null, "Retry")), /<button type="button"/);
+  assert.match(render(h(Button, null, "Retry")), /<button[^>]*type="button"/);
   assert.match(
     render(h(Button, { type: "submit" }, "Save")),
-    /<button type="submit"/,
+    /<button[^>]*type="submit"/,
   );
 
   const fields = render(
@@ -96,7 +122,7 @@ test("TC-FE-001 links form labels, hints, and errors to native controls", () => 
       h(TextField, { label: "Second" }),
     ),
   );
-  const ids = [...fields.matchAll(/<label for="([^"]+)"/g)].map(
+  const ids = [...fields.matchAll(/<label[^>]*for="([^"]+)"/g)].map(
     (match) => match[1],
   );
   assert.equal(new Set(ids).size, 2);
@@ -121,13 +147,16 @@ test("TC-FE-001 gives tables a caption, scoped headers, and a focusable scroll r
     }),
   );
   const captionId = html.match(
-    /<caption id="([^"]+)">Synthetic balances<\/caption>/,
+    /<caption[^>]*id="([^"]+)"[^>]*>Synthetic balances<\/caption>/,
   )?.[1];
   assert.ok(captionId);
   assert.ok(
     html.includes(`role="region" aria-labelledby="${captionId}" tabindex="0"`),
   );
-  assert.match(html, /<th scope="col" data-align="end">Balance<\/th>/);
+  assert.match(
+    html,
+    /<th[^>]*scope="col"[^>]*data-align="end"[^>]*>Balance<\/th>/,
+  );
   assert.match(html, /\$40\.00 USD/);
 });
 
@@ -140,10 +169,10 @@ test("feedback states expose status, error, and empty messages with native actio
   assert.match(render(h(feedback.LoadingState)), /role="status">Loading…/);
   assert.match(
     render(h(feedback.ErrorState, props)),
-    /role="alert"><h2>Balances unavailable<\/h2>/,
+    /role="alert"[^>]*>.*<h2[^>]*>Balances unavailable<\/h2>/,
   );
   assert.match(
     render(h(feedback.EmptyState, { ...props, title: "No balances" })),
-    /<h2>No balances<\/h2>.*<button[^>]*>Retry<\/button>/,
+    /<h2[^>]*>No balances<\/h2>.*<button[^>]*>Retry<\/button>/,
   );
 });

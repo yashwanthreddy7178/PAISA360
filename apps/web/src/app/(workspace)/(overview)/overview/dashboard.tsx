@@ -1,6 +1,29 @@
 import Link from "next/link";
-import { EmptyState, ErrorState } from "../../../../components/ui/feedback";
-import { Money } from "../../../../components/ui/money";
+import { cn } from "@/lib/utils";
+import { EmptyState, ErrorState } from "@/components/feedback";
+import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Money } from "@/components/money";
+import {
+  Metric,
+  Metrics,
+  Page,
+  PageHeader,
+  Panel,
+} from "@/components/page-layout";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { todayUtc } from "../../accounts/account-view";
 import { readFinance } from "../../../../lib/finance-api";
 import {
@@ -23,7 +46,12 @@ import {
   readCurrency,
   savings,
 } from "./overview-view";
-import "./dashboard.css";
+
+// Small grey text, and a link under a card's content.
+const muted = "text-xs text-muted-foreground";
+const link = "text-[13px] font-semibold text-primary hover:underline";
+// The compact cells of the cash flow values.
+const cell = "h-auto px-0 py-1";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -54,19 +82,19 @@ export async function Dashboard({
   ]);
 
   const header = (
-    <header className="dashboard-header">
-      <div className="workspace-page-header">
-        <h1 className="font-semibold">
-          <span className="workspace-desktop-title">
-            Your financial overview
-          </span>
-          <span className="workspace-mobile-title">Overview</span>
-        </h1>
-        <p>
+    <PageHeader
+      title={
+        <>
+          <span className="max-md:hidden">Your financial overview</span>
+          <span className="hidden max-md:inline">Overview</span>
+        </>
+      }
+      description={
+        <>
           {monthFormat.format(new Date(`${today}T00:00:00Z`))} so far · Amounts
           in{" "}
           <span
-            className="dashboard-currencies"
+            className="inline-flex gap-1.5 *:font-semibold *:text-primary *:aria-[current=true]:text-foreground *:aria-[current=true]:underline"
             role="group"
             aria-label="Reporting currency"
           >
@@ -80,23 +108,24 @@ export async function Dashboard({
               </Link>
             ))}
           </span>
-        </p>
-      </div>
-      <Link href="/accounts" className="ui-button dashboard-accounts-link">
-        View accounts
-      </Link>
-    </header>
+        </>
+      }
+    >
+      <Button asChild variant="outline" className="max-md:hidden">
+        <Link href="/accounts">View accounts</Link>
+      </Button>
+    </PageHeader>
   );
 
   if (dashboard === null) {
     return (
-      <div className="dashboard">
+      <Page>
         {header}
         <ErrorState
           title="Your overview is unavailable"
           message="Reload the page to try again. Your data is unchanged."
         />
-      </div>
+      </Page>
     );
   }
 
@@ -105,18 +134,18 @@ export async function Dashboard({
   const transactions = Array.isArray(recent) ? recent : [];
   if (netWorth.accounts.length === 0 && transactions.length === 0) {
     return (
-      <div className="dashboard">
+      <Page>
         {header}
         <EmptyState
           title="Nothing to show yet"
           message="Connect a bank or add a manual account, and your net worth, cash flow and payments appear here."
           action={
-            <Link className="ui-button" href="/accounts/connect">
-              Connect account
-            </Link>
+            <Button asChild>
+              <Link href="/accounts/connect">Connect account</Link>
+            </Button>
           }
         />
-      </div>
+      </Page>
     );
   }
 
@@ -165,44 +194,64 @@ export async function Dashboard({
   );
 
   return (
-    <div className="dashboard">
+    <Page>
       {header}
 
-      <dl className="dashboard-metrics">
-        {metrics.map(({ label, amount, detail }) => (
-          <div key={label} className="dashboard-card dashboard-metric">
-            <dt>{label}</dt>
-            <dd>
-              <Money amount={amount} currency={currency} />
-            </dd>
-            <dd>{detail}</dd>
-          </div>
+      <Metrics className="max-w-260 grid-cols-4 max-[1100px]:grid-cols-2 max-md:grid-cols-2 max-md:gap-3">
+        {metrics.map(({ label, amount, detail }, index) => (
+          <Metric
+            key={label}
+            label={label}
+            value={<Money amount={amount} currency={currency} />}
+            detail={detail}
+            // On a phone, net worth leads in a dark card, and savings spans the row.
+            className={
+              index === 0
+                ? "max-md:col-span-full max-md:rounded-[20px] max-md:bg-brand-deep max-md:text-primary-foreground max-md:[--card-spacing:--spacing(5)]"
+                : index === metrics.length - 1
+                  ? "max-md:col-span-full"
+                  : undefined
+            }
+            valueClassName={
+              index === 0
+                ? "max-md:text-[34px] max-md:text-primary-foreground"
+                : undefined
+            }
+          />
         ))}
-      </dl>
+      </Metrics>
       {!netWorth.complete && (
-        <p className="dashboard-incomplete" role="status">
+        <p className="text-sm font-semibold text-destructive" role="status">
           Net worth is incomplete. Missing a balance, an exchange rate or an
           account type for: {missing.join(", ")}.{" "}
           <Link href="/accounts">Review accounts</Link>
         </p>
       )}
 
-      <div className="dashboard-row">
-        <section
-          className="dashboard-card dashboard-cash-flow"
-          aria-labelledby="cash-flow-heading"
-        >
-          <h2 id="cash-flow-heading">Cash flow</h2>
-          <p>Monthly net cash flow · {currency} accounts</p>
-          <div className="dashboard-chart" aria-hidden="true">
+      <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] items-start gap-4 max-[1100px]:grid-cols-1">
+        <Panel title="Cash flow" titleId="cash-flow-heading">
+          <p className={muted}>Monthly net cash flow · {currency} accounts</p>
+          <div
+            data-slot="cash-flow-chart"
+            className="my-1 grid h-[174px] grid-cols-[repeat(12,minmax(0,24px))] gap-[clamp(4px,1vw,12px)] max-md:h-30"
+            aria-hidden="true"
+          >
             {months.map(({ month, short, net }, index) => (
-              <div key={month} className="dashboard-chart-column">
+              <div
+                key={month}
+                className="grid grid-rows-[minmax(0,1fr)_auto] items-end gap-1 text-center text-[9px] text-muted-foreground"
+              >
+                {/* The current month in brand green. Other months are mint, or green on
+                    a phone, and red when spending was higher than income. */}
                 <div
-                  className={
-                    net.startsWith("-")
-                      ? "dashboard-chart-bar dashboard-chart-negative"
-                      : "dashboard-chart-bar"
-                  }
+                  className={cn(
+                    "rounded-sm",
+                    index === months.length - 1
+                      ? "bg-primary"
+                      : net.startsWith("-")
+                        ? "bg-destructive/30"
+                        : "bg-accent max-md:bg-primary",
+                  )}
                   style={{ height: `${heights[index]}%` }}
                 />
                 <span>{short.slice(0, 1)}</span>
@@ -210,52 +259,67 @@ export async function Dashboard({
             ))}
           </div>
           {excluded.length > 0 && (
-            <p>
+            <p className={muted}>
               {excluded.join(" and ")} activity isn&apos;t included. Switch the
               currency to see it.
             </p>
           )}
-          <details>
-            <summary>View monthly cash flow values</summary>
-            <table>
-              <caption className="sr-only">
-                Monthly net cash flow of {currency} accounts
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Month</th>
-                  <th scope="col">Net cash flow</th>
-                </tr>
-              </thead>
-              <tbody>
-                {months.map(({ month, label, net }) => (
-                  <tr key={month}>
-                    <th scope="row">{label}</th>
-                    <td>
-                      <Money amount={net} currency={currency} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </details>
-        </section>
+          <Collapsible>
+            <CollapsibleTrigger asChild>
+              <Button variant="link" className="h-auto px-0">
+                View monthly cash flow values
+              </Button>
+            </CollapsibleTrigger>
+            {/* Kept in the page while closed, so its values are in the HTML. */}
+            <CollapsibleContent
+              forceMount
+              className="mt-2 data-[state=closed]:hidden"
+            >
+              <Table className="text-[13px]">
+                <TableCaption className="sr-only">
+                  Monthly net cash flow of {currency} accounts
+                </TableCaption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col" className={cell}>
+                      Month
+                    </TableHead>
+                    <TableHead scope="col" className={cn(cell, "text-end")}>
+                      Net cash flow
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {months.map(({ month, label, net }) => (
+                    <TableRow key={month}>
+                      <TableHead
+                        scope="row"
+                        className={cn(cell, "font-normal")}
+                      >
+                        {label}
+                      </TableHead>
+                      <TableCell className={cn(cell, "text-end")}>
+                        <Money amount={net} currency={currency} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CollapsibleContent>
+          </Collapsible>
+        </Panel>
 
-        <section
-          className="dashboard-card dashboard-country"
-          aria-labelledby="country-heading"
-        >
-          <h2 id="country-heading">Accounts by country</h2>
-          <dl>
+        <Panel title="Accounts by country" titleId="country-heading">
+          <dl className="grid w-full gap-3 [&>div+div]:border-t [&>div+div]:pt-2">
             {countryTotals(netWorth.accounts).map(
               ({ country, currency: own, total, uncounted }) => (
                 <div key={country}>
-                  <dt>{country}</dt>
-                  <dd>
+                  <dt className={muted}>{country}</dt>
+                  <dd className="mt-1 text-xl font-semibold">
                     <Money amount={total} currency={own} />
                   </dd>
                   {uncounted > 0 && (
-                    <dd className="dashboard-uncounted">
+                    <dd className={cn(muted, "mt-0.5")}>
                       {uncounted} {uncounted === 1 ? "account" : "accounts"}{" "}
                       without a balance or type
                     </dd>
@@ -264,42 +328,45 @@ export async function Dashboard({
               ),
             )}
           </dl>
-          <p>Balances shown in original currency, assets minus liabilities.</p>
-          <p>
+          <p className={muted}>
+            Balances shown in original currency, assets minus liabilities.
+          </p>
+          <p className={muted}>
             As of{" "}
             <time dateTime={netWorth.as_of}>
               {asOfFormat.format(new Date(`${netWorth.as_of}T00:00:00Z`))}
             </time>
           </p>
-        </section>
+        </Panel>
       </div>
 
-      <div className="dashboard-row dashboard-row-lower">
-        <section
-          className="dashboard-card dashboard-activity"
-          aria-labelledby="activity-heading"
-        >
-          <h2 id="activity-heading">Recent transactions</h2>
+      <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] items-start gap-4 max-[1100px]:grid-cols-1">
+        <Panel title="Recent transactions" titleId="activity-heading">
           {recent === null ? (
-            <p role="status">Recent transactions are unavailable.</p>
+            <p className={muted} role="status">
+              Recent transactions are unavailable.
+            </p>
           ) : transactions.length === 0 ? (
-            <p>No transactions yet.</p>
+            <p className={muted}>No transactions yet.</p>
           ) : (
-            <ul>
+            <ul className="w-full">
               {transactions.map((transaction) => {
                 const entry = describe(transaction, names, categoryNames);
                 return (
-                  <li key={transaction.id}>
+                  <li
+                    key={transaction.id}
+                    className="flex min-h-17.5 items-center justify-between gap-3 text-sm max-md:min-h-20"
+                  >
                     <div>
                       <strong>{entry.title}</strong>
-                      <p>
+                      <p className={muted}>
                         {entry.category} ·{" "}
                         <time dateTime={transaction.effective_date}>
                           {dayLabel(transaction.effective_date)}
                         </time>
                       </p>
                     </div>
-                    <strong>
+                    <strong className="shrink-0 text-end">
                       {entry.positive && "+"}
                       <Money
                         amount={signedAmount(transaction)}
@@ -311,37 +378,39 @@ export async function Dashboard({
               })}
             </ul>
           )}
-          <Link href="/transactions">View all transactions</Link>
-        </section>
-        <section
-          className="dashboard-card dashboard-payments"
-          aria-labelledby="payments-heading"
-        >
-          <h2 id="payments-heading">Upcoming payments</h2>
+          <Link href="/transactions" className={link}>
+            View all transactions
+          </Link>
+        </Panel>
+        <Panel title="Upcoming payments" titleId="payments-heading">
           {bills.length > 0 ? (
-            <dl>
+            <dl className="grid w-full gap-3">
               {bills.map((bill) => (
                 <div
                   key={`${bill.account_id}:${bill.merchant}:${bill.next_on}`}
                 >
-                  <dt>
+                  <dt className={muted}>
                     <time dateTime={bill.next_on}>
                       {dayLabel(bill.next_on)}
                     </time>{" "}
                     · {bill.merchant}
                   </dt>
-                  <dd>
+                  <dd className="font-semibold">
                     <Money amount={bill.amount} currency={bill.currency} />
                   </dd>
                 </div>
               ))}
             </dl>
           ) : (
-            <p>No recurring payments due in the next 30 days.</p>
+            <p className={muted}>
+              No recurring payments due in the next 30 days.
+            </p>
           )}
-          <Link href="/bills">View payment calendar</Link>
-        </section>
+          <Link href="/bills" className={link}>
+            View payment calendar
+          </Link>
+        </Panel>
       </div>
-    </div>
+    </Page>
   );
 }

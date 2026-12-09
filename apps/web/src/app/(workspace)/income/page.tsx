@@ -1,8 +1,16 @@
-import { EmptyState, ErrorState } from "../../../components/ui/feedback";
-import { Money } from "../../../components/ui/money";
+import { EmptyState, ErrorState } from "@/components/feedback";
+import { Money } from "@/components/money";
 import { monthLabel, todayUtc } from "../../../lib/months";
 import { readAccounts } from "../accounts/account-data";
-import { FeatureHeader } from "../_shell/feature-screen";
+import {
+  Metric,
+  Metrics,
+  Page,
+  PageHeader,
+  Panel,
+  Row,
+  Rows,
+} from "@/components/page-layout";
 import { readFinance } from "../../../lib/finance-api";
 import { dayLabel } from "../transactions/transaction-view";
 import {
@@ -17,7 +25,6 @@ import {
   incomeTotals,
   payStatus,
 } from "./income-view";
-import styles from "./income.module.css";
 
 export const metadata = { title: "Income | Paisa360" };
 
@@ -43,13 +50,13 @@ export default async function IncomePage() {
 
   return (
     <IncomeEditor accounts={depositAccounts} today={today}>
-      <div className={`feature-screen ${styles.screen}`}>
-        <FeatureHeader
+      <Page>
+        <PageHeader
           title="Income and payroll"
           description="Track expected and received payments"
         >
           <AddPayButton id="add-pay" />
-        </FeatureHeader>
+        </PageHeader>
         <EditorNotice />
 
         {!Array.isArray(payroll) ? (
@@ -66,55 +73,51 @@ export default async function IncomePage() {
         ) : (
           <>
             {incomeTotals(payroll, today).map((total) => (
-              <dl
+              <Metrics
                 key={total.currency}
-                className="feature-metrics"
                 aria-label={`Income in ${total.currency}`}
               >
-                <div className="feature-card">
-                  <dt>Received</dt>
-                  <dd>
+                <Metric
+                  label="Received"
+                  value={
                     <Money amount={total.received} currency={total.currency} />
-                  </dd>
-                  <dd>Net pay, {monthLabel(today.slice(0, 7))}</dd>
-                </div>
-                <div className="feature-card">
-                  <dt>Expected</dt>
-                  <dd>
+                  }
+                  detail={`Net pay, ${monthLabel(today.slice(0, 7))}`}
+                />
+                <Metric
+                  label="Expected"
+                  value={
                     <Money
                       amount={total.next?.net ?? null}
                       currency={total.currency}
                     />
-                  </dd>
-                  <dd>
-                    {total.next
+                  }
+                  detail={
+                    total.next
                       ? `Next paycheck, ${dayLabel(total.next.expected_on)}`
-                      : "No paycheck scheduled"}
-                  </dd>
-                </div>
-                <div className="feature-card">
-                  <dt>Pending</dt>
-                  <dd>
+                      : "No paycheck scheduled"
+                  }
+                />
+                <Metric
+                  label="Pending"
+                  value={
                     <Money amount={total.pending} currency={total.currency} />
-                  </dd>
-                  <dd>Not yet received</dd>
-                </div>
-              </dl>
+                  }
+                  detail="Not yet received"
+                />
+              </Metrics>
             ))}
 
-            <section className="feature-card feature-panel">
-              <h2>Payroll activity</h2>
-              <ul className="feature-rows">
+            <Panel title="Payroll activity">
+              <Rows>
                 {payroll.map((entry) => {
                   const status = payStatus(entry, today);
                   return (
-                    <li key={entry.id}>
-                      <div>
-                        <h3>
-                          Pay period {dayLabel(entry.period_start)} –{" "}
-                          {dayLabel(entry.period_end)}
-                        </h3>
-                        <p>
+                    <Row
+                      key={entry.id}
+                      title={`Pay period ${dayLabel(entry.period_start)} – ${dayLabel(entry.period_end)}`}
+                      detail={
+                        <>
                           {statusLabels[status]} ·{" "}
                           {dayLabel(entry.received_on ?? entry.expected_on)} ·
                           Gross{" "}
@@ -127,36 +130,36 @@ export default async function IncomePage() {
                             amount={deductions(entry)}
                             currency={entry.currency}
                           />
-                        </p>
-                        {status !== "received" && (
-                          <ReceiptButton
-                            entry={entry}
-                            label={`Record receipt for the pay period ${dayLabel(entry.period_start)} to ${dayLabel(entry.period_end)}`}
-                          />
-                        )}
-                      </div>
-                      <strong>
+                        </>
+                      }
+                      value={
                         <Money amount={entry.net} currency={entry.currency} />
-                      </strong>
-                    </li>
+                      }
+                    >
+                      {status !== "received" && (
+                        <ReceiptButton
+                          entry={entry}
+                          label={`Record receipt for the pay period ${dayLabel(entry.period_start)} to ${dayLabel(entry.period_end)}`}
+                        />
+                      )}
+                    </Row>
                   );
                 })}
-              </ul>
-            </section>
+              </Rows>
+            </Panel>
 
-            <section className="feature-card feature-panel">
-              <h2>Payroll assumptions</h2>
-              <p>
+            <Panel title="Payroll assumptions">
+              <p className="text-sm text-muted-foreground">
                 Amounts are net pay after deductions. Gross pay and each
                 deduction are kept with the pay period.
               </p>
-              <p>
+              <p className="text-sm text-muted-foreground">
                 Expected pay isn&apos;t counted as income until it is received.
               </p>
-            </section>
+            </Panel>
           </>
         )}
-      </div>
+      </Page>
     </IncomeEditor>
   );
 }

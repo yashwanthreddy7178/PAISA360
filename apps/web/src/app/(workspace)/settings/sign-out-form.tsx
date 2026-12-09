@@ -1,18 +1,22 @@
 "use client";
 
 import { useActionState } from "react";
+import { Button } from "@/components/ui/button";
 import { signOut } from "../../signin/actions";
-import styles from "./settings.module.css";
 
 export function SignOutForm() {
   const [error, submit, pending] = useActionState(signOut, "");
 
   return (
-    <form action={submit} className={styles.signOut}>
-      <button type="submit" disabled={pending}>
+    <form action={submit} className="my-4">
+      <Button type="submit" variant="outline" disabled={pending}>
         {pending ? "Signing out…" : "Sign out"}
-      </button>
-      <p role="status" hidden={!error}>
+      </Button>
+      <p
+        role="status"
+        hidden={!error}
+        className="mt-2 text-sm text-destructive"
+      >
         {error}
       </p>
     </form>

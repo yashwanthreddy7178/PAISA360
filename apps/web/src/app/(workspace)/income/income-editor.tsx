@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { DateField, SelectField, TextField } from "@/components/fields";
+import { FieldError, FieldLegend, FieldSet } from "@/components/ui/field";
 import {
-  DateField,
   EditorDialog,
   EditorNotice,
   Failure as FailureText,
   useOpenEditor,
   useSave as useActionSave,
-} from "../../../components/ui/editing";
-import { Button, TextField } from "../../../components/ui/form";
-import { Money } from "../../../components/ui/money";
+} from "@/components/editing";
+import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
+import { Money } from "@/components/money";
 import { recordPayroll, recordReceipt } from "./actions";
 import {
   type DeductionLine,
@@ -23,7 +25,6 @@ import {
   parseReceipt,
 } from "./income-edit";
 import type { Payroll } from "./income-view";
-import styles from "./income.module.css";
 
 export type DepositAccount = { id: string; name: string; currency: string };
 type Editing = { kind: "payroll" } | { kind: "receipt"; entry: Payroll };
@@ -45,8 +46,6 @@ export function IncomeEditor({
 }) {
   return (
     <EditorDialog<Editing>
-      className={styles.dialog}
-      titleId="income-dialog-title"
       title={(editing) =>
         editing.kind === "payroll" ? "Add expected pay" : "Record pay received"
       }
@@ -92,7 +91,7 @@ export function ReceiptButton({
   const open = useOpenEditor<Editing>();
   return (
     <Button
-      className={styles.secondary}
+      variant="outline"
       aria-label={label}
       onClick={() => open({ kind: "receipt", entry })}
     >
@@ -104,7 +103,7 @@ export function ReceiptButton({
 type FormProps = { onDone: (message: string) => void; onCancel: () => void };
 
 function Failure({ message }: { message: string }) {
-  return <FailureText message={message} className={styles.failed} />;
+  return <FailureText message={message} />;
 }
 
 function Actions({
@@ -117,14 +116,14 @@ function Actions({
   onCancel: () => void;
 }) {
   return (
-    <div className={styles.actions}>
-      <Button className={styles.secondary} onClick={onCancel}>
+    <DialogFooter>
+      <Button variant="outline" onClick={onCancel}>
         Cancel
       </Button>
       <Button type="submit" disabled={pending}>
         {pending ? "Saving…" : label}
       </Button>
-    </div>
+    </DialogFooter>
   );
 }
 
@@ -146,22 +145,26 @@ function PayrollForm({
   ]);
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
   const form = useRef<HTMLFormElement>(null);
-  const accountSelect = useId();
 
   if (accounts.length === 0) {
     return (
-      <div className={styles.form}>
+      <div className="grid gap-3">
         <p>
           Pay is deposited into an active manual asset account, such as
           checking.{" "}
-          <Link href="/accounts#add-manual-account">Add a manual account</Link>{" "}
+          <Link
+            href="/accounts#add-manual-account"
+            className="text-primary underline"
+          >
+            Add a manual account
+          </Link>{" "}
           first.
         </p>
-        <div className={styles.actions}>
-          <Button className={styles.secondary} onClick={onCancel}>
+        <DialogFooter>
+          <Button variant="outline" onClick={onCancel}>
             Close
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     );
   }
@@ -200,32 +203,25 @@ function PayrollForm({
   return (
     <form
       ref={form}
-      className={styles.form}
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}
     >
-      <div className="ui-field">
-        <label htmlFor={accountSelect}>Deposit account</label>
-        <select
-          id={accountSelect}
-          className="ui-input"
-          name="accountId"
-          value={accountId}
-          onChange={(event) => setAccountId(event.target.value)}
-          aria-invalid={errors.accountId ? true : undefined}
-        >
-          {accounts.map(({ id, name, currency: code }) => (
-            <option key={id} value={id}>
-              {name} ({code})
-            </option>
-          ))}
-        </select>
-        {errors.accountId && (
-          <p className="ui-field-error">{errors.accountId}</p>
-        )}
-      </div>
-      <div className={styles.pair}>
+      <SelectField
+        label="Deposit account"
+        name="accountId"
+        value={accountId}
+        onChange={setAccountId}
+        error={errors.accountId}
+      >
+        {accounts.map(({ id, name, currency: code }) => (
+          <option key={id} value={id}>
+            {name} ({code})
+          </option>
+        ))}
+      </SelectField>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3">
         <DateField
           label="Pay period starts"
           name="periodStart"
@@ -253,11 +249,16 @@ function PayrollForm({
         onChange={(event) => setGross(event.target.value)}
         error={errors.gross}
       />
-      <fieldset className={styles.deductions}>
-        <legend>Deductions</legend>
-        <p>Taxes, retirement and other amounts taken out of gross pay.</p>
+      <FieldSet className="grid min-w-0 gap-2 rounded-lg border p-3">
+        <FieldLegend variant="label">Deductions</FieldLegend>
+        <p className="text-sm text-muted-foreground">
+          Taxes, retirement and other amounts taken out of gross pay.
+        </p>
         {lines.map((line, index) => (
-          <div key={index} className={styles.deduction}>
+          <div
+            key={index}
+            className="grid grid-cols-[minmax(0,1fr)_minmax(0,8rem)_auto] items-end gap-2 max-[480px]:grid-cols-1"
+          >
             <TextField
               name={`deduction-name-${index}`}
               label={`Deduction ${index + 1}`}
@@ -278,7 +279,7 @@ function PayrollForm({
               error={errors[`deduction-amount-${index}`]}
             />
             <Button
-              className={styles.secondary}
+              variant="outline"
               aria-label={`Remove deduction ${index + 1}`}
               onClick={() =>
                 setLines(
@@ -293,16 +294,16 @@ function PayrollForm({
           </div>
         ))}
         {errors.deductions && (
-          <p className={styles.failed}>{errors.deductions}</p>
+          <FieldError role={undefined}>{errors.deductions}</FieldError>
         )}
         <Button
-          className={styles.secondary}
+          variant="outline"
           disabled={lines.length >= DEDUCTION_LIMIT}
           onClick={() => setLines([...lines, { name: "", amount: "" }])}
         >
           Add a deduction
         </Button>
-      </fieldset>
+      </FieldSet>
       <TextField
         name="net"
         label={`Net pay${currency ? ` (${currency})` : ""}`}
@@ -349,7 +350,7 @@ function ReceiptForm({
 
   return (
     <form
-      className={styles.form}
+      className="grid gap-3"
       onSubmit={submit}
       noValidate
       aria-busy={pending}

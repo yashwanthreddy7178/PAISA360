@@ -20,7 +20,8 @@
     "e2e:browser": "playwright install chromium",
     "format:check": "prettier --check package.json eslint.config.mjs playwright.config.ts \"apps/web/{package,tsconfig}.json\" \"apps/web/*.config.mjs\" \"apps/web/src/**/*.{css,ts,tsx}\" \"packages/**/*.{json,mjs,ts}\" \"tests/{contracts,web,e2e}/**/*.{mjs,ts}\"",
     "check:web": "npm run lint && npm run typecheck && npm run format:check",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "ui:add": "shadcn add --cwd apps/web"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
@@ -28,6 +29,6 @@
     "eslint-config-next": "16.4.6",
     "openapi-typescript": "7.13.0",
     "prettier": "3.10.1",
-    "shadcn": "^4.24.1"
+    "shadcn": "4.24.1"
   }
 }

@@ -1,9 +1,19 @@
 import type { components } from "@paisa360/api-client";
-import { EmptyState, ErrorState } from "../../../components/ui/feedback";
-import { Money } from "../../../components/ui/money";
+import { EmptyState, ErrorState } from "@/components/feedback";
+import { Money } from "@/components/money";
 import { compareDecimal } from "../../../lib/decimal";
 import { monthLabel, readMonth, todayUtc } from "../../../lib/months";
-import { FeatureHeader } from "../_shell/feature-screen";
+import {
+  Metric,
+  Metrics,
+  Page,
+  PageHeader,
+  Panel,
+  ProgressRow,
+  ProgressRows,
+  Row,
+  Rows,
+} from "@/components/page-layout";
 import { readFinance } from "../../../lib/finance-api";
 import { MonthNav } from "../_shell/month-nav";
 import {
@@ -19,7 +29,6 @@ import {
   categoryProgress,
   needsReview,
 } from "./budget-view";
-import styles from "./budgets.module.css";
 
 export const metadata = { title: "Budgets | Paisa360" };
 
@@ -47,13 +56,13 @@ export default async function BudgetsPage({
       month={month}
       monthName={label}
     >
-      <div className={`feature-screen ${styles.screen}`}>
-        <FeatureHeader
+      <Page>
+        <PageHeader
           title="Monthly budgets"
           description="Plan spending and compare actuals"
         >
           <NewBudgetButton id="new-budget">New budget</NewBudgetButton>
-        </FeatureHeader>
+        </PageHeader>
         <MonthNav month={month} link={(other) => `/budgets?month=${other}`} />
         <EditorNotice />
 
@@ -71,18 +80,17 @@ export default async function BudgetsPage({
         ) : (
           <>
             {budgetTotals(budgets).map((total) => (
-              <dl
+              <Metrics
                 key={total.currency}
-                className="feature-metrics"
                 aria-label={`${label} budget in ${total.currency}`}
               >
-                <div className="feature-card">
-                  <dt>Planned</dt>
-                  <dd>
+                <Metric
+                  label="Planned"
+                  value={
                     <Money amount={total.planned} currency={total.currency} />
-                  </dd>
-                  <dd>
-                    {compareDecimal(total.carried, "0") === 0 ? (
+                  }
+                  detail={
+                    compareDecimal(total.carried, "0") === 0 ? (
                       label
                     ) : (
                       <>
@@ -93,40 +101,42 @@ export default async function BudgetsPage({
                         />{" "}
                         carried over
                       </>
-                    )}
-                  </dd>
-                </div>
-                <div className="feature-card">
-                  <dt>Spent</dt>
-                  <dd>
+                    )
+                  }
+                />
+                <Metric
+                  label="Spent"
+                  value={
                     <Money amount={total.spent} currency={total.currency} />
-                  </dd>
-                  <dd>Posted expenses</dd>
-                </div>
-                <div className="feature-card">
-                  <dt>Remaining</dt>
-                  <dd>
+                  }
+                  detail="Posted expenses"
+                />
+                <Metric
+                  label="Remaining"
+                  value={
                     <Money amount={total.remaining} currency={total.currency} />
-                  </dd>
-                  <dd>
-                    {compareDecimal(total.remaining, "0") < 0
+                  }
+                  detail={
+                    compareDecimal(total.remaining, "0") < 0
                       ? "Over budget"
-                      : "Still available"}
-                  </dd>
-                </div>
-              </dl>
+                      : "Still available"
+                  }
+                />
+              </Metrics>
             ))}
 
-            <section className="feature-card feature-panel">
-              <h2>Category allocations</h2>
-              <ul className="feature-progress">
+            <Panel title="Category allocations">
+              <ProgressRows>
                 {budgets.map((budget) => {
                   const progress = categoryProgress(budget);
                   return (
-                    <li key={`${budget.category_id}:${budget.currency}`}>
-                      <div>
-                        <span>{budget.category}</span>
-                        <span className="feature-detail">
+                    <ProgressRow
+                      key={`${budget.category_id}:${budget.currency}`}
+                      label={budget.category}
+                      percent={barValue(progress.used)}
+                      barLabel={`${budget.category}: ${progress.used ?? "0"}% used`}
+                      detail={
+                        <>
                           <Money
                             amount={budget.actual}
                             currency={budget.currency}
@@ -146,53 +156,49 @@ export default async function BudgetsPage({
                               />
                             </>
                           )}
-                        </span>
-                      </div>
-                      <progress
-                        max={100}
-                        value={barValue(progress.used)}
-                        aria-label={`${budget.category}: ${progress.used ?? "0"}% used`}
-                      />
+                        </>
+                      }
+                    >
                       <EditBudgetButton budget={budget} />
-                    </li>
+                    </ProgressRow>
                   );
                 })}
-              </ul>
-            </section>
+              </ProgressRows>
+            </Panel>
 
-            <section className="feature-card feature-panel">
-              <h2>Upcoming budget review</h2>
+            <Panel title="Upcoming budget review">
               {needsReview(budgets).length > 0 ? (
-                <ul className="feature-rows">
+                <Rows>
                   {needsReview(budgets).map(
                     ({ budget, status, used, over }) => (
-                      <li key={`${budget.category_id}:${budget.currency}`}>
-                        <div>
-                          <h3>{budget.category}</h3>
-                          <p>
-                            {status === "over"
-                              ? "Over budget"
-                              : "Close to the limit"}
-                          </p>
-                        </div>
-                        <strong>
-                          {over ? (
+                      <Row
+                        key={`${budget.category_id}:${budget.currency}`}
+                        title={budget.category}
+                        detail={
+                          status === "over"
+                            ? "Over budget"
+                            : "Close to the limit"
+                        }
+                        value={
+                          over ? (
                             <Money amount={over} currency={budget.currency} />
                           ) : (
                             `${used}%`
-                          )}
-                        </strong>
-                      </li>
+                          )
+                        }
+                      />
                     ),
                   )}
-                </ul>
+                </Rows>
               ) : (
-                <p>Every category is within 80% of its budget.</p>
+                <p className="text-sm text-muted-foreground">
+                  Every category is within 80% of its budget.
+                </p>
               )}
-            </section>
+            </Panel>
           </>
         )}
-      </div>
+      </Page>
     </BudgetEditor>
   );
 }

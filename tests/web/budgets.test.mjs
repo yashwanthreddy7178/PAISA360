@@ -133,7 +133,8 @@ test("PFA1-129 the budgets page sets and changes targets in place", async () => 
   ]);
   assert.doesNotMatch(html, /\/finance#budgets/);
   assert.match(html, /<button[^>]*id="new-budget"[^>]*>New budget<\/button>/);
-  assert.match(html, /<dialog[^>]*aria-labelledby="budget-dialog-title"/);
+  // A shadcn/ui dialog renders only when opened; the end-to-end tests check it.
+  assert.doesNotMatch(html, /<dialog/);
   assert.match(html, /aria-label="Edit the Housing budget in USD"[^>]*>Edit</);
   assert.match(
     html,

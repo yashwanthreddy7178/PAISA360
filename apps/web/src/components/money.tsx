@@ -1,4 +1,4 @@
-import { plainDecimal } from "../../lib/decimal.ts";
+import { plainDecimal } from "../lib/decimal.ts";
 
 type Currency = "USD" | "INR";
 
@@ -32,7 +32,7 @@ export function Money({
     !decimalString.test(amount) ||
     amount.trim() !== amount
   ) {
-    return <span className="ui-money">Unavailable</span>;
+    return <span className="tabular-nums">Unavailable</span>;
   }
 
   const [whole, fraction = ""] = amount.split(".");
@@ -48,7 +48,7 @@ export function Money({
     .join("");
 
   return (
-    <span className="ui-money">
+    <span className="tabular-nums">
       {formatted}{" "}
       {showCurrencyCode ? (
         currency

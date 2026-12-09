@@ -1,8 +1,11 @@
 ﻿import type { components } from "@paisa360/api-client";
-import { EmptyState, ErrorState } from "../../../components/ui/feedback";
+import { EmptyState, ErrorState } from "@/components/feedback";
+import { DateField, SelectField, TextField } from "@/components/fields";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Page, PageHeader, Panel } from "@/components/page-layout";
 import { readFinance } from "../../../lib/finance-api";
 import { createGoal, recordContribution } from "./actions";
-import styles from "./goals.module.css";
 
 export const metadata = { title: "Goals | Paisa360" };
 type Goal = components["schemas"]["GoalView"];
@@ -17,15 +20,17 @@ export default async function GoalsPage({
     searchParams,
   ]);
   return (
-    <div className={styles.screen}>
-      <header>
-        <h1>Financial goals</h1>
-        <p>Track contributions and target dates.</p>
-      </header>
+    <Page>
+      <PageHeader
+        title="Financial goals"
+        description="Track contributions and target dates."
+      />
       {error && (
-        <p role="alert">
-          Could not save. Check the amount and date, then try again.
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>
+            Could not save. Check the amount and date, then try again.
+          </AlertDescription>
+        </Alert>
       )}
       {goals === null ? (
         <ErrorState
@@ -34,45 +39,39 @@ export default async function GoalsPage({
         />
       ) : (
         <>
-          <section className={styles.panel}>
-            <h2>Create goal</h2>
-            <form action={createGoal} className={styles.form}>
-              <label>
-                Name
-                <input name="name" required maxLength={200} />
-              </label>
-              <label>
-                Goal type
-                <select name="kind">
-                  <option value="custom">Custom</option>
-                  <option value="emergency_fund">Emergency fund</option>
-                  <option value="debt_free">Debt-free</option>
-                </select>
-              </label>
-              <label>
-                Currency
-                <select name="currency">
-                  <option>USD</option>
-                  <option>INR</option>
-                </select>
-              </label>
-              <label>
-                Target amount
-                <input name="target_amount" inputMode="decimal" required />
-              </label>
-              <label>
-                Target date
-                <input name="target_on" type="date" required />
-              </label>
-              <label>
-                Assumed monthly contribution
-                <input name="monthly_assumption" inputMode="decimal" />
-              </label>
-              <button type="submit">Create goal</button>
+          <Panel title="Create goal">
+            <form
+              action={createGoal}
+              className="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3"
+            >
+              <TextField label="Name" name="name" required maxLength={200} />
+              <SelectField label="Goal type" name="kind">
+                <option value="custom">Custom</option>
+                <option value="emergency_fund">Emergency fund</option>
+                <option value="debt_free">Debt-free</option>
+              </SelectField>
+              <SelectField label="Currency" name="currency">
+                <option>USD</option>
+                <option>INR</option>
+              </SelectField>
+              <TextField
+                label="Target amount"
+                name="target_amount"
+                inputMode="decimal"
+                required
+              />
+              <DateField label="Target date" name="target_on" />
+              <TextField
+                label="Assumed monthly contribution"
+                name="monthly_assumption"
+                inputMode="decimal"
+              />
+              <Button type="submit" className="self-end">
+                Create goal
+              </Button>
             </form>
-          </section>
-          <section className={styles.panel}>
-            <h2>Goal progress</h2>
+          </Panel>
+          <Panel title="Goal progress" className="items-stretch gap-4">
             {goals.length === 0 && (
               <EmptyState
                 title="No goals yet"
@@ -80,17 +79,26 @@ export default async function GoalsPage({
               />
             )}
             {goals.map((goal) => (
-              <article key={goal.id}>
-                <h3>{goal.name}</h3>
+              <article
+                key={goal.id}
+                className="grid gap-1 border-t pt-4 text-sm first-of-type:border-t-0 first-of-type:pt-0"
+              >
+                <h3 className="text-base font-semibold">{goal.name}</h3>
                 <p>
                   {goal.currency} {goal.contributed} contributed of{" "}
                   {goal.target_amount} ({goal.progress_percent}%).
                 </p>
-                {goal.target_on && <p>Target date {goal.target_on}</p>}
+                {goal.target_on && (
+                  <p className="text-muted-foreground">
+                    Target date {goal.target_on}
+                  </p>
+                )}
                 {goal.completed_on ? (
-                  <p>Completed on {goal.completed_on}.</p>
+                  <p className="text-muted-foreground">
+                    Completed on {goal.completed_on}.
+                  </p>
                 ) : (
-                  <p>
+                  <p className="text-muted-foreground">
                     {goal.projected_on
                       ? `Projected completion ${goal.projected_on}, assuming ${goal.currency} ${goal.monthly_assumption} each month.`
                       : "Projected completion unavailable."}
@@ -98,20 +106,21 @@ export default async function GoalsPage({
                 )}
                 <form
                   action={recordContribution.bind(null, goal.id)}
-                  className={styles.form}
+                  className="mt-2 grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3"
                 >
-                  <label>
-                    Contribution amount
-                    <input name="amount" inputMode="decimal" required />
-                  </label>
-                  <label>
-                    Contribution date
-                    <input name="occurred_on" type="date" required />
-                  </label>
-                  <button type="submit">Record contribution</button>
+                  <TextField
+                    label="Contribution amount"
+                    name="amount"
+                    inputMode="decimal"
+                    required
+                  />
+                  <DateField label="Contribution date" name="occurred_on" />
+                  <Button type="submit" variant="outline" className="self-end">
+                    Record contribution
+                  </Button>
                 </form>
                 {goal.contributions.length > 0 && (
-                  <ul>
+                  <ul className="mt-2 list-disc ps-5 text-muted-foreground">
                     {goal.contributions.map((row) => (
                       <li key={row.id}>
                         {row.occurred_on} · {goal.currency} {row.amount}
@@ -121,9 +130,9 @@ export default async function GoalsPage({
                 )}
               </article>
             ))}
-          </section>
+          </Panel>
         </>
       )}
-    </div>
+    </Page>
   );
 }

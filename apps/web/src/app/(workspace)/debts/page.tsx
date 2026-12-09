@@ -9,7 +9,6 @@ import {
   linkableAccounts,
   todayUtc,
 } from "./debt-view";
-import styles from "./debts.module.css";
 import { StoredDebts } from "./stored-debts";
 
 export const metadata = { title: "Debts | Paisa360" };
@@ -42,7 +41,6 @@ export default async function DebtsPage() {
         description:
           "Track your debts and compare avalanche and snowball payoff estimates.",
       }}
-      className={styles.screen}
     >
       <StoredDebts
         debts={stored}
