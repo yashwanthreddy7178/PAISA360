@@ -1910,7 +1910,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PlaidExchangeRequest"
+                "$ref": "#/components/schemas/PlaidExchangeInput"
               }
             }
           }
@@ -4466,6 +4466,20 @@
         }
       },
       "PlaidExchangeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["public_token"],
+        "properties": {
+          "public_token": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 1,
+            "maxLength": 512
+          }
+        }
+      },
+      "PlaidExchangeInput": {
         "type": "object",
         "additionalProperties": false,
         "required": ["public_token"],

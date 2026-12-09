@@ -68,7 +68,7 @@ class PlaidCapabilities(BaseModel):
     investments: bool
 
 
-class PlaidExchangeRequest(BaseModel):
+class PlaidExchangeInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     public_token: SecretStr = Field(min_length=1, max_length=512)
     # The bank Link connected, from Link's onSuccess metadata. When the owner already has an
@@ -322,7 +322,7 @@ def create_plaid_link_token(
     responses=problem_responses(401, 409, 422, 502, 503),
 )
 async def exchange_plaid_public_token(
-    payload: PlaidExchangeRequest,
+    payload: PlaidExchangeInput,
     owner_id: AuthenticatedOwner,
     request: Request,
     response: Response,
